@@ -17,6 +17,11 @@ pipeline does with the geometry:
 Run: pytest tests/test_toolpath_render.py -v
 """
 
+# pyright: reportAttributeAccessIssue=false
+# `plt_optimizer.generate.resolution` is 6.6k lines, over the language server's
+# 5000-line parse cap, so NONE of its exports resolve for the type checker (the
+# same finding fires on untouched files, e.g. tests/test_relief_export.py:31).
+# mypy --strict resolves them fine; that is the gate this repo runs.
 from __future__ import annotations
 
 from pathlib import Path
@@ -32,7 +37,11 @@ from plt_optimizer.generate.label_renderer import (
     measure_line_vertical_extents,
     render_label_to_plt,
 )
-from plt_optimizer.generate.resolution import resolve_job_spec
+from plt_optimizer.generate.resolution import (
+    baseline_pitch,
+    resolve_job_spec,
+    toolpath_pitch_charges,
+)
 from plt_optimizer.generate.schema import JobSpec
 from plt_optimizer.generate.text_geometry import ArcSeg, TextBlock, block_from_parser_paths
 from plt_optimizer.generate.toolpath import ToolpathError, ToolpathFitError
@@ -293,15 +302,13 @@ class TestRenderPlacement:
         assert item[3] - item[1] == pytest.approx(NATURAL[1] * 0.5, abs=1e-3)
 
     def test_tall_item_spends_the_auto_spacing_gap(self) -> None:
-        """A taller item closes the auto spacing gap, but never leaves the label.
+        """A taller item keeps its size and its own line under an auto margin.
 
-        An item whose ink is taller than the line above is exactly a tall text
-        line to the baseline ladder: ``line_spacing`` is the air gap from a
-        baseline to the next line's ink top, so the item's extra height spends
-        that gap (and the renderer's margin-fitting pass reduces the spacing to
-        protect the margin). What is guaranteed -- and what the shop needs -- is
-        that the item stays on its own line (below the text's cap line) and on
-        the label.
+        The label resolves its own ``v_margin``/``line_spacing`` to fill the
+        plate, so the numbers depend on the label; what is pinned is that the
+        item's declared size is engraved (never squeezed to close a gap) and
+        that it stays stacked below the line above -- the geometry is charged
+        to the pitch, not scaled away.
         """
         job = spec([{"text": "SERIAL"}, toolpath_item(scale=0.5)])
         rendered = render_label_to_plt(resolve(job))
@@ -524,3 +531,104 @@ class TestExportLayer:
         # The mark sits at 80% of the height (0.4 in below the top of 2.0 in).
         assert original_mark == pytest.approx(NATURAL[1] * 0.8, abs=1e-3)
         assert reloaded_mark == pytest.approx(original_mark, abs=1e-3)
+
+
+class TestStackingSpacing:
+    """The item's bounding box drives the air gaps on both sides of it.
+
+    The baseline ladder charges each gap with the band that borders it, so an
+    imported item -- whose ink rises its full height above its baseline and
+    hangs nothing below -- gets the requested spacing above AND below. The
+    legacy cap-height charge spent the item's height on the gap below (a doubled
+    gap) and left the gap above short by the same amount (an engraved overlap).
+    """
+
+    @staticmethod
+    def _gaps(rendered: RenderedLabel, line_count: int) -> List[float]:
+        """The ink-box air gap after each line except the last.
+
+        Args:
+            rendered: The rendered label.
+            line_count: Number of content lines.
+
+        Returns:
+            ``gap[i]`` = the ink gap between line ``i`` and line ``i + 1``, in
+            inches (negative when the ink overlaps).
+        """
+        boxes = [chunk_bounds(rendered, index) for index in range(line_count)]
+        return [boxes[i][1] - boxes[i + 1][3] for i in range(line_count - 1)]
+
+    def test_gaps_above_and_below_the_item_are_symmetric(self) -> None:
+        """Text / item / text: the item is not crowded above, gapped below."""
+        job = spec(
+            [{"text": "SERIAL"}, toolpath_item(scale=0.5), {"text": "1-888-473-3715"}],
+            v_margin=0.25,
+        )
+        rendered = render_label_to_plt(resolve(job))
+        gaps = self._gaps(rendered, 3)
+        assert all(gap > 0.0 for gap in gaps), f"the item's ink overlaps: {gaps}"
+        # Both sides carry the same air gap, within the descender of the line
+        # above (the baseline model lets a descender intrude by its depth).
+        assert max(gaps) - min(gaps) < 0.10, f"asymmetric gaps: {gaps}"
+
+    def test_short_line_above_a_tall_item_does_not_overlap(self) -> None:
+        """The production shape that regressed: a small tagline over a big logo.
+
+        A 0.375 in text line over an item more than twice its height, with the
+        label's margins resolved automatically. Under the legacy cap-height
+        charge the gap above the item measured -0.44 in (overlapping strokes)
+        and the gap below grew to +1.16 in.
+        """
+        job = JobSpec.model_validate(
+            {
+                "name": "tall-item",
+                "width": 6.0,
+                "height": 6.0,
+                "margin": 0.125,
+                "text_height": 0.375,
+                "font": "helv1",
+                "content": [
+                    {"text": "Coolsys"},
+                    {"toolpath": str(FIXTURE), "scale": 0.5},
+                    {"text": "1-888-473-3715"},
+                ],
+            }
+        )
+        label = resolve(job)
+        rendered = render_label_to_plt(label)
+        gaps = self._gaps(rendered, 3)
+        assert all(gap > 0.0 for gap in gaps), f"the item's ink overlaps: {gaps}"
+        assert max(gaps) - min(gaps) < 0.10, f"asymmetric gaps: {gaps}"
+        # The item is engraved at its full declared size (1.5 x 1.0 in).
+        item = chunk_bounds(rendered, 1)
+        assert item[2] - item[0] == pytest.approx(NATURAL[0] * 0.5, abs=1e-3)
+        assert item[3] - item[1] == pytest.approx(NATURAL[1] * 0.5, abs=1e-3)
+
+    def test_pitch_charges_are_the_identity_for_text_only(self) -> None:
+        """A label with no item stacks exactly as it always did."""
+        heights = [0.33, 0.5, 0.33]
+        assert toolpath_pitch_charges(heights, [False, False, False]) == heights
+        assert toolpath_pitch_charges(heights, []) == heights
+
+    def test_pitch_charges_charge_the_item_its_full_height(self) -> None:
+        """A gap touching an item is carried by the LOWER line's band."""
+        # text (0.33) over item (1.0) over text (0.33): the gap above the item
+        # carries the item's full height, the gap below carries the next line.
+        charges = toolpath_pitch_charges([0.33, 1.0, 0.33], [False, True, False])
+        assert charges[0] == pytest.approx(1.0)
+        assert charges[1] == pytest.approx(0.33)
+        # Item over item: each gap is carried by the lower item's height.
+        stacked = toolpath_pitch_charges([1.0, 2.0], [True, True])
+        assert stacked[0] == pytest.approx(2.0)
+        # A trailing item has no gap below it, so its charge is never read; the
+        # helper leaves the nominal height in that slot.
+        assert toolpath_pitch_charges([1.0], [True]) == [1.0]
+
+    def test_baseline_pitch_applies_the_charges(self) -> None:
+        """The pitch function's default is the legacy model, flags opt in."""
+        heights = [0.33, 1.0]
+        spacings = [0.2]
+        assert baseline_pitch(heights, spacings) == pytest.approx([0.53])
+        assert baseline_pitch(heights, spacings, toolpath_lines=[False, True]) == pytest.approx(
+            [1.2]
+        )

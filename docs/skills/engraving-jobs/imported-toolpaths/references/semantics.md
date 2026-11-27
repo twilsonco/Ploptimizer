@@ -54,6 +54,19 @@ hangs nothing below the baseline. There is deliberately **no `x`/`y`
 translation slot**: an item that must sit somewhere else is positioned by the
 entries above and below it and by its alignment.
 
+**Spacing is charged from the item's own box.** `line_spacing` is the engraved
+air gap a line leaves for the next line's ink, and the pipeline charges that gap
+with the band that borders it — the cap height between two text lines. An
+imported item carries no cap band: its ink is its bounding box, rising the full
+height above its baseline. So a gap that touches an item is charged with the
+*lower* line's band (the item's full height when it sits below, the next line's
+own band when the item is above), which makes the air gap **above and below an
+item the same as everywhere else in the label**. Charging it the way a text line
+is charged — the upper line's cap height — leaves the gap above short by the
+item's excess height and makes the gap below twice the requested spacing, so a
+tall logo under a small tagline engraves as an overlap with a void under it.
+Text-only labels are charged exactly as before, so existing jobs are unchanged.
+
 The item engraves at its authored size, always: it is **never** horizontally
 compressed (neither by the per-line `max_h_compress` / global compression ladder
 nor by collision-avoidance compression, which would anisotropically squash it),

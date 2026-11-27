@@ -5424,6 +5424,7 @@ def _baseline_table(
     *,
     center_by_band: bool = False,
     by_content: bool = True,
+    toolpath_lines: Sequence[bool] = (),
 ) -> List[float]:
     """Return each line's baseline Y in the block-centered frame.
 
@@ -5446,7 +5447,7 @@ def _baseline_table(
     Returns:
         One baseline Y per line, ``+y`` up, block-centered.
     """
-    offsets = baseline_offsets(pitch_basis, spacings)
+    offsets = baseline_offsets(pitch_basis, spacings, toolpath_lines=toolpath_lines)
     top_extent = max(b + a for b, a in zip(offsets, ascenders))
     bottom_extent = min(b - d for b, d in zip(offsets, descenders))
     shift = (top_extent + bottom_extent) / 2.0
@@ -5950,6 +5951,7 @@ def _apply_descender_relief(
     center_by_band: bool = False,
     by_content: bool = True,
     texts: Optional[Sequence[str]] = None,
+    toolpath_lines: Sequence[bool] = (),
 ) -> _DescenderRelief:
     """Relieve descending glyphs that come close to the glyph below them.
 
@@ -6061,6 +6063,7 @@ def _apply_descender_relief(
                 descender_values,
                 list(spacing_list),
                 charge_descenders=not center_by_band,
+                toolpath_lines=toolpath_lines,
             )
         ink_height = sum(
             bounds[3] - bounds[1]
@@ -6245,6 +6248,7 @@ def _apply_descender_relief(
                 current_spacings,
                 center_by_band=center_by_band,
                 by_content=by_content,
+                toolpath_lines=toolpath_lines,
             )
         else:
             baselines = _inkbox_baseline_table(
@@ -6389,6 +6393,7 @@ def _apply_descender_relief(
                 current_spacings,
                 center_by_band=center_by_band,
                 by_content=by_content,
+                toolpath_lines=toolpath_lines,
             )
         else:
             baselines_after = _inkbox_baseline_table(
@@ -6437,6 +6442,7 @@ def _apply_descender_relief(
             current_spacings,
             center_by_band=center_by_band,
             by_content=by_content,
+            toolpath_lines=toolpath_lines,
         )
     else:
         baselines = _inkbox_baseline_table(
@@ -7086,6 +7092,12 @@ def _render_positioned_lines(
     center_by_band = label.center_text_by_band
     by_content = label.v_center_by_content
     pitch_basis = [basis for basis, _a, _d in baseline_geometry]
+    # Per line, whether it carries imported artwork: its ink is a block that
+    # rises its full height above the baseline and hangs nothing below, so the
+    # pitch model charges it to the gap ABOVE (see `toolpath_pitch_charges`).
+    # The cap-height basis above stays the band/ink geometry; only the pitch
+    # consumers take the flags.
+    toolpath_lines = [line.toolpath is not None for line in label.content]
     ascenders = [ascender for _basis, ascender, _d in baseline_geometry]
     descenders = [descender for _basis, _ascender, descender in baseline_geometry]
     if use_baseline:
@@ -7101,6 +7113,7 @@ def _render_positioned_lines(
             spacings,
             available_height,
             charge_descenders=not center_by_band,
+            toolpath_lines=toolpath_lines,
         )
     else:
         adjusted_spacings = fit_line_spacing_to_margins(
@@ -7762,6 +7775,7 @@ def _render_positioned_lines(
         center_by_band=center_by_band,
         by_content=by_content,
         texts=x_display_texts,
+        toolpath_lines=toolpath_lines,
     )
     if relief.fixes:
         _log_descender_fixes(label, relief.fixes)
@@ -7787,7 +7801,7 @@ def _render_positioned_lines(
     descenders = [descender for _basis, _ascender, descender in baseline_geometry]
     if use_baseline:
         total_rendered_height = baseline_block_height(
-            pitch_basis, ascenders, descenders, adjusted_spacings
+            pitch_basis, ascenders, descenders, adjusted_spacings, toolpath_lines=toolpath_lines
         )
     else:
         total_rendered_height = sum(relief.heights) + sum(adjusted_spacings)
@@ -7812,13 +7826,16 @@ def _render_positioned_lines(
             adjusted_spacings,
             center_by_band=center_by_band,
             by_content=by_content,
+            toolpath_lines=toolpath_lines,
         )
         # The delta is measured in the INK-centered frame, so recompute the
         # unshifted table when the table above applied the band shift.
         ink_centered = (
             baseline_y
             if not center_by_band
-            else _baseline_table(pitch_basis, ascenders, descenders, adjusted_spacings)
+            else _baseline_table(
+                pitch_basis, ascenders, descenders, adjusted_spacings, toolpath_lines=toolpath_lines
+            )
         )
     else:
         ink_centered = _inkbox_baseline_table(relief.blocks, adjusted_spacings)

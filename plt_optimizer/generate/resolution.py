@@ -2914,7 +2914,12 @@ _BISECTION_TOLERANCE: float = 1e-9
 _BISECTION_MAX_ITERATIONS: int = 100
 
 
-def baseline_pitch(line_heights: Sequence[float], line_spacings: Sequence[float]) -> list[float]:
+def baseline_pitch(
+    line_heights: Sequence[float],
+    line_spacings: Sequence[float],
+    *,
+    toolpath_lines: Sequence[bool] = (),
+) -> list[float]:
     """Return the baseline-to-baseline pitch of each inter-line gap.
 
     The pitch of the gap below line `i` is `line_heights[i] +
@@ -2924,22 +2929,88 @@ def baseline_pitch(line_heights: Sequence[float], line_spacings: Sequence[float]
     descenders therefore produce exactly the ink-box geometry, and a descender
     of depth `d` shortens the visual gap by exactly `d`.
 
+    An imported ``toolpath`` line breaks the cap-height proxy (see
+    :func:`toolpath_pitch_charges`): its ink is a block that rises its full
+    height above its baseline and hangs nothing below, so it must be charged to
+    the gap ABOVE it, not the gap below. Pass `toolpath_lines` to get that
+    geometry; the default (no flags) is exactly the historical cap-height model.
+
     Args:
         line_heights: Nominal text height of each line in inches. Length `n`.
         line_spacings: Spacing applied *after* each line except the last, in
             inches. Length `n - 1` (longer input is truncated).
+        toolpath_lines: Per line, whether it is an imported toolpath item
+            (length `n`; empty = the historical cap-height model).
 
     Returns:
         One pitch per gap (length `min(n - 1, len(line_spacings))`), in
         inches. Negative spacings are clamped to `0.0`.
     """
+    charges = toolpath_pitch_charges(line_heights, toolpath_lines)
     return [
-        float(height) + max(0.0, float(spacing))
-        for height, spacing in zip(line_heights, line_spacings)
+        float(charge) + max(0.0, float(spacing)) for charge, spacing in zip(charges, line_spacings)
     ]
 
 
-def baseline_offsets(line_heights: Sequence[float], line_spacings: Sequence[float]) -> list[float]:
+def toolpath_pitch_charges(
+    pitch_basis: Sequence[float], toolpath_lines: Sequence[bool]
+) -> List[float]:
+    """Return the pitch basis with imported toolpath ink charged to its own side.
+
+    :func:`baseline_pitch` charges the gap below line `i` with that line's nominal
+    (cap) height: the cap band carries the baseline down to the next line's ink
+    top, and `line_spacing` is the air gap from a baseline to that ink top. That
+    proxy is exact for text. It is NOT true of an imported ``toolpath`` item,
+    whose ink is a block that rises its full height ABOVE its baseline and hangs
+    NOTHING below it. Under the legacy charge its height is spent on the gap
+    BELOW (the following line is pushed away by the whole artwork height) while
+    the gap ABOVE stays short by that same amount -- an engraved overlap under
+    the line above and a gap twice the requested spacing above the next one.
+
+    This re-charges each gap from the band that actually borders it: a gap that
+    touches an imported item is carried by the item's FULL height (its ink rises
+    that high above its baseline), the same way a text gap is carried by the cap
+    band -- so the air gap on both sides of the item is the requested spacing
+    (minus the intruding descender of a text line above it, exactly as the
+    historical model documents). Text-only labels are untouched -- the identity
+    map -- so every existing job renders bit-identically.
+
+    Args:
+        pitch_basis: The per-line pitch basis (the cap height for text, the
+            geometry height for an imported item). Length `n`.
+        toolpath_lines: Per line, whether it is an imported toolpath item.
+            Length `n` (a shorter sequence pads with ``False``).
+
+    Returns:
+        The per-line charge list (length `n`) to pass on as the pitch basis: the
+        gap below line `i` becomes `charge[i] + line_spacings[i]`.
+    """
+    heights = [float(value) for value in pitch_basis]
+    flags = [bool(flag) for flag in toolpath_lines]
+    flags += [False] * (len(heights) - len(flags))
+    if not any(flags):
+        return heights
+    charges: List[float] = []
+    for index, height in enumerate(heights):
+        touching = flags[index] or (index + 1 < len(flags) and flags[index + 1])
+        if touching and index + 1 < len(heights):
+            # A gap that touches an item is carried by the LOWER line's band:
+            # the item's full height when it sits below, and the next line's own
+            # band when the item is the upper line (an item hangs nothing below
+            # its baseline, so it cannot carry the gap down itself).
+            charges.append(heights[index + 1])
+        else:
+            # Text closing a text gap: the historical cap-band charge.
+            charges.append(height)
+    return charges
+
+
+def baseline_offsets(
+    line_heights: Sequence[float],
+    line_spacings: Sequence[float],
+    *,
+    toolpath_lines: Sequence[bool] = (),
+) -> list[float]:
     """Return each line's baseline Y in a baseline-stacked block.
 
     Coordinates are `+y` up with the **first** baseline at `0.0`, so the
@@ -2950,12 +3021,14 @@ def baseline_offsets(line_heights: Sequence[float], line_spacings: Sequence[floa
     Args:
         line_heights: Nominal text height of each line in inches. Length `n`.
         line_spacings: Spacing below each line except the last, in inches.
+        toolpath_lines: Per line, whether it is an imported toolpath item (see
+            :func:`baseline_pitch`; empty = the historical cap-height model).
 
     Returns:
         One baseline Y per line (length `len(line_heights)`), in inches.
     """
     offsets = [0.0]
-    for pitch in baseline_pitch(line_heights, line_spacings):
+    for pitch in baseline_pitch(line_heights, line_spacings, toolpath_lines=toolpath_lines):
         offsets.append(offsets[-1] - pitch)
     return offsets
 
@@ -2967,6 +3040,7 @@ def baseline_block_height(
     line_spacings: Sequence[float],
     *,
     charge_descenders: bool = True,
+    toolpath_lines: Sequence[bool] = (),
 ) -> float:
     """Return the ink height of a baseline-stacked text block.
 
@@ -2984,13 +3058,15 @@ def baseline_block_height(
             band, which is what a band-centered label fits to the margins
             (descenders hang into the bottom margin, where the
             descending-character relief handles them).
+        toolpath_lines: Per line, whether it is an imported toolpath item (see
+            :func:`baseline_pitch`; empty = the historical cap-height model).
 
     Returns:
         The distance from the block's highest ink point to its lowest, in
         inches. Equal to the ink-box height when every descender is `0.0`
         and every ascender equals its line's nominal height.
     """
-    offsets = baseline_offsets(line_heights, line_spacings)
+    offsets = baseline_offsets(line_heights, line_spacings, toolpath_lines=toolpath_lines)
     top = max(offset + ascender for offset, ascender in zip(offsets, ascenders))
     if charge_descenders:
         bottom = min(offset - descender for offset, descender in zip(offsets, descenders))
@@ -3038,6 +3114,7 @@ def fit_baseline_spacing_to_margins(
     available_height: float,
     *,
     charge_descenders: bool = True,
+    toolpath_lines: Sequence[bool] = (),
 ) -> list[float]:
     """Shrink baseline-stacked spacing so the descender-extended block fits.
 
@@ -3056,6 +3133,8 @@ def fit_baseline_spacing_to_margins(
         line_spacings: Spacing below each line except the last, in inches.
         available_height: Inner content height in inches (label height minus
             both vertical margins).
+        toolpath_lines: Per line, whether it is an imported toolpath item (see
+            :func:`baseline_pitch`; empty = the historical cap-height model).
 
     Returns:
         A new list of spacings. Equal to the (clamped) input when the block
@@ -3074,6 +3153,7 @@ def fit_baseline_spacing_to_margins(
             descenders,
             [s * factor for s in spacings],
             charge_descenders=charge_descenders,
+            toolpath_lines=toolpath_lines,
         )
 
     if height_at(1.0) <= available_height:
@@ -3093,6 +3173,7 @@ def solve_baseline_spacing_to_fill(
     available_height: float,
     *,
     charge_descenders: bool = True,
+    toolpath_lines: Sequence[bool] = (),
 ) -> float:
     """Return the uniform spacing that fills `available_height` exactly.
 
@@ -3125,6 +3206,7 @@ def solve_baseline_spacing_to_fill(
             descenders,
             gaps,
             charge_descenders=charge_descenders,
+            toolpath_lines=toolpath_lines,
         )
 
     if height_at(0.0) >= available_height:
@@ -3140,6 +3222,7 @@ def solve_baseline_spacing_to_ratio(
     interline_to_top_bottom_ratio: float,
     *,
     charge_descenders: bool = True,
+    toolpath_lines: Sequence[bool] = (),
 ) -> tuple[float, float]:
     """Return `(interline_spacing, v_margin)` for ratio-balanced gaps.
 
@@ -3175,6 +3258,7 @@ def solve_baseline_spacing_to_ratio(
             descenders,
             gaps,
             charge_descenders=charge_descenders,
+            toolpath_lines=toolpath_lines,
         )
 
     gap = _solve_monotone_root(lambda g: total_at(g) - label_height, 0.0, label_height)
@@ -3656,10 +3740,12 @@ def _resolve_auto_line_spacing(
     # renderer stacks by.
     baseline_extents: Optional[tuple[list[float], list[float]]] = None
     baseline_heights: Optional[list[float]] = None
+    baseline_toolpaths: list[bool] = []
     if use_baseline_spacing and extents_probe is not None and num_lines > 1:
         measured = [extents_probe(line) for line in content]
         baseline_extents = ([a for a, _d in measured], [d for _a, d in measured])
         baseline_heights = [line.toolpath_text_height for line in content]
+        baseline_toolpaths = [line.toolpath is not None for line in content]
 
     calculated_v_margin: Optional[float] = None
 
@@ -3673,6 +3759,7 @@ def _resolve_auto_line_spacing(
                 ascenders,
                 descenders,
                 available_height,
+                toolpath_lines=baseline_toolpaths,
                 charge_descenders=charge_descenders,
             )
         elif num_lines > 1:
@@ -3708,6 +3795,7 @@ def _resolve_auto_line_spacing(
                 descenders,
                 interline_to_top_bottom_ratio,
                 charge_descenders=charge_descenders,
+                toolpath_lines=baseline_toolpaths,
             )
         elif num_lines > 1:
             # Multiple lines: account for (num_lines - 1) inter-line gaps
@@ -3805,6 +3893,7 @@ def _fit_content_to_margins(
             spacings,
             available_height,
             charge_descenders=charge_descenders,
+            toolpath_lines=[line.toolpath is not None for line in content],
         )
     else:
         adjusted = fit_line_spacing_to_margins(heights, spacings, available_height)
