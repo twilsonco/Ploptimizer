@@ -45,6 +45,34 @@
 
 ### Features
 
+* **generate:** a `content` entry can now **import an existing PLT as a label line** —
+  `- toolpath: "art/logo.plt"` with optional `scale` (≥ 0.01, default 1.0) and `rotation`
+  (degrees in (-360, 360), **clockwise positive as viewed**, default 0.0). Authored artwork — a logo,
+  a glyph from a font the library does not have, a symbol engraved once and reused — engraves on the
+  label with the text, on the text's cutter, with no re-authoring.
+  - **It is a line, not an overlay**: the item occupies its own line on the next baseline down, honours
+    the label's (or its own) horizontal alignment, and joins the label's **text** layer, so cutter
+    selection, stroke-color splitting, the per-cutter `_txt_` files, the PDFs/previews and the `usage`
+    accounting all work with no new plumbing
+  - **Size is exact, in inches**: the file is read at the plotter's device scale (1016 units/inch, so a
+    3048-unit rectangle is 3.0in), the `+y`-down authoring frame is mirrored upright, `scale` is a
+    uniform multiplier and `rotation` turns the scaled geometry about its box center. The box **after**
+    rotation is the footprint, so a 3.0 x 2.0 item at `rotation: 90` stacks as 2.0 wide x 3.0 tall
+  - **It cannot overflow the label**: the scale/rotation'd box is checked against the label's content
+    area (margin box, with the ellipse / rounded-rect insets) at resolve time, and the job is refused
+    with the sizes, the overage and the remedy (`scale` / `rotation` / margins) — nothing is ever
+    silently shrunk, and an imported item is exempt from every compression pass, which would distort it
+  - **Arcs survive**: an `AA`/`AR` arc in the source file stays an arc in the emitted PLT (only the
+    plate's own 90° rotation flattens it, exactly as it flattens text)
+  - **Deliberately hard failures**: a missing path, a file with no pen-down geometry, a binary file, a
+    text knob (`text_height`, `font`, `bold`, …) on a toolpath item, `scale`/`rotation` on a text line,
+    and relief engraving on a label that imports a toolpath all raise, naming the label, the content
+    index and the resolved path — a job that cannot be engraved correctly is not engraved at all
+  - Relative paths resolve against **the job spec's directory** (then the cwd), so a spec folder carries
+    its art with it. One read per (file, scale, rotation) per run; `clear_toolpath_cache()` resets
+  - Pins: `tests/test_toolpath.py`, `tests/test_toolpath_schema.py`, `tests/test_toolpath_render.py`;
+    fixture `tests_deps/toolpath_logo.plt`; the `imported-toolpaths` skill and `JOB_SPEC.md`
+
 * **generate:** every run with plots on now also writes one **composite proof sheet** —
   `<output_dir>/<job_id>_proof.jpeg`, the whole-sheet `all_*` previews tiled into a single contact
   sheet (two plates per row, a wider sheet top-ups to two columns and then wraps; gutters, a grey

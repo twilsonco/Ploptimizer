@@ -135,7 +135,7 @@
   - This will *fully replace* the current kerning system; all of the current kerning parameters will be removed. The cleanup of the old kerning system will be a separate task to ensure a smooth transition and avoid breaking existing functionality.
   - Because the current kerning system will be removed, do not utilize any of its existing parameters for the new system.
   - Any new parameters should cascade job -> plate -> label -> line, and have defaults in `job-config.json`.
-- [ ] Add new item type for `content` lists: `toolpath` that points to a plt file that will be included in the job. e.g. `- toolpath: "path/to/file.plt"`
+- [x] Add new item type for `content` lists: `toolpath` that points to a plt file that will be included in the job. e.g. `- toolpath: "path/to/file.plt"` (shipped; see `docs/DONE.md`)
   - We can currently specify `text` items, where each text item is on its own line on the label.
   - The new `toolpath` item type will allow us to include pre-existing plt files as part of the job, rather than generating text items line by line. The specified plt file will be read in an parsed, so that it can be transformed and used in the label in which it's specified.
   - Transforms will include rotation, and scaling, allowing the included plt content to be positioned and sized appropriately within the label.

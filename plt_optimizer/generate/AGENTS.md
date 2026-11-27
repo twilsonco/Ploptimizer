@@ -639,6 +639,62 @@ unset, so a direct `render_label_to_plt` call never overlaps them.
 `TestListMarkerFindings` (`test_layout_report.py`); fixture `tests_deps/list_job.yaml`
 (`tests/test_phase3_export.py::TestListDemoExample`).
 
+### Imported Toolpath Items (`toolpath`)
+
+Docstrings: `toolpath.py` (the whole read/transform contract), `schema.ContentEntry.toolpath`,
+`resolution._toolpath_content_area`/`_verify_toolpath_items`, `label_renderer._render_positioned_lines`
+(the toolpath branch) and `measure_line_vertical_extents`. A content entry is **exactly one of**
+`text` / `itemize` / `enumerate` / `toolpath`; `scale` (>= 0.01, default `DEFAULT_TOOLPATH_SCALE` = 1.0)
+and `rotation` (open interval (-360, 360), degrees, **clockwise positive as viewed**, default 0.0) are
+**toolpath-only** - set them on a text line and the spec is rejected. Every text knob is rejected on a
+toolpath item (`_TOOLPATH_INCOMPATIBLE_FIELDS`): there is no font, so there is nothing to size, bold,
+align or space.
+
+- **The device scale is the only scale** (root AGENTS.md §4): the file is read at **1016 units/inch**,
+  so a 3048-unit rectangle is 3.0in, never 3.048. The font-library 1000-per-design-inch frame and the
+  Z-clearance 1000 are not on this path.
+- **One mirror, always**: an engraved file is authored `+y` **down**, so the import flips it upright
+  (`Stroke/TextBlock.mirrored_y(0.0)`); `block_from_parser_paths` preserves device y, so the flip happens
+  exactly once. A `+y`-upward file imports upside-down - that is the documented rule, not a bug.
+- **Transform order**: mirror -> uniform `scale` -> `rotation` about the box **center** -> translate the
+  box minimum to `(0, 0)`. The axis-aligned box **after** rotation is the footprint, so a 3.0 x 2.0 item
+  at `rotation: 90` is 2.0 wide x 3.0 tall for stacking, alignment and the fit gate. Scale is absolute
+  inches: content is never rescaled to fill the label (`_export_to_plt_with_postprocessing` keeps
+  nominal coordinates because rescaling would distort footprints).
+- **The item is its own line, as a descender-free line**: the block is emitted **untranslated**, so its
+  bottom edge sits on the line's baseline exactly like a glyph with no descender, and
+  `measure_line_vertical_extents` reports `(height, 0.0)`. `toolpath_text_height` (the pitch basis,
+  see *Baseline-to-Baseline Line Spacing*) is set to the geometry height, so the ladder reserves exactly
+  the item's room; horizontal alignment and the margin-fitting passes treat it as an ordinary
+  fixed-height line. Hanging the ink **below** the baseline is not an option: band centering
+  (`v_center_by_band`, `baseline_block_height(charge_descenders=False)`) measures the block from its
+  top cap line to its **lowest baseline**, so any ink under a baseline is centered off the label.
+- **The fit gate is at resolve time, and it is hard**: `_verify_toolpath_items` measures the
+  scale/rotation'd box against the **declared** margin box (the ellipse / rounded-rect insets apply),
+  captured **before** the auto vertical-spacing pass (which can collapse `v_margin` to 0 and would
+  disable the gate). An item that does not fit raises - the job is not generated, nothing is engraved
+  off-label. Nothing ever shrinks an imported item to make it fit: `collision_compress_by_line`, the
+  h-compress ladder and cap-line enforcement all skip it (anisotropic squeezing distorts authored
+  artwork and flattens its arcs).
+- **Relief rejects it** at resolve time (`label_relief_engraving and toolpath_items`): relief rasterizes
+  the rendered ink and has no defined interaction with imported geometry.
+- **Paths**: relative paths resolve against **the job spec's directory** (`spec_dir`, threaded
+  `job_prep` -> `resolve_job_spec` -> `_resolve_label` -> `_resolve_content`), then the cwd; the cwd
+  alone is the base for an in-memory spec. The resolved absolute path is in every message.
+- **One read per (absolute path, scale, rotation) per run** (`lru_cache`, failures not memoized,
+  `clear_toolpath_cache()` resets). A watch daemon must call the reset to see a rewritten file.
+- **Emission**: the geometry joins the label's **text** layer (the per-cutter `_txt_` files, the pen from
+  `text_color`), so `usage_stats` attributes it to the label/cutter/class with no changes, and arcs stay
+  arcs (`AA` survives to the emitted file; the mirror negates the sweep). The blocks inside
+  `rendered.text_chunks[].blocks` are post pen-width-compensation, so arc pins belong on
+  `rendered.plt_content`.
+- **Pins:** `tests/test_toolpath.py` (loader: device scale, mirror, transform order, failures, cache,
+  paths, fit gate), `tests/test_toolpath_schema.py` (mutual exclusion, toolpath-only knobs, gated text
+  fields, defaults, YAML round-trip), `tests/test_toolpath_render.py` (resolution, stacking,
+  alignment, the compression exemption, per-cutter export, nothing engraved outside the label);
+  fixture `tests_deps/toolpath_logo.plt` (3.0 x 2.0in rectangle + a top-edge mark for the frame
+  orientation + a native `AA` semicircle), documented in `tests_deps/README.md`.
+
 ### Baseline-to-Baseline Line Spacing (`use_baseline_spacing`)
 
 Docstrings: `resolution.baseline_pitch`/`baseline_offsets`/`baseline_block_height`. Baseline
