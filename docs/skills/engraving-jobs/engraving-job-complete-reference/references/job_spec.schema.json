@@ -11,7 +11,7 @@
     },
     "ContentEntry": {
       "additionalProperties": false,
-      "description": "One entry of a label's `content` list: a text line or a list block.\n\nA plain entry carries `text` (the historical :class:`TextLine` shape,\nso every existing spec validates unchanged). A list entry carries exactly\none of `itemize` / `enumerate` (and no `text`), nesting the list\nblock's fields and items. The three slots are mutually exclusive.",
+      "description": "One entry of a label's `content` list: a text line, a list block, or a\ntoolpath.\n\nA plain entry carries `text` (the historical :class:`TextLine` shape,\nso every existing spec validates unchanged). A list entry carries exactly\none of `itemize` / `enumerate`, nesting the list block's fields and items.\nA toolpath entry carries `toolpath`, the path of a PLT file whose geometry\nengraves as this item (see :mod:`plt_optimizer.generate.toolpath`). The four\nslots are mutually exclusive.",
       "properties": {
         "text_height": {
           "anyOf": [
@@ -761,7 +761,7 @@
             }
           ],
           "default": null,
-          "description": "Bullet-list block: every item engraves with the resolved `bullet_string` marker in one shared marker column. Mutually exclusive with text and enumerate."
+          "description": "Bullet-list block: every item engraves with the resolved `bullet_string` marker in one shared marker column. Mutually exclusive with text, enumerate and toolpath."
         },
         "enumerate": {
           "anyOf": [
@@ -773,7 +773,49 @@
             }
           ],
           "default": null,
-          "description": "Enumerated-list block: every item's marker is the computed counter (prefix + style + suffix). Mutually exclusive with text and itemize."
+          "description": "Enumerated-list block: every item's marker is the computed counter (prefix + style + suffix). Mutually exclusive with text, itemize and toolpath."
+        },
+        "toolpath": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Path to a PLT/HPGL file whose geometry engraves as this content item (e.g. `art/logo.plt`), for artwork that is authored rather than typed. A relative path resolves against the job specification's directory first, then the current working directory. Mutually exclusive with `text`, `itemize` and `enumerate`. The file is read at its device scale (1016 plotter units per inch) in the device frame (`+y` downward, the convention of the files this pipeline engraves), mirrored upright, and stacked on its own line below the item above it, aligned by `text_h_alignment`. Its native arcs are preserved and its size is never compressed: it engraves with the label's text cutter unless `cutter_size` is declared, `scale`/`rotation` are the only size/pose knobs, an item larger than the label's content area fails the job, and relief-engraved labels reject `toolpath` items. Every pen of the source file merges into this item's single cutter/color layer.",
+          "title": "Toolpath"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "minimum": 0.01,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Uniform size multiplier of a `toolpath` item: `1.0` (the default when unset) engraves the file at its natural size, `0.5` halves it, `2.0` doubles it. Accepted on a `toolpath` item only -- text lines are sized by `text_height`, never by this field. Must be at least 0.01.",
+          "title": "Scale"
+        },
+        "rotation": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 360.0,
+              "exclusiveMinimum": -360.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rotation of a `toolpath` item in degrees, clockwise positive as viewed, about the geometry's bounding-box center; the default when unset is `0.0` (no rotation) and the value must lie inside `(-360.0, 360.0)`. Accepted on a `toolpath` item only. The ROTATED bounding box is what stacks on the line and what the label's content area must contain, so turning a wide logo 90 degrees makes it a tall item.",
+          "title": "Rotation"
         }
       },
       "title": "ContentEntry",

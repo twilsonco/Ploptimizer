@@ -1,0 +1,526 @@
+"""Render-, fit- and export-level tests for the imported ``toolpath`` item.
+
+:mod:`tests.test_toolpath` pins the geometry loader and
+:mod:`tests.test_toolpath_schema` the spec surface; this file pins what the
+pipeline does with the geometry:
+
+* the resolved line carries a frozen, hashable payload and behaves like a
+  line with no text (so substitution, reflow, markup and the glyph passes all
+  skip it);
+* the fit gate and the relief rejection run at resolve time on the FINAL label
+  (its resolved size and margins), not on the authored numbers;
+* the renderer stacks the item on its own line, aligns it, engraves it on its
+  cutter's pen, preserves its arcs, and never compresses it;
+* the exported per-cutter PLT carries it upright in the text layer, so the
+  import mirror and the export flip cancel out on the plate.
+
+Run: pytest tests/test_toolpath_render.py -v
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import pytest
+
+from plt_optimizer.core.parser import PLTParser
+from plt_optimizer.core.units import HPGL_UNITS_PER_INCH
+from plt_optimizer.generate.label_renderer import (
+    RenderedLabel,
+    measure_line_natural_width,
+    measure_line_vertical_extents,
+    render_label_to_plt,
+)
+from plt_optimizer.generate.resolution import resolve_job_spec
+from plt_optimizer.generate.schema import JobSpec
+from plt_optimizer.generate.text_geometry import ArcSeg, TextBlock, block_from_parser_paths
+from plt_optimizer.generate.toolpath import ToolpathError, ToolpathFitError
+from plt_optimizer.generate.vectorize import export_per_cutter_plts
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = REPO_ROOT / "tests_deps" / "toolpath_logo.plt"
+
+#: The fixture's natural size, inches (3048 x 2032 device units).
+NATURAL: Tuple[float, float] = (3.0, 2.0)
+
+#: The label used by the render tests: 4.0 x 3.0 in, 0.25 in margins.
+LABEL_WIDTH_INCHES = 4.0
+LABEL_HEIGHT_INCHES = 3.0
+MARGIN_INCHES = 0.25
+TEXT_HEIGHT_INCHES = 0.5
+
+SIZE_TOL_INCHES = 1e-6
+
+#: The fixture's arc radius in device units (508 = 0.5 in), for emitted files.
+ARC_RADIUS_DEVICE_UNITS = 508.0
+
+Bounds = Tuple[float, float, float, float]
+
+
+def spec(content: List[Dict[str, Any]], **overrides: Any) -> JobSpec:
+    """Build a one-label job spec carrying ``content``.
+
+    Args:
+        content: The label's ``content`` entries (validated by the schema).
+        overrides: Extra job-level fields (e.g. ``relief_engraving``).
+
+    Returns:
+        The validated spec.
+    """
+    payload: Dict[str, Any] = {
+        "name": "toolpath-render",
+        "width": LABEL_WIDTH_INCHES,
+        "height": LABEL_HEIGHT_INCHES,
+        "margin": MARGIN_INCHES,
+        "text_height": TEXT_HEIGHT_INCHES,
+        "content": content,
+    }
+    payload.update(overrides)
+    return JobSpec.model_validate(payload)
+
+
+def toolpath_item(**fields: Any) -> Dict[str, Any]:
+    """A ``toolpath`` content entry pointing at the frozen fixture.
+
+    Args:
+        fields: Extra item fields (``scale``, ``rotation``, ``path`` to
+            override the fixture).
+
+    Returns:
+        The content entry payload.
+    """
+    entry: Dict[str, Any] = {"toolpath": str(fields.pop("path", FIXTURE))}
+    entry.update(fields)
+    return entry
+
+
+def resolve(job: JobSpec, *, spec_dir: Optional[Path] = None) -> Any:
+    """Resolve a one-label job to its :class:`ResolvedLabel`.
+
+    Args:
+        job: The spec to resolve.
+        spec_dir: Relative-path base for a ``toolpath`` entry.
+
+    Returns:
+        The single resolved label.
+    """
+    labels = resolve_job_spec(job, spec_dir=REPO_ROOT if spec_dir is None else spec_dir)
+    assert len(labels) == 1
+    return labels[0]
+
+
+def chunk_bounds(rendered: RenderedLabel, line_index: int) -> Bounds:
+    """The union bounding box of one content line's rendered chunks.
+
+    Args:
+        rendered: The rendered label.
+        line_index: Index of the line in ``ResolvedLabel.content``.
+
+    Returns:
+        ``(x_min, y_min, x_max, y_max)`` in label-local inches (``+y`` up).
+    """
+    boxes = [chunk.bounds for chunk in rendered.text_chunks if chunk.line_index == line_index]
+    assert boxes, f"line {line_index} produced no rendered chunk"
+    return (
+        min(box[0] for box in boxes),
+        min(box[1] for box in boxes),
+        max(box[2] for box in boxes),
+        max(box[3] for box in boxes),
+    )
+
+
+def ink_of(plt_text: str) -> TextBlock:
+    """Parse emitted HPGL (device units) into an inch-space block.
+
+    Args:
+        plt_text: The emitted PLT content.
+
+    Returns:
+        The arc-preserving block, inches, in the emitted frame.
+    """
+    document = PLTParser().parse_string(plt_text)
+    return block_from_parser_paths(document.stroke_paths, scale=1.0 / HPGL_UNITS_PER_INCH)
+
+
+def text_layer(plt_paths: List[Path]) -> Path:
+    """The single exported per-cutter text layer file.
+
+    Args:
+        plt_paths: ``PerCutterExport.plt_paths``.
+
+    Returns:
+        The ``*_txt_*.plt`` path.
+    """
+    matches = [path for path in plt_paths if "_txt_" in path.name]
+    assert len(matches) == 1, f"expected one text layer, got {[p.name for p in matches]}"
+    return matches[0]
+
+
+class TestResolvedItem:
+    """The resolved line: a geometry payload on a line with no text."""
+
+    def test_line_carries_the_transformed_geometry(self) -> None:
+        """``scale``/``rotation`` land on the resolved line, rotated box."""
+        label = resolve(spec([{"text": "SERIAL"}, toolpath_item(scale=0.5, rotation=90)]))
+        line = label.content[1]
+        assert line.toolpath is not None
+        assert line.toolpath.width_inches == pytest.approx(NATURAL[1] * 0.5, abs=1e-9)
+        assert line.toolpath.height_inches == pytest.approx(NATURAL[0] * 0.5, abs=1e-9)
+        assert label.has_toolpath_item is True
+
+    def test_the_item_line_carries_no_text(self) -> None:
+        """No text, no placeholder: substitution/reflow/markup all skip it."""
+        label = resolve(spec([toolpath_item()]))
+        line = label.content[0]
+        assert line.text == ""
+        assert line.plain_text == ""
+
+    def test_defaults_engrave_the_file_at_its_natural_size(self) -> None:
+        """No ``scale``/``rotation`` means 1.0 / 0.0."""
+        label = resolve(spec([toolpath_item()]))
+        assert label.content[0].toolpath is not None
+        assert label.content[0].toolpath.width_inches == pytest.approx(NATURAL[0], abs=1e-9)
+        assert label.content[0].toolpath.height_inches == pytest.approx(NATURAL[1], abs=1e-9)
+
+    def test_text_only_label_reports_no_toolpath(self) -> None:
+        """The flag is False for every existing spec (zero regression surface)."""
+        label = resolve(spec([{"text": "PLAIN"}]))
+        assert label.has_toolpath_item is False
+        assert all(line.toolpath is None for line in label.content)
+
+    def test_resolved_line_is_hashable(self) -> None:
+        """The resolved line is a render-cache key, geometry included."""
+        first = resolve(spec([toolpath_item(scale=0.4, rotation=17.5)])).content[0]
+        second = resolve(spec([toolpath_item(scale=0.4, rotation=17.5)])).content[0]
+        assert hash(first) == hash(second)
+
+    def test_the_measurement_probes_report_the_geometry(self) -> None:
+        """Width and baseline extents come from the item, not from a font."""
+        label = resolve(spec([toolpath_item(scale=0.5, rotation=90)]))
+        line = label.content[0]
+        geometry = line.toolpath
+        assert geometry is not None
+        assert measure_line_natural_width(line) == pytest.approx(
+            geometry.width_inches, abs=SIZE_TOL_INCHES
+        )
+        # The item is a descender-free line: it rises its full height above its
+        # baseline and hangs nothing below, so baseline stacking and margin
+        # fitting size its line from the artwork (not from the font).
+        ascender, descender = measure_line_vertical_extents(line)
+        assert ascender == pytest.approx(geometry.height_inches, abs=SIZE_TOL_INCHES)
+        assert descender == pytest.approx(0.0, abs=SIZE_TOL_INCHES)
+
+
+class TestResolutionGates:
+    """Fit and relief are checked against the FINAL label, and fail loudly."""
+
+    def test_oversize_item_fails_the_job_naming_the_item(self) -> None:
+        """A 4.5 x 3.0 item cannot fit a 3.5 x 2.5 content area."""
+        job = spec([toolpath_item(scale=1.5)])
+        with pytest.raises(ToolpathFitError) as excinfo:
+            resolve(job)
+        message = str(excinfo.value)
+        assert "content item 0" in message
+        assert "toolpath_logo.plt" in message
+        assert "does not fit" in message
+
+    def test_rotation_is_measured_before_the_fit_check(self) -> None:
+        """A wide item turned upright is rejected by its rotated height."""
+        job = spec(
+            [toolpath_item(scale=1.0, rotation=90)],
+            width=4.0,
+            height=6.0,
+        )
+        # 3.0 x 2.0 -> rotated 2.0 x 3.0, inside a 3.5 x 5.5 content area.
+        label = resolve(job)
+        assert label.content[0].toolpath is not None
+        assert label.content[0].toolpath.height_inches == pytest.approx(NATURAL[0], abs=1e-9)
+
+    def test_rotated_item_that_only_fits_unrotated_is_rejected(self) -> None:
+        """The same file fits flat and fails at 90 degrees."""
+        job = spec([toolpath_item(rotation=90)])
+        with pytest.raises(ToolpathFitError, match="2.000 x 3.000"):
+            resolve(job)
+
+    def test_relief_label_rejects_the_item(self) -> None:
+        """Relief has no defined interaction with imported artwork."""
+        job = spec([toolpath_item()], relief_engraving=True)
+        with pytest.raises(ToolpathError, match="relief engraving cannot render"):
+            resolve(job)
+
+    def test_relative_path_resolves_against_the_spec_directory(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The spec's own directory is the base, not the process cwd."""
+        art = tmp_path / "art"
+        art.mkdir()
+        copied = art / "logo.plt"
+        copied.write_bytes(FIXTURE.read_bytes())
+        monkeypatch.chdir(REPO_ROOT)  # the repo has no art/logo.plt
+        label = resolve(spec([toolpath_item(path="art/logo.plt")]), spec_dir=tmp_path)
+        geometry = label.content[0].toolpath
+        assert geometry is not None
+        assert geometry.resolved_path == str(copied)
+
+    def test_missing_path_names_the_label_and_index(self, tmp_path: Path) -> None:
+        """A missing file is a located, hard failure."""
+        job = spec([{"text": "TOP"}, toolpath_item(path="art/gone.plt")])
+        with pytest.raises(ToolpathError, match=r"content item 1: toolpath .*art/gone\.plt"):
+            resolve(job, spec_dir=tmp_path)
+
+
+class TestRenderPlacement:
+    """The renderer stacks, aligns and emits the item like any other line."""
+
+    def test_item_engraves_below_the_text_line(self) -> None:
+        """The item is its own line, under the entry above it.
+
+        The air gap below a text line is ``line_spacing`` measured from that
+        baseline to the next line's ink top, so an item taller than the line
+        above spends part of that gap on its own height -- how much is left
+        depends on the spacing the label resolves to (see
+        :meth:`test_tall_item_spends_the_auto_spacing_gap`). Pinned here on the
+        tight declared margin, where the gap stays open: the item's top edge is
+        below the text's bottom edge, at its full declared size.
+        """
+        job = spec([{"text": "SERIAL"}, toolpath_item(scale=0.5)], v_margin=0.25)
+        rendered = render_label_to_plt(resolve(job))
+        text = chunk_bounds(rendered, 0)
+        item = chunk_bounds(rendered, 1)
+        assert item[3] < text[1]  # the item's top edge is below the text's bottom
+        assert item[2] - item[0] == pytest.approx(NATURAL[0] * 0.5, abs=1e-3)
+        assert item[3] - item[1] == pytest.approx(NATURAL[1] * 0.5, abs=1e-3)
+
+    def test_tall_item_spends_the_auto_spacing_gap(self) -> None:
+        """A taller item closes the auto spacing gap, but never leaves the label.
+
+        An item whose ink is taller than the line above is exactly a tall text
+        line to the baseline ladder: ``line_spacing`` is the air gap from a
+        baseline to the next line's ink top, so the item's extra height spends
+        that gap (and the renderer's margin-fitting pass reduces the spacing to
+        protect the margin). What is guaranteed -- and what the shop needs -- is
+        that the item stays on its own line (below the text's cap line) and on
+        the label.
+        """
+        job = spec([{"text": "SERIAL"}, toolpath_item(scale=0.5)])
+        rendered = render_label_to_plt(resolve(job))
+        text = chunk_bounds(rendered, 0)
+        item = chunk_bounds(rendered, 1)
+        assert item[3] < text[3]  # below the text's cap line
+        assert item[1] < text[1]  # its body sits on the line below
+        # Its full declared size is engraved (never squeezed to close the gap).
+        assert item[2] - item[0] == pytest.approx(NATURAL[0] * 0.5, abs=1e-3)
+        assert item[3] - item[1] == pytest.approx(NATURAL[1] * 0.5, abs=1e-3)
+
+    @pytest.mark.parametrize(
+        ("alignment", "expected"),
+        [
+            ("left", (MARGIN_INCHES, None)),
+            ("center", (None, None)),
+            ("right", (None, LABEL_WIDTH_INCHES - MARGIN_INCHES)),
+        ],
+    )
+    def test_alignment_positions_the_item(
+        self, alignment: str, expected: Tuple[Optional[float], Optional[float]]
+    ) -> None:
+        """The item aligns by ``text_h_alignment`` inside the content box."""
+        job = spec([toolpath_item(scale=0.5, text_h_alignment=alignment)])
+        rendered = render_label_to_plt(resolve(job))
+        x_min, _y_min, x_max, _y_max = chunk_bounds(rendered, 0)
+        if expected[0] is not None:
+            assert x_min == pytest.approx(expected[0], abs=1e-3)
+        if expected[1] is not None:
+            assert x_max == pytest.approx(expected[1], abs=1e-3)
+        if alignment == "center":
+            content_width = LABEL_WIDTH_INCHES - 2 * MARGIN_INCHES
+            item_width = NATURAL[0] * 0.5
+            assert x_min == pytest.approx(
+                MARGIN_INCHES + (content_width - item_width) / 2, abs=1e-3
+            )
+
+    def test_item_is_one_whole_line_chunk_with_no_glyphs(self) -> None:
+        """No word partition, no glyph groups: the glyph sweep skips it."""
+        job = spec([{"text": "SERIAL"}, toolpath_item(scale=0.5)])
+        label = resolve(job)
+        rendered = render_label_to_plt(label)
+        chunks = [chunk for chunk in rendered.text_chunks if chunk.line_index == 1]
+        assert len(chunks) == 1
+        chunk = chunks[0]
+        assert chunk.word_index is None
+        assert chunk.word_text == ""
+        assert chunk.glyph_groups == ()
+        # Same pen as the text line: the item engraves on the text cutter.
+        text_pen = next(c.pen for c in rendered.text_chunks if c.line_index == 0)
+        assert chunk.pen == text_pen
+
+    def test_arcs_survive_the_render(self) -> None:
+        """The item's ``AA`` arc reaches the emitted label as a true arc.
+
+        The chunk records carry the post-processed view (pen-width compensation
+        and the compression passes work on flattened ink), so the arc is pinned
+        where it is engraved: the label's emitted HPGL, at the fixture's radius.
+        """
+        job = spec([toolpath_item()])
+        rendered = render_label_to_plt(resolve(job))
+        arcs = [
+            token
+            for token in rendered.plt_content.replace(";", " ").replace("\n", " ").split()
+            if token.upper().startswith("AA")
+        ]
+        assert arcs, "the imported arc was flattened before the emission"
+        # AA is emitted as centre x, centre y, sweep: the fixture has one arc.
+        assert len(arcs) == 1
+        assert abs(float(arcs[0][2:].split(",")[2])) == pytest.approx(180.0, abs=1e-6)
+        reloaded = ink_of(rendered.plt_content)
+        assert any(
+            isinstance(segment, ArcSeg)
+            for stroke in reloaded.strokes
+            for segment in stroke.segments
+        ), "the emitted arc does not parse back as an arc"
+
+    def test_item_is_emitted_at_its_authored_size(self) -> None:
+        """The geometry box is translated, never resized, by the placement."""
+        job = spec([toolpath_item(scale=0.5, line_spacing=1.0)], height=4.0)
+        label = resolve(job)
+        rendered = render_label_to_plt(label)
+        geometry = label.content[0].toolpath
+        assert geometry is not None
+        x_min, y_min, x_max, y_max = chunk_bounds(rendered, 0)
+        # The chunk box is the geometry box, translated (never resized).
+        assert (x_max - x_min, y_max - y_min) == pytest.approx(
+            (geometry.width_inches, geometry.height_inches), abs=1e-6
+        )
+
+
+class TestCompressionExemption:
+    """An imported item is never squashed, whatever the text lines do."""
+
+    def test_horizontal_compression_leaves_the_item_at_full_size(self) -> None:
+        """The text line compresses to fit; the item keeps its authored width."""
+        job = spec(
+            [
+                {"text": "A VERY LONG LINE THAT CANNOT FIT THE LABEL AT ALL"},
+                toolpath_item(scale=0.5),
+            ],
+            max_h_compress=0.5,
+        )
+        label = resolve(job)
+        rendered = render_label_to_plt(label)
+        geometry = label.content[1].toolpath
+        assert geometry is not None
+        text_box = chunk_bounds(rendered, 0)
+        item_box = chunk_bounds(rendered, 1)
+        natural_text = measure_line_natural_width(label.content[0])
+        assert (text_box[2] - text_box[0]) < natural_text - 1e-3  # text compressed
+        assert (item_box[2] - item_box[0]) == pytest.approx(
+            geometry.width_inches, abs=SIZE_TOL_INCHES
+        )
+
+
+class TestExportLayer:
+    """The item reaches the plate in its cutter's text layer, upright."""
+
+    def _export(self, tmp_path: Path, job: JobSpec) -> List[Path]:
+        """Resolve and export one label to per-cutter files (no rotation)."""
+        result = export_per_cutter_plts(
+            resolve_job_spec(job, spec_dir=REPO_ROOT),
+            output_dir=tmp_path,
+            optimize=False,
+            plots=False,
+            allow_rotation=False,
+            job_id="tp",
+        )
+        return list(result.plt_paths)
+
+    def test_item_lands_in_the_text_layer_not_the_border_layer(self, tmp_path: Path) -> None:
+        """Per-cutter export files the item with the text cutter."""
+        paths = self._export(tmp_path, spec([toolpath_item(scale=0.5)]))
+        layer = text_layer(paths)
+        block = ink_of(layer.read_text(encoding="utf-8"))
+        bounds = block.bounds()
+        assert bounds is not None
+        width = bounds[2] - bounds[0]
+        height = bounds[3] - bounds[1]
+        assert (width, height) == pytest.approx((NATURAL[0] * 0.5, NATURAL[1] * 0.5), abs=1e-3)
+        # The fixture's ink is 6 segments; the border layer carries no ink.
+        border_layers = [path for path in paths if "_txt_" not in path.name]
+        for path in border_layers:
+            border_bounds = ink_of(path.read_text(encoding="utf-8")).bounds()
+            if border_bounds is None:
+                continue
+            # A border box is the label outline (4.0 x 3.0), never the item.
+            assert (border_bounds[2] - border_bounds[0]) > width + 1e-3
+
+    def test_no_item_ink_outside_the_label(self, tmp_path: Path) -> None:
+        """Nothing of the item engraves past the label's own outline.
+
+        Measured on the exported plate, where the label outline (the border
+        layer) and the item (the text layer) share one plate frame: the rule is
+        that no element on a label may exceed the label.
+        """
+        paths = self._export(tmp_path, spec([{"text": "SERIAL"}, toolpath_item(scale=0.5)]))
+        item_bounds = ink_of(text_layer(paths).read_text(encoding="utf-8")).bounds()
+        assert item_bounds is not None
+        outlines = [
+            ink_of(path.read_text(encoding="utf-8")).bounds()
+            for path in paths
+            if "_txt_" not in path.name
+        ]
+        boxes = [box for box in outlines if box is not None]
+        assert boxes, "the label outline layer is missing"
+        label_box = (
+            min(box[0] for box in boxes),
+            min(box[1] for box in boxes),
+            max(box[2] for box in boxes),
+            max(box[3] for box in boxes),
+        )
+        assert item_bounds[0] >= label_box[0] - 1e-6
+        assert item_bounds[1] >= label_box[1] - 1e-6
+        assert item_bounds[2] <= label_box[2] + 1e-6
+        assert item_bounds[3] <= label_box[3] + 1e-6
+
+    def test_round_trip_through_the_exported_file_is_upright(self, tmp_path: Path) -> None:
+        """The import mirror and the export flip cancel: artwork stays upright.
+
+        The exported text layer is a device-frame file (+y downward), so reading
+        it back through the same loader reproduces the item's geometry: same box,
+        and the fixture's mark ends up near the TOP of the box both times.
+        """
+        from plt_optimizer.generate.toolpath import load_toolpath_geometry
+
+        paths = self._export(tmp_path, spec([toolpath_item()]))
+        layer = text_layer(paths)
+        reloaded = load_toolpath_geometry(str(layer))
+        original = load_toolpath_geometry(str(FIXTURE))
+
+        assert reloaded.width_inches == pytest.approx(original.width_inches, abs=1e-3)
+        assert reloaded.height_inches == pytest.approx(original.height_inches, abs=1e-3)
+
+        def mark_height(block: TextBlock) -> Optional[float]:
+            """The fixture's horizontal mark's height above the box's bottom.
+
+            The mark is the only horizontal segment between half and 90 percent
+            of the box width: the rectangle's own horizontal edges span it all.
+            """
+            bounds = block.bounds()
+            assert bounds is not None
+            box_width = bounds[2] - bounds[0]
+            heights = [
+                segment.start.imag
+                for stroke in block.strokes
+                for segment in stroke.segments
+                if abs(segment.start.imag - segment.end.imag) < 1e-6
+                and 0.5 * box_width < abs(segment.start.real - segment.end.real) < 0.9 * box_width
+            ]
+            return max(heights) if heights else None
+
+        original_bounds = original.as_block().bounds()
+        reloaded_bounds = reloaded.as_block().bounds()
+        assert original_bounds is not None and reloaded_bounds is not None
+        original_mark = mark_height(original.as_block())
+        reloaded_mark = mark_height(reloaded.as_block())
+        assert original_mark is not None and reloaded_mark is not None
+        # The mark sits at 80% of the height (0.4 in below the top of 2.0 in).
+        assert original_mark == pytest.approx(NATURAL[1] * 0.8, abs=1e-3)
+        assert reloaded_mark == pytest.approx(original_mark, abs=1e-3)

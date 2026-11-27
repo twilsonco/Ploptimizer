@@ -1,0 +1,326 @@
+"""Imported PLT toolpaths -- the geometry behind a ``toolpath`` content item.
+
+A ``content`` entry may name a pre-existing PLT file instead of text::
+
+    content:
+      - text: "SERIAL"
+      - toolpath: "art/logo.plt"
+        scale: 0.5
+        rotation: 90
+
+This module owns the read/parse/transform half of that feature; it never
+renders and never touches a label. :func:`load_toolpath_geometry` turns the
+authored path into a :class:`ToolpathGeometry` -- arc-preserving inch-space
+geometry at its final, engraved size -- which
+:func:`plt_optimizer.generate.resolution.resolve_job_spec` attaches to the
+resolved line and :func:`plt_optimizer.generate.label_renderer.render_label_to_plt`
+draws in place of a font run.
+
+Frame and scale contract
+------------------------
+
+* **Device scale.** A PLT file's coordinates are plotter units at
+  :data:`~plt_optimizer.core.units.HPGL_UNITS_PER_INCH` (1016 units/inch, the
+  scale every file this shop engraves is written in -- see
+  :mod:`plt_optimizer.core.units`). They are NOT the font library's 1000-per
+  design inch, which is a self-normalizing frame of its own.
+* **Device frame, mirrored on import.** Engraved files -- the ones this
+  pipeline emits (``label_renderer._flip_y_coordinates_in_plt``) and the
+  EngraveLab sheets the font extractor reads
+  (``fonts/extract_plt_fonts.py``) -- are in the device convention with ``+y``
+  pointing DOWN. The render frame is ``+y`` UP (see
+  :class:`plt_optimizer.generate.text_geometry.TextBlock`), so the import
+  mirrors Y (which negates every arc sweep). A source file authored with
+  ``+y`` up therefore imports upside-down; there is no auto-detection.
+* **Transform order.** Mirror, then scale about the origin, then rotate about
+  the geometry's own bounding-box center, then translate the bbox minimum to
+  the origin. Uniform scale and rotation commute, and the final translation
+  makes the item's bottom edge sit on the text baseline exactly like a
+  descender-free line, so line stacking, alignment and margin fitting see an
+  ordinary fixed-height line.
+* **Rotation sign.** The YAML convention is clockwise-positive as viewed (the
+  plotter convention, the same one as
+  :func:`plt_optimizer.generate.vectorize.rotate_plt_content_90cw`); the
+  geometry layer is counter-clockwise-positive, so the angle is negated on the
+  way in.
+
+Caching
+-------
+
+Every parse is memoized on ``(resolved path, scale, rotation)`` with no
+timestamp in the key: a run reads each file once, identical input always
+produces identical geometry, and :func:`clear_toolpath_cache` is the explicit
+reset (a file edited in place during a long-lived ``watch`` run is picked up
+after a clear, never silently mid-job).
+"""
+
+from __future__ import annotations
+
+import functools
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional
+
+from plt_optimizer.core.parser import PLTParser
+from plt_optimizer.core.units import HPGL_UNITS_PER_INCH
+from plt_optimizer.generate.text_geometry import TextBlock, block_from_parser_paths
+
+logger = logging.getLogger(__name__)
+
+#: Code fallback for a ``toolpath`` item with no ``scale`` (no scaling).
+DEFAULT_TOOLPATH_SCALE: float = 1.0
+
+#: Code fallback for a ``toolpath`` item with no ``rotation`` (no rotation).
+DEFAULT_TOOLPATH_ROTATION: float = 0.0
+
+#: Slack allowed between an item's size and the label's content area. A file
+#: authored to the label's exact inner box lands on the boundary, and float
+#: arithmetic on the 1016-unit grid must not fail the job over that.
+FIT_TOLERANCE_INCHES: float = 1e-6
+
+
+class ToolpathError(ValueError):
+    """A ``toolpath`` content item cannot be loaded (missing file, unparseable, empty)."""
+
+
+class ToolpathFitError(ToolpathError):
+    """A loaded ``toolpath`` is larger than the label's content area."""
+
+
+@dataclass(frozen=True)
+class ToolpathGeometry:
+    """One imported PLT's engraved geometry, in inches, at its final size.
+
+    The block is in the render frame (``+y`` up, arcs native) with its bounding
+    box minimum translated to the origin, so its bottom edge sits on the text
+    baseline. The record is frozen and hashable: a resolved line carrying it is
+    a render-cache key.
+
+    Attributes:
+        block: The geometry (inches, ``+y`` up, bbox minimum at ``(0, 0)``).
+        width_inches: Width AFTER ``scale``/``rotation`` (a 90-degree rotation
+            of a wide logo is a tall item).
+        height_inches: Height AFTER ``scale``/``rotation``.
+        source: The path exactly as authored (reports, error messages).
+        resolved_path: The absolute path that was read (error messages).
+        stroke_count: Number of non-empty pen-down strokes (reporting).
+    """
+
+    block: TextBlock
+    width_inches: float
+    height_inches: float
+    source: str
+    resolved_path: str
+    stroke_count: int
+
+    def as_block(self) -> TextBlock:
+        """Return the geometry block positioned at the origin (bbox minimum)."""
+        return self.block
+
+
+def resolve_toolpath_path(raw: str, base_dir: Optional[Path] = None) -> Path:
+    """Resolve an authored ``toolpath`` path to the file to read.
+
+    The rule is the one ``replacement_text_file`` uses (see
+    :func:`plt_optimizer.generate.substitution.resolve_replacement_path`): an
+    absolute path is taken as-is; a relative path resolves against the job
+    specification's directory first, then the current working directory.
+
+    Args:
+        raw: The path exactly as authored in the spec.
+        base_dir: Directory of the job specification, or ``None`` (relative
+            paths resolve against the current working directory).
+
+    Returns:
+        The path to read (existence is checked by the loader, not here).
+    """
+    candidate = Path(raw)
+    if candidate.is_absolute():
+        return candidate
+    if base_dir is not None:
+        spec_relative = Path(base_dir) / candidate
+        if spec_relative.exists():
+            return spec_relative
+    return candidate
+
+
+def load_toolpath_geometry(
+    raw: str,
+    *,
+    scale: float = DEFAULT_TOOLPATH_SCALE,
+    rotation_degrees: float = DEFAULT_TOOLPATH_ROTATION,
+    base_dir: Optional[Path] = None,
+    label_id: str = "",
+    index: int = -1,
+) -> ToolpathGeometry:
+    """Read, parse and transform one imported toolpath.
+
+    Args:
+        raw: The ``toolpath`` path exactly as authored.
+        scale: Uniform multiplier applied to the file's natural size
+            (``1.0`` = as authored; the schema floors it at 0.01).
+        rotation_degrees: Rotation in degrees, clockwise positive as viewed,
+            about the geometry's bounding-box center.
+        base_dir: Directory of the job specification (relative-path base).
+        label_id: Label id, used to name the item in an error message.
+        index: Index of the item in the label's ``content``, used to name it in
+            an error message.
+
+    Returns:
+        The geometry at its final engraved size.
+
+    Raises:
+        ToolpathError: The file is missing, unreadable/unparseable, or carries
+            no (or degenerate) pen-down geometry.
+    """
+    path = resolve_toolpath_path(raw, base_dir)
+    if not path.exists():
+        raise ToolpathError(
+            _context(label_id, index, raw) + f" cannot be read: no such file (looked for {path})"
+        )
+    try:
+        block = _load_transformed(str(path), float(scale), float(rotation_degrees))
+    except ToolpathError as exc:
+        raise ToolpathError(_context(label_id, index, raw) + " " + str(exc)) from exc
+    bounds = block.bounds()
+    if bounds is None:  # pragma: no cover - _load_transformed checks first
+        raise ToolpathError(_context(label_id, index, raw) + " contains no geometry")
+    x_min, y_min, x_max, y_max = bounds
+    stroke_count = sum(1 for stroke in block.strokes if not stroke.is_empty)
+    geometry = ToolpathGeometry(
+        block=block,
+        width_inches=x_max - x_min,
+        height_inches=y_max - y_min,
+        source=raw,
+        resolved_path=str(path),
+        stroke_count=stroke_count,
+    )
+    logger.debug(
+        "Loaded toolpath %s -> %s: %.4f x %.4f in, %d stroke(s)",
+        raw,
+        path,
+        geometry.width_inches,
+        geometry.height_inches,
+        stroke_count,
+    )
+    return geometry
+
+
+def assert_fits(
+    geometry: ToolpathGeometry,
+    *,
+    content_width: float,
+    content_height: float,
+    label_id: str = "",
+    index: int = -1,
+) -> None:
+    """Require an imported item to fit inside the label's content area.
+
+    The content area is the label inside its margins -- the same box the
+    renderer aligns text lines in (rounded-rect inset included, by the caller).
+    An item that does not fit is a hard error, never a silent overflow: the
+    engraving would run off the label.
+
+    Args:
+        geometry: The loaded item.
+        content_width: Content-area width in inches.
+        content_height: Content-area height in inches.
+        label_id: Label id for the message.
+        index: Content index for the message.
+
+    Raises:
+        ToolpathFitError: The item is wider or taller than the content area.
+    """
+    over_w = geometry.width_inches - content_width
+    over_h = geometry.height_inches - content_height
+    if over_w <= FIT_TOLERANCE_INCHES and over_h <= FIT_TOLERANCE_INCHES:
+        return
+    raise ToolpathFitError(
+        _context(label_id, index, geometry.source)
+        + f" engraves {geometry.width_inches:.3f} x {geometry.height_inches:.3f} in "
+        f"(after scale/rotation) and does not fit the label's content area "
+        f"{content_width:.3f} x {content_height:.3f} in "
+        f"-- it overflows by {max(over_w, 0.0):.3f} in horizontally and "
+        f"{max(over_h, 0.0):.3f} in vertically. Reduce 'scale', rotate the item, "
+        "enlarge the label, or reduce its margins."
+    )
+
+
+def clear_toolpath_cache() -> None:
+    """Drop every cached toolpath parse (a test/reset hook)."""
+    _load_transformed.cache_clear()
+
+
+def _context(label_id: str, index: int, raw: str) -> str:
+    """Return the ``Label <id> content item <index> toolpath <path>`` prefix.
+
+    Args:
+        label_id: Label id, or ``""`` when the caller has no label context.
+        index: Content index, or ``-1`` when unknown.
+        raw: The path exactly as authored.
+
+    Returns:
+        A message prefix ending in a space (the caller appends the problem).
+    """
+    parts = []
+    if label_id:
+        parts.append(f"Label {label_id}:")
+    if index >= 0:
+        parts.append(f"content item {index}:")
+    parts.append(f"toolpath {raw!r}")
+    return " ".join(parts)
+
+
+@functools.lru_cache(maxsize=None)
+def _load_transformed(resolved: str, scale: float, rotation_degrees: float) -> TextBlock:
+    """Parse one file and apply mirror, scale, rotation and origin normalization.
+
+    Memoized on the resolved path and the two transform values (see the module
+    docstring): identical input always yields identical geometry.
+
+    Args:
+        resolved: Absolute path of the file to read.
+        scale: Uniform size multiplier.
+        rotation_degrees: Clockwise-positive rotation in degrees.
+
+    Returns:
+        The final block (inches, ``+y`` up, bbox minimum at the origin).
+
+    Raises:
+        ToolpathError: The file cannot be parsed, or carries no engraveable
+            geometry (empty, or a degenerate zero-area point cloud).
+    """
+    try:
+        document = PLTParser().parse_file(Path(resolved))
+    except Exception as exc:  # noqa: BLE001 - every parse failure is one report shape
+        raise ToolpathError(f"cannot be parsed as PLT/HPGL: {exc}") from exc
+
+    # Device plotter units -> inches, arcs preserved (never the font library's
+    # 1000-per-design-inch frame).
+    block = block_from_parser_paths(document.stroke_paths, scale=1.0 / HPGL_UNITS_PER_INCH)
+    if block.is_empty():
+        raise ToolpathError("contains no pen-down geometry")
+
+    # Device frame (+y down) -> render frame (+y up); arc sweeps negate.
+    block = block.mirrored_y(0.0)
+    if scale != 1.0:
+        block = block.scaled(scale)
+    if rotation_degrees:
+        bounds = block.bounds()
+        if bounds is None:  # pragma: no cover - is_empty checked above
+            raise ToolpathError("contains no geometry to rotate")
+        x_min, y_min, x_max, y_max = bounds
+        pivot = complex((x_min + x_max) / 2.0, (y_min + y_max) / 2.0)
+        # Geometry rotates counter-clockwise positive; the item is clockwise.
+        block = block.rotated(-rotation_degrees, pivot)
+
+    bounds = block.bounds()
+    if bounds is None:  # pragma: no cover - is_empty checked above
+        raise ToolpathError("contains no geometry")
+    x_min, y_min, x_max, y_max = bounds
+    if (x_max - x_min) <= 0.0 and (y_max - y_min) <= 0.0:
+        raise ToolpathError("contains no engraveable geometry (every stroke is a point)")
+    # The item's bottom-left corner becomes the origin: its bottom edge sits on
+    # the text baseline, like a descender-free line.
+    return block.translate(-x_min, -y_min)

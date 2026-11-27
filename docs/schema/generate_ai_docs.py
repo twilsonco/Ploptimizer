@@ -107,6 +107,7 @@ _CONFIG_THEME_ORDER = (
     "centering-and-descender-relief",
     "inline-markup",
     "lists",
+    "imported-toolpaths",
     "cutters",
     "bold-multistroke",
     "compression-and-cutter-downsize",
@@ -296,6 +297,11 @@ _TYPE_NAMES = {
 # from source; only the explanation is curated here).
 _FALLBACK_NOTES: dict[str, str] = {
     "DEFAULT_TEXT_HEIGHT": "Font height when unset at line/label/job level.",
+    "DEFAULT_TOOLPATH_SCALE": "Size multiplier applied to an imported `toolpath` file when the "
+    "item sets no `scale` (1.0 = engrave the file at its natural size).",
+    "DEFAULT_TOOLPATH_ROTATION": "Rotation of an imported `toolpath` item when it sets no "
+    "`rotation` (0.0 = as authored); the angle is clockwise positive and is applied about the "
+    "geometry's own bounding-box center.",
     "DEFAULT_MARGIN": "Label margin when unset at label/job level.",
     "DEFAULT_LINE_SPACING": "Extra line spacing when unset at line/label/job level.",
     "DEFAULT_HOLE_MARGIN": "Hole margin when unset everywhere. Required from config-or-spec when "

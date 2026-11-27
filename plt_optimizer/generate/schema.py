@@ -1845,13 +1845,82 @@ class EnumerateBlock(ListAttributes):
     """
 
 
+#: Fields a `toolpath` entry rejects: every knob that shapes a rendered text
+#: run (font, markup variants, kerning, decoration, the bold ladder,
+#: horizontal compression, the cutter-downsize walk, word reflow, the list
+#: marker contract) plus the substitution `placeholder` flag. An imported
+#: toolpath is geometry at an authored size: none of these can act on it, so
+#: declaring one is an authoring mistake the spec should name rather than
+#: silently ignore. Fields that act on ink rather than glyphs (`line_spacing`,
+#: `text_h_alignment`, `cutter_size`, `cutter_buffer_text`, `text_color`, the
+#: hole/collision clearances) stay allowed, as does `text_height`, which
+#: selects the cutter the item engraves with when no `cutter_size` is declared.
+#: Every name here must be a real :class:`ContentEntry` field.
+_TOOLPATH_INCOMPATIBLE_FIELDS: tuple[str, ...] = (
+    # Font, markup variants and metrics.
+    "font",
+    "italic_angle",
+    "character_spacing",
+    "html_brackets",
+    "kern_pos_string",
+    "kern_neg_string",
+    "kern_width_fraction",
+    "kerning_min_gap_fraction",
+    "kerning_penetration_scale",
+    "kerning_recession_scale",
+    "kerning_window_fraction",
+    "min_glyph_width_fraction",
+    "fallback_advance_fraction",
+    "sc_scale",
+    "supersubscript_downscale",
+    "space_width_fraction",
+    "underline_offset_fraction",
+    "underline_break_clearance_fraction",
+    "underline_break_spaces",
+    "strikethrough_offset_fraction",
+    "strikethrough_break_spaces",
+    "target_boldness_factor",
+    "bold_boldness_multiplier",
+    "multistroke_overlap_ratio",
+    "enforce_cap_line",
+    "v_center_chars",
+    # Horizontal compression.
+    "max_h_compress",
+    "arc_preserve_compression",
+    "h_compress_global",
+    "h_compress_global_same_height_only",
+    # The cutter-downsize walk.
+    "cutter_downsize",
+    "cutter_downsize_global",
+    "cutter_downsize_global_job_wide",
+    "max_cutter_downsizes",
+    # Word reflow and line breaking.
+    "min_line_spacing",
+    "optimize_line_content",
+    "optimize_line_content_max_lines",
+    "new_line",
+    # Substitution (a toolpath carries no text to substitute).
+    "placeholder",
+    # The list-block marker contract (a toolpath entry is not a list block).
+    "bullet_string",
+    "counter_prefix",
+    "counter_start_index",
+    "counter_style",
+    "counter_suffix",
+    "list_marker_gap_fraction",
+)
+
+
 class ContentEntry(TextLine):
-    """One entry of a label's `content` list: a text line or a list block.
+    """One entry of a label's `content` list: a text line, a list block, or a
+    toolpath.
 
     A plain entry carries `text` (the historical :class:`TextLine` shape,
     so every existing spec validates unchanged). A list entry carries exactly
-    one of `itemize` / `enumerate` (and no `text`), nesting the list
-    block's fields and items. The three slots are mutually exclusive.
+    one of `itemize` / `enumerate`, nesting the list block's fields and items.
+    A toolpath entry carries `toolpath`, the path of a PLT file whose geometry
+    engraves as this item (see :mod:`plt_optimizer.generate.toolpath`). The four
+    slots are mutually exclusive.
     """
 
     text: Optional[str] = Field(  # type: ignore[assignment]
@@ -1867,7 +1936,7 @@ class ContentEntry(TextLine):
         description=(
             "Bullet-list block: every item engraves with the resolved "
             "`bullet_string` marker in one shared marker column. Mutually "
-            "exclusive with text and enumerate."
+            "exclusive with text, enumerate and toolpath."
         ),
     )
     enumerate: Optional[EnumerateBlock] = Field(
@@ -1875,16 +1944,83 @@ class ContentEntry(TextLine):
         description=(
             "Enumerated-list block: every item's marker is the computed "
             "counter (prefix + style + suffix). Mutually exclusive with "
-            "text and itemize."
+            "text, itemize and toolpath."
+        ),
+    )
+    toolpath: Optional[str] = Field(
+        default=None,
+        description=(
+            "Path to a PLT/HPGL file whose geometry engraves as this content "
+            "item (e.g. `art/logo.plt`), for artwork that is authored rather "
+            "than typed. A relative path resolves against the job "
+            "specification's directory first, then the current working "
+            "directory. Mutually exclusive with `text`, `itemize` and "
+            "`enumerate`. The file is read at its device scale (1016 plotter "
+            "units per inch) in the device frame (`+y` downward, the "
+            "convention of the files this pipeline engraves), mirrored "
+            "upright, and stacked on its own line below the item above it, "
+            "aligned by `text_h_alignment`. Its native arcs are preserved and "
+            "its size is never compressed: it engraves with the label's text "
+            "cutter unless `cutter_size` is declared, `scale`/`rotation` are "
+            "the only size/pose knobs, an item larger than the label's "
+            "content area fails the job, and relief-engraved labels reject "
+            "`toolpath` items. Every pen of the source file merges into this "
+            "item's single cutter/color layer."
+        ),
+    )
+    scale: Optional[float] = Field(
+        default=None,
+        ge=0.01,
+        description=(
+            "Uniform size multiplier of a `toolpath` item: `1.0` (the default "
+            "when unset) engraves the file at its natural size, `0.5` halves "
+            "it, `2.0` doubles it. Accepted on a `toolpath` item only -- text "
+            "lines are sized by `text_height`, never by this field. Must be "
+            "at least 0.01."
+        ),
+    )
+    rotation: Optional[float] = Field(
+        default=None,
+        gt=-360.0,
+        lt=360.0,
+        description=(
+            "Rotation of a `toolpath` item in degrees, clockwise positive as "
+            "viewed, about the geometry's bounding-box center; the default "
+            "when unset is `0.0` (no rotation) and the value must lie inside "
+            "`(-360.0, 360.0)`. Accepted on a `toolpath` item only. The "
+            "ROTATED bounding box is what stacks on the line and what the "
+            "label's content area must contain, so turning a wide logo 90 "
+            "degrees makes it a tall item."
         ),
     )
 
-    @model_validator(mode="after")
-    def _validate_exactly_one_form(self) -> ContentEntry:
-        """Require exactly one of `text` / `itemize` / `enumerate`.
+    @field_validator("toolpath")
+    @classmethod
+    def _normalize_toolpath(cls, value: Optional[str]) -> Optional[str]:
+        """Trim the authored `toolpath` path and reject a blank one.
+
+        Args:
+            value: The authored path, or `None` (unset).
+
+        Returns:
+            The trimmed path, or `None` when unset.
 
         Raises:
-            ValueError: If none of the three is set, or more than one is.
+            ValueError: If the value is whitespace-only.
+        """
+        if value is None:
+            return None
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("'toolpath' cannot be empty or whitespace-only")
+        return trimmed
+
+    @model_validator(mode="after")
+    def _validate_exactly_one_form(self) -> ContentEntry:
+        """Require exactly one of `text` / `itemize` / `enumerate` / `toolpath`.
+
+        Raises:
+            ValueError: If none of the four is set, or more than one is.
 
         Returns:
             Self for method chaining.
@@ -1895,13 +2031,14 @@ class ContentEntry(TextLine):
                 self.text is not None,
                 self.itemize is not None,
                 self.enumerate is not None,
+                self.toolpath is not None,
             )
             if present
         )
         if forms != 1:
             raise ValueError(
-                "content entry must define exactly one of 'text', 'itemize' "
-                f"or 'enumerate' ({forms} found)"
+                "content entry must define exactly one of 'text', 'itemize', "
+                f"'enumerate' or 'toolpath' ({forms} found)"
             )
         block = self.itemize if self.itemize is not None else self.enumerate
         if block is not None:
@@ -1913,6 +2050,49 @@ class ContentEntry(TextLine):
                     "a list's items are authored in the spec, never substituted"
                 )
         return self
+
+    @model_validator(mode="after")
+    def _validate_toolpath_item_fields(self) -> ContentEntry:
+        """Gate the `toolpath`-only knobs and the text-only knobs on each form.
+
+        A field counts as declared when it is set to anything other than
+        `None`/`False` (the schema's own defaults), so an entry that merely
+        inherits a field is never rejected. The list blocks gate
+        `scale`/`rotation` on their own models, which mirror the text fields
+        for the marker run and have no toolpath counterpart.
+
+        Raises:
+            ValueError: If `scale`/`rotation` are declared on an entry that is
+                not a toolpath, or if a toolpath entry declares a field that
+                can only shape a rendered text run.
+
+        Returns:
+            Self for method chaining.
+        """
+        if self.toolpath is None:
+            knobs = [name for name in ("scale", "rotation") if getattr(self, name) is not None]
+            if knobs:
+                raise ValueError(
+                    "'scale' and 'rotation' apply to a 'toolpath' content item only "
+                    f"(declared on {'a list block' if self._is_list_entry() else 'a text'} "
+                    f"item: {', '.join(knobs)})"
+                )
+            return self
+        incompatible = [
+            name
+            for name in _TOOLPATH_INCOMPATIBLE_FIELDS
+            if getattr(self, name, None) not in (None, False)
+        ]
+        if incompatible:
+            raise ValueError(
+                "a 'toolpath' content item imports geometry and cannot declare "
+                "fields that shape a rendered text run: " + ", ".join(sorted(incompatible))
+            )
+        return self
+
+    def _is_list_entry(self) -> bool:
+        """Return `True` when this entry is a list block (`itemize`/`enumerate`)."""
+        return self.itemize is not None or self.enumerate is not None
 
 
 def _coerce_content_entries(value: Any) -> Any:

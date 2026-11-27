@@ -32,8 +32,8 @@ metadata:
 | `counter_prefix` | str \| null | null (unset) | — | plate | Enumerated-list counter prefix (schema parity; not applied at plate level). |
 | `counter_suffix` | str \| null | null (unset) | — | plate | Enumerated-list counter suffix (schema parity; not applied at plate level). |
 | `list_marker_gap_fraction` | float \| null | null (unset) | >=0 | plate | List marker-to-text gap as a fraction of cap height (schema parity; not applied at plate level). |
-| `itemize` | ItemizeBlock \| null | null (unset) | — | content entry | Bullet-list block: every item engraves with the resolved `bullet_string` marker in one shared marker column. Mutually exclusive with text and enumerate. |
-| `enumerate` | EnumerateBlock \| null | null (unset) | — | content entry | Enumerated-list block: every item's marker is the computed counter (prefix + style + suffix). Mutually exclusive with text and itemize. |
+| `itemize` | ItemizeBlock \| null | null (unset) | — | content entry | Bullet-list block: every item engraves with the resolved `bullet_string` marker in one shared marker column. Mutually exclusive with text, enumerate and toolpath. |
+| `enumerate` | EnumerateBlock \| null | null (unset) | — | content entry | Enumerated-list block: every item's marker is the computed counter (prefix + style + suffix). Mutually exclusive with text, itemize and toolpath. |
 | `items` | list[TextLine] | **required** | — | list block | The list's text items. Each item is a text line carrying the list block's attributes (cascading item -> block -> label -> job); at least one item is required. |
 
 ## Enums
@@ -92,7 +92,7 @@ job:
 
 ## Pitfalls
 
-- A content entry carries exactly ONE of `text`, `itemize` or `enumerate` — a list block is not a text line.
+- A content entry carries exactly ONE of `text`, `itemize`, `enumerate` or `toolpath` — a list block is not a text line and imported artwork is neither.
 - Markers engrave in ONE flush column shared by the whole list and item text starts at the hanging-indent column (widest marker + `list_marker_gap_fraction` of the cap height); the list aligns as one block by `text_h_alignment`, so markers stay flush under center alignment.
 - The counter is always computed, so an enumerated item's own `bullet_string` is inert; `bullet_string: ""` gives an indent-only (markerless) list.
 - A list block cannot be a replacement-text template (its items are authored, never substituted), and words never cross an item boundary when items reflow.

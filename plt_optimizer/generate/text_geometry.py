@@ -95,6 +95,34 @@ def _units(value_inches: float) -> int:
     return inches_to_units(value_inches)
 
 
+def _rotation_phase(angle_degrees: float) -> complex:
+    """Return the unit complex that rotates a point counter-clockwise by ``angle_degrees``.
+
+    Args:
+        angle_degrees: Angle in degrees (counter-clockwise positive, the
+            ``+y`` up render frame's mathematical convention).
+
+    Returns:
+        ``cos + i*sin`` of the angle, for multiplication about the origin.
+    """
+    radians = math.radians(angle_degrees)
+    return complex(math.cos(radians), math.sin(radians))
+
+
+def _rotate_point(z: complex, angle_degrees: float, pivot: complex = 0j) -> complex:
+    """Rotate one point counter-clockwise about ``pivot``.
+
+    Args:
+        z: Point to rotate (complex, inches).
+        angle_degrees: Rotation angle in degrees (counter-clockwise positive).
+        pivot: Rotation centre (complex, inches). Defaults to the origin.
+
+    Returns:
+        The rotated point.
+    """
+    return pivot + (z - pivot) * _rotation_phase(angle_degrees)
+
+
 def arc_end_point(start: complex, center: complex, sweep_deg: float) -> complex:
     """Return the end point of an arc given its start, center and sweep.
 
@@ -270,6 +298,22 @@ class LineSeg:
             complex(self.end.real, span - self.end.imag),
         )
 
+    def rotated(self, angle_degrees: float, pivot: complex = 0j) -> LineSeg:
+        """Return this segment rotated about ``pivot`` (see :meth:`TextBlock.rotated`).
+
+        Args:
+            angle_degrees: Rotation angle, counter-clockwise positive in the
+                ``+y`` up render frame.
+            pivot: Rotation centre (complex, inches). Defaults to the origin.
+
+        Returns:
+            The rotated segment.
+        """
+        return LineSeg(
+            _rotate_point(self.start, angle_degrees, pivot),
+            _rotate_point(self.end, angle_degrees, pivot),
+        )
+
     def flattened(self, _tol_unused: float = 0.0) -> List[complex]:
         """Return this segment's polyline points (start, end)."""
         return [self.start, self.end]
@@ -282,7 +326,7 @@ class ArcSeg:
     The end point is *derived* (never stored) via :func:`arc_end_point`,
     which keeps the start/center/sweep triple exactly consistent under
     every affine step of the pipeline (translate, uniform scale, Y-mirror,
-    90 CW rotation) -- each step transforms start and center like points
+    rotation) -- each step transforms start and center like points
     and either negates (mirror) or keeps (rotation) the sweep.
 
     Attributes:
@@ -442,6 +486,28 @@ class ArcSeg:
 
         return ArcSeg(_mirror(self.start), _mirror(self.center), -self.sweep_deg)
 
+    def rotated(self, angle_degrees: float, pivot: complex = 0j) -> ArcSeg:
+        """Return this arc rotated about ``pivot`` (sweep untouched).
+
+        A rotation has positive determinant, so the circle's orientation is
+        unchanged and the signed sweep carries verbatim (the same contract as
+        :meth:`TextBlock.rotated_90cw`); start and center rotate like points,
+        which keeps the radius -- and therefore the derived end point -- exact.
+
+        Args:
+            angle_degrees: Rotation angle, counter-clockwise positive in the
+                ``+y`` up render frame.
+            pivot: Rotation centre (complex, inches). Defaults to the origin.
+
+        Returns:
+            The rotated arc.
+        """
+        return ArcSeg(
+            _rotate_point(self.start, angle_degrees, pivot),
+            _rotate_point(self.center, angle_degrees, pivot),
+            self.sweep_deg,
+        )
+
     def flattened(self, _tol_unused: float = 0.0) -> List[complex]:
         """Return polyline points approximating this arc (chord-bounded)."""
         return flatten_arc_to_polyline(self.start, self.center, self.sweep_deg)
@@ -600,6 +666,22 @@ class Stroke:
         return Stroke(
             pen_up=_mirror(self.pen_up),
             segments=tuple(seg.mirrored_y(span) for seg in self.segments),
+        )
+
+    def rotated(self, angle_degrees: float, pivot: complex = 0j) -> Stroke:
+        """Return this stroke rotated about ``pivot`` (see :meth:`TextBlock.rotated`).
+
+        Args:
+            angle_degrees: Rotation angle, counter-clockwise positive in the
+                ``+y`` up render frame.
+            pivot: Rotation centre (complex, inches). Defaults to the origin.
+
+        Returns:
+            The rotated stroke; arc sweeps are preserved.
+        """
+        return Stroke(
+            pen_up=_rotate_point(self.pen_up, angle_degrees, pivot),
+            segments=tuple(seg.rotated(angle_degrees, pivot) for seg in self.segments),
         )
 
     def to_hpgl(self) -> str:
@@ -938,6 +1020,30 @@ class TextBlock:
                     segments.append(ArcSeg(_rot(seg.start), _rot(seg.center), seg.sweep_deg))
             strokes.append(Stroke(pen_up=_rot(stroke.pen_up), segments=tuple(segments)))
         return TextBlock(strokes=tuple(strokes))
+
+    def rotated(self, angle_degrees: float, pivot: complex = 0j) -> TextBlock:
+        """Return this block rotated about ``pivot``.
+
+        Maps ``z -> pivot + (z - pivot) * e^(i*angle)``, counter-clockwise
+        positive in the ``+y`` up render frame (callers that follow the
+        plotter/YAML convention of clockwise-positive rotation pass the
+        negated angle). Points, arc starts and arc centers rotate like points
+        and arc sweeps are preserved verbatim -- a rotation has positive
+        determinant, so the circles' orientation is unchanged, exactly as in
+        :meth:`rotated_90cw` (which is this map at 90 degrees about the block's
+        top-left corner). Uniform scale and rotation commute, and neither
+        flattens geometry: an imported toolpath keeps its native arcs.
+
+        Args:
+            angle_degrees: Rotation angle in degrees, counter-clockwise
+                positive.
+            pivot: Rotation centre (complex, inches). Defaults to the origin;
+                rotating about the block's bbox center keeps it in place.
+
+        Returns:
+            The rotated block (its bounds are the rotated swept bounds).
+        """
+        return TextBlock(strokes=tuple(s.rotated(angle_degrees, pivot) for s in self.strokes))
 
     def compress_x(
         self, scale: float, context: str = "", *, preserve_arcs: bool = True

@@ -4906,6 +4906,10 @@ def measure_line_natural_width(line: ResolvedTextLine) -> float:
         LabelRenderError: If the line's font cannot render its text (missing
             glyph, unknown font), naming the line.
     """
+    if line.toolpath is not None:
+        # An imported item's width is its own (scaled, rotated) geometry --
+        # there is no glyph run to measure and no font to consult.
+        return line.toolpath.width_inches
     try:
         block, _word_groups, _glyph_groups = _render_line_block(line, TextChunkMode.LINE)
     except (PltFontRenderError, FtextRenderError) as exc:
@@ -4941,6 +4945,13 @@ def measure_line_vertical_extents(line: ResolvedTextLine) -> tuple[float, float]
         LabelRenderError: If the line's font cannot render its text (missing
             glyph, unknown font), naming the line.
     """
+    if line.toolpath is not None:
+        # An imported item is a descender-free line: its ink is its own geometry
+        # with its bottom edge on the baseline, so it rises by its full height
+        # and hangs nothing below (see ``_render_positioned_lines``). Baseline
+        # stacking and margin fitting size the line from these numbers, so the
+        # item claims its true room instead of the font's.
+        return (line.toolpath.height_inches, 0.0)
     try:
         block, _word_groups, _glyph_groups = _render_line_block(line, TextChunkMode.LINE)
     except (PltFontRenderError, FtextRenderError) as exc:
@@ -6883,15 +6894,35 @@ def _render_positioned_lines(
                 None if cached_words is None else [(word, list(idx)) for word, idx in cached_words]
             )
         else:
-            try:
-                block, word_groups, glyph_groups = _render_line_block(
-                    line, chunk_mode, check_glyph_coverage=check_glyph_coverage
-                )
-            except (PltFontRenderError, FtextRenderError) as exc:
-                raise LabelRenderError(
-                    f"Label {label.id}: text line {line_index} ({line.plain_text!r}) "
-                    f"cannot be rendered: {exc}"
-                ) from exc
+            if line.toolpath is not None:
+                # Imported artwork: the item IS its geometry, so there is no
+                # font run -- no word/glyph partition (the plate optimizer's
+                # intra-chunk glyph sweep and the ``<space>``/decoration passes
+                # are text-only), and no glyph-coverage question.
+                #
+                # The block is arc-native, in inches, +y up, upright, with its
+                # bounding-box minimum at the origin, so its BOTTOM edge sits on
+                # this line's baseline: the item is exactly a descender-free line
+                # whose cap height is the artwork's height (its resolved
+                # ``toolpath_text_height`` is set to that height, so the baseline
+                # ladder reserves precisely its room and ``line_spacing`` stays
+                # the air gap to the line above). That is the shape the baseline
+                # stack, the vertical centering and the margin fitting are built
+                # around -- an item whose ink hung BELOW its baseline would be
+                # centred out of the label, because the band the label centers on
+                # runs baseline-to-capline.
+                block = line.toolpath.block
+                word_groups, glyph_groups = None, ()
+            else:
+                try:
+                    block, word_groups, glyph_groups = _render_line_block(
+                        line, chunk_mode, check_glyph_coverage=check_glyph_coverage
+                    )
+                except (PltFontRenderError, FtextRenderError) as exc:
+                    raise LabelRenderError(
+                        f"Label {label.id}: text line {line_index} ({line.plain_text!r}) "
+                        f"cannot be rendered: {exc}"
+                    ) from exc
             if line_block_cache is not None:
                 stored_words = (
                     None
@@ -6963,7 +6994,14 @@ def _render_positioned_lines(
         # Collision-avoidance compression (Phase 3): per-line horizontal scale
         # for lines that are colliding with holes. Only the identified colliding
         # lines get compressed; non-colliding lines remain at full width.
-        compression_scale = label.collision_compress_by_line.get(line_index, 1.0)
+        # An imported toolpath is never compressed: anisotropic squeezing
+        # distorts authored artwork (and flattens its arcs), so its item is
+        # sized at resolve time and stays as authored.
+        compression_scale = (
+            1.0
+            if line.toolpath is not None
+            else label.collision_compress_by_line.get(line_index, 1.0)
+        )
         line_desc = f"of label {label.id} line {line_index} ({line.plain_text!r})"
         block = _apply_collision_compress(
             block, compression_scale, context=line_desc, preserve_arcs=line.arc_preserve_compression
@@ -6997,6 +7035,14 @@ def _render_positioned_lines(
         )
         baseline_geometry.append(
             (
+                # The pitch basis is the line's cap height, the per-font constant
+                # the baseline ladder advances by. An imported item keeps the
+                # cascaded text height as its pitch and reports its full height
+                # as its DESCENDER (see ``measure_line_vertical_extents``), which
+                # is the pair the baseline math already charges correctly: the
+                # pitch advances to the next baseline and the descender charge
+                # claims the item's room below it. Reporting the item's height as
+                # the pitch basis too would charge that room twice.
                 line.toolpath_text_height,
                 max(0.0, bounds[3]),
                 max(0.0, -bounds[1]),

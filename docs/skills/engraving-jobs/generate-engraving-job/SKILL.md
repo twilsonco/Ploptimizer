@@ -129,6 +129,7 @@ specs to copy; `../engraving-job-complete-reference/references/JOB_SPEC.md` is t
 - [Centering and Descending-Character Relief](../centering-and-descender-relief/SKILL.md) — Horizontal/vertical centering and per-glyph descender clearance.
 - [Inline Markup Tags](../inline-markup/SKILL.md) — Fifteen in-text tags: style, scale, font, cutter, color, center, kerf buffer, dynamic space.
 - [Bullet and Enumerated Lists](../lists/SKILL.md) — itemize/enumerate content blocks with markers and hanging indent.
+- [Imported Toolpaths](../imported-toolpaths/SKILL.md) — Engrave a pre-existing PLT file as one content item, scaled and rotated.
 - [Cutter Selection](../cutters/SKILL.md) — Auto cutter ladder, explicit `cutter_size`, kerf buffers, per-cutter PLT files.
 - [Multi-Stroke (Bold) Fonts](../bold-multistroke/SKILL.md) — Stroke-count PLT fonts, target boldness, and `<b>` behavior.
 - [Compression and Cutter Downsizing](../compression-and-cutter-downsize/SKILL.md) — Squeeze long text horizontally; swap to a finer cutter when squeezed.

@@ -1,0 +1,121 @@
+# Imported Toolpaths — semantics
+
+A `content` entry may carry **`toolpath`** instead of `text`: the path of a
+PLT/HPGL file whose geometry engraves as that item. The file is read, parsed and
+transformed once, and its ink is then stacked, aligned, packed and exported
+exactly like a text line's — it is the same engraving pipeline, with artwork
+instead of glyphs.
+
+## Size: the device scale, never the design frame
+
+Coordinates are read at the plotter's **device scale of 1016 units per inch**
+(HPGL's default 0.025 mm step). A rectangle 3048 units wide is 3.0 inches. The
+font library's 1000-per-design-inch frame is a different, self-normalizing
+scale and is never used here: reading a sheet at 1000/inch engraves 1.6 %
+oversized.
+
+The import is **arc-preserving**: an `AA`/`AR`/`CI` command stays a true arc
+with its own radius and sweep, so it survives scaling, rotation, the
+cutter-compensated sweep/merge passes and the Y flip at export. It is never
+pre-flattened into chords.
+
+## Frame: an engraved file is mirrored upright
+
+The file is read in the **device frame, `+y` pointing downward** — the
+convention of the sheets this shop engraves (the reference sheet the font
+catalog was extracted from, and every file this pipeline emits). The render
+frame is `+y` upward, so the import mirrors the geometry (and negates every arc
+sweep with it). A file authored `+y` upward therefore imports upside-down:
+there is no auto-detection, and the source must be authored in the device
+convention.
+
+## Transform order: mirror, scale, rotate, anchor
+
+1. Mirror into the render frame.
+2. Multiply by `scale` (uniform; `1.0` = the file's natural size).
+3. Rotate by `rotation` **about the geometry's own bounding-box center**,
+   **clockwise positive as viewed** (the plotter convention, the same sign as
+   the plate's 90-degree rotation).
+4. Translate the rotated bounding box so its minimum is the item's origin.
+
+Uniform scale and a center rotation commute, so the result depends only on the
+two values. Because the rotation happens before the anchor step, the **rotated**
+box is what stacks on the line and what the label's content area must contain:
+turning a 3.0 x 2.0 item 90 degrees makes it a 2.0 x 3.0 item.
+
+## Placement: an ordinary line, anchored on the baseline
+
+The item is its own content line — stacked below the entry above it, spaced by
+the label's `line_spacing`, and aligned by `text_h_alignment` (the same
+`left`/`center`/`right` the text lines use). Its bounding box's bottom edge sits
+on that line's **baseline**, exactly like a descender-free glyph, so auto line
+spacing and margin fitting treat it as a line that rises by its full height and
+hangs nothing below the baseline. There is deliberately **no `x`/`y`
+translation slot**: an item that must sit somewhere else is positioned by the
+entries above and below it and by its alignment.
+
+The item engraves at its authored size, always: it is **never** horizontally
+compressed (neither by the per-line `max_h_compress` / global compression ladder
+nor by collision-avoidance compression, which would anisotropically squash it),
+never resized to fit, and never reflowed. Every knob that shapes a rendered text
+run — `font`, markup, kerning, decoration, the bold ladder, the cutter-downsize
+walk, `optimize_line_content`, `placeholder` — is rejected on the entry, as is
+`scale`/`rotation` on a text entry.
+
+Its ink participates in the normal passes: hole-avoidance shifts it with the
+rest of the label's content, packing rotates the whole plate (the plate's
+rotation is a sheet transform applied after this item is placed), and the
+`<space>` / decoration passes skip it because it has no word structure.
+
+## Which cutter, and which pens
+
+An imported item engraves with the label's **text** cutter, or with
+`cutter_size` when the entry declares one — that is how a graphic is routed
+rather than engraved. `text_height` on the entry selects the cutter the same way
+it does for a text line, and it is also the fallback height used when the
+geometry is empty. Every pen the source file used (`SPn` layers) merges into the
+single cutter/color layer the item engraves with; multi-pen artwork is not split
+across cutters.
+
+## Fit is an error, never an overflow
+
+After resolution the item's rotated size is compared with the label's **content
+area** — the label inside its declared `margin` (an ellipse's inscribed box and
+a rounded rectangle's corner inset are both taken into account). An item that
+does not fit **fails the job**, naming the label, the content index, both sizes
+and the remedies (reduce `scale`, rotate the item, enlarge the label, reduce its
+margins). The check uses the declared margin, not a margin the auto-spacing
+fitter gave up to make text fit.
+
+A relief-engraved label rejects a `toolpath` entry outright: relief raises
+islands and fills the label with a raster, which has no defined interaction with
+authored artwork.
+
+## Failures, determinism and cost
+
+Missing, unparseable, pen-up-only, and degenerate (every stroke a point) files
+all fail the job, naming the label, the content index and the path — never
+silently skipped. The path resolves against the job specification's directory
+first, then the current working directory (the same rule a replacement-text file
+uses); production specs should keep artwork on a relative path inside the job
+folder.
+
+Each file is parsed **once per (path, scale, rotation) per run** and the result
+is shared, so a large plate reusing one graphic costs one read. Because no
+timestamp is part of that key, a file edited in place mid-run is picked up at
+the next clear, never silently mid-job.
+
+```yaml
+job:
+  name: "Valve tag with logo"
+  width: 4.0
+  height: 3.0
+  margin: 0.25
+  text_height: 0.5
+  content:
+    - text: "SERVICED"
+    - toolpath: "art/logo.plt"   # device units, +y downward
+      scale: 0.5                 # half the authored size
+      rotation: 90               # clockwise, about its own center
+      text_h_alignment: center
+```

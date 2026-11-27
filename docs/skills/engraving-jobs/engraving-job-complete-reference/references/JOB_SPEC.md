@@ -359,12 +359,15 @@ A label may be defined in one of two ways:
 
 ### `ContentEntry`
 
-One entry of a label's `content` list: a text line or a list block.
+One entry of a label's `content` list: a text line, a list block, or a
+toolpath.
 
 A plain entry carries `text` (the historical :class:`TextLine` shape,
 so every existing spec validates unchanged). A list entry carries exactly
-one of `itemize` / `enumerate` (and no `text`), nesting the list
-block's fields and items. The three slots are mutually exclusive.
+one of `itemize` / `enumerate`, nesting the list block's fields and items.
+A toolpath entry carries `toolpath`, the path of a PLT file whose geometry
+engraves as this item (see :mod:`plt_optimizer.generate.toolpath`). The four
+slots are mutually exclusive.
 
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
@@ -423,8 +426,11 @@ block's fields and items. The three slots are mutually exclusive.
 | `text` | str \| null | null (unset) | — | The text string to render. Required on a plain content entry; must be omitted on a list entry (which carries itemize or enumerate instead). |
 | `placeholder` | bool | `false` | — | Mark this line for selective replacement. When True, the line's text is replaced by the corresponding replacement-file item; its other attributes are preserved. Non-placeholder lines copy verbatim to every instance. Requires the parent label to declare `replacement_text_file`. |
 | `new_line` | bool | `false` | — | Force this line to begin on its own line. When `True`, the line starts a new `optimize_line_content` reflow group: the lines that follow it reflow with it rather than with the lines above it, so the group's words fill the lines from this one downward. The flag has no effect unless this line also enables `optimize_line_content`. Line-level only: it is not inherited from the label or the job, and `job-config.json` has no counterpart. |
-| `itemize` | ItemizeBlock \| null | null (unset) | — | Bullet-list block: every item engraves with the resolved `bullet_string` marker in one shared marker column. Mutually exclusive with text and enumerate. |
-| `enumerate` | EnumerateBlock \| null | null (unset) | — | Enumerated-list block: every item's marker is the computed counter (prefix + style + suffix). Mutually exclusive with text and itemize. |
+| `itemize` | ItemizeBlock \| null | null (unset) | — | Bullet-list block: every item engraves with the resolved `bullet_string` marker in one shared marker column. Mutually exclusive with text, enumerate and toolpath. |
+| `enumerate` | EnumerateBlock \| null | null (unset) | — | Enumerated-list block: every item's marker is the computed counter (prefix + style + suffix). Mutually exclusive with text, itemize and toolpath. |
+| `toolpath` | str \| null | null (unset) | — | Path to a PLT/HPGL file whose geometry engraves as this content item (e.g. `art/logo.plt`), for artwork that is authored rather than typed. A relative path resolves against the job specification's directory first, then the current working directory. Mutually exclusive with `text`, `itemize` and `enumerate`. The file is read at its device scale (1016 plotter units per inch) in the device frame (`+y` downward, the convention of the files this pipeline engraves), mirrored upright, and stacked on its own line below the item above it, aligned by `text_h_alignment`. Its native arcs are preserved and its size is never compressed: it engraves with the label's text cutter unless `cutter_size` is declared, `scale`/`rotation` are the only size/pose knobs, an item larger than the label's content area fails the job, and relief-engraved labels reject `toolpath` items. Every pen of the source file merges into this item's single cutter/color layer. |
+| `scale` | float \| null | null (unset) | >=0.01 | Uniform size multiplier of a `toolpath` item: `1.0` (the default when unset) engraves the file at its natural size, `0.5` halves it, `2.0` doubles it. Accepted on a `toolpath` item only -- text lines are sized by `text_height`, never by this field. Must be at least 0.01. |
+| `rotation` | float \| null | null (unset) | >-360 <360 | Rotation of a `toolpath` item in degrees, clockwise positive as viewed, about the geometry's bounding-box center; the default when unset is `0.0` (no rotation) and the value must lie inside `(-360.0, 360.0)`. Accepted on a `toolpath` item only. The ROTATED bounding box is what stacks on the line and what the label's content area must contain, so turning a wide logo 90 degrees makes it a tall item. |
 
 ### `TextLine`
 
@@ -904,6 +910,8 @@ always beats the config.
 | `DEFAULT_TEXT_COLOR` | `'none'` | Implicit stroke-color layer of text that omits `text_color` (never cascades; a job-level `text_color` is rejected). 'none' cannot be specified explicitly. |
 | `DEFAULT_TEXT_HEIGHT` | `0.25` | Font height when unset at line/label/job level. |
 | `DEFAULT_TEXT_H_ALIGNMENT` | `'center'` | Horizontal alignment fallback when unset everywhere. |
+| `DEFAULT_TOOLPATH_ROTATION` | `0.0` | Rotation of an imported `toolpath` item when it sets no `rotation` (0.0 = as authored); the angle is clockwise positive and is applied about the geometry's own bounding-box center. |
+| `DEFAULT_TOOLPATH_SCALE` | `1.0` | Size multiplier applied to an imported `toolpath` file when the item sets no `scale` (1.0 = engrave the file at its natural size). |
 | `DEFAULT_UNDERLINE_BREAK_CLEARANCE_FRACTION` | `0.0` | Extra air at each underline break, as a fraction of the rendered cap height (capline - baseline). Each cut is padded horizontally by `0.5 * cutter + fraction * cap height` (the half cutter is the glyph stroke's own half-width -- the ink is a centerline), so the engraved air between a descending glyph's stroke and the underline's cut edge is exactly this clearance (0.0 = the cut sits at the ink). Independent of the offset (which decides which glyphs break); this adds air at the break itself. The code fallback is 0.0 (the historical cut); job-config.json supplies the shop default. See `plt_optimizer.generate.underline`. |
 | `DEFAULT_UNDERLINE_BREAK_SPACES` | `False` | Whether an underline (`<u>`) breaks at the spaces between words. `False` (the default) draws one continuous underline across the whole underlined run (spaces included, broken only by descending glyphs); `True` ends the underline at each space, so every word gets its own underline spanning its own ink and the inter-word space stays bare. The code fallback is `False` (the historical continuous underline); job-config.json supplies the shop default. See `plt_optimizer.generate.label_renderer._underline_render_gate`. |
 | `DEFAULT_UNDERLINE_OFFSET_FRACTION` | `0.0` | Extra air for underline markup (`<u>`) as a fraction of the rendered cap height (capline - baseline). The underline is a centerline stroke cut with the line's own text cutter, positioned `cutter diameter + fraction * cap height` below the baseline, so the engraved underline's top edge floats exactly `fraction * cap height` below the engraved baseline stroke. The break test is strictly horizontal: a glyph breaks the underline where its ink crosses the underline's centerline (dipping past `cutter diameter + fraction * cap height` below the baseline), so the offset alone decides which glyphs break. 0.0 = the underline's top edge touches the baseline stroke and gaps only where strokes truly cross. See `plt_optimizer.generate.underline`. |

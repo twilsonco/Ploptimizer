@@ -27,6 +27,7 @@ keep:
 | `cutter_buffer_job.yaml` | `test_phase3_export.py` (kerf-buffer cascade + physical file names + engraved PDF proof widths + the zero-buffer byte-identical regression) |
 | `plt_font_demo_job.yaml` | `test_plt_font_renderer.py` (font cascade + arc-native AA regression) |
 | `1-inch-square.plt` | `test_identity.py`, `test_benchmark.py` |
+| `toolpath_logo.plt` | `test_toolpath.py`, `test_toolpath_resolution.py`, `test_toolpath_render.py` (imported `toolpath` item: device scale, Y-mirror, scale/rotation, arc preservation) |
 | `test_rect_grid13sheet0.plt` | `test_identity.py` |
 | `1x3 half inch letters holes1.plt` | `test_identity.py` |
 | `SFA3X611sheet1.plt` | `test_profiler.py` (best-fit-arc circle classification) |

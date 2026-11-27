@@ -238,6 +238,9 @@ def prepare_job(
                 # memoized and is never called for single-line labels, labels
                 # stacking by ink box, or jobs without a multi-line label).
                 extents_probe=memoize_extents_probe(measure_line_vertical_extents),
+                # A relative `toolpath` path resolves against the spec's own
+                # directory, the same base `replacement_text_file` uses.
+                spec_dir=spec_path.parent,
             )
     except CutterSizeError as exc:
         raise JobPreparationError("resolve", exc, name=name) from exc

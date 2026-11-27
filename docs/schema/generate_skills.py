@@ -824,8 +824,9 @@ THEMES: Tuple[Theme, ...] = (
         ),
         enums=("CounterStyle",),
         pitfalls=(
-            "A content entry carries exactly ONE of `text`, `itemize` or `enumerate` — a "
-            "list block is not a text line.",
+            "A content entry carries exactly ONE of `text`, `itemize`, `enumerate` or "
+            "`toolpath` — a list block is not a text line and imported artwork is "
+            "neither.",
             "Markers engrave in ONE flush column shared by the whole list and item text "
             "starts at the hanging-indent column (widest marker + "
             "`list_marker_gap_fraction` of the cap height); the list aligns as one block "
@@ -855,6 +856,77 @@ THEMES: Tuple[Theme, ...] = (
                     "        items:\n"
                     '          - text: "Shut power first"\n'
                     '          - text: "Wear eye protection"\n'
+                ),
+            ),
+        ),
+    ),
+    Theme(
+        name="imported-toolpaths",
+        title="Imported Toolpaths",
+        core="Engrave a pre-existing PLT file as one content item, scaled and rotated.",
+        use_when=(
+            "including authored artwork (a logo, a symbol, a graphic) in a label",
+            "reusing a toolpath that is not text",
+            "sizing or rotating an imported graphic on a label",
+        ),
+        keywords=(
+            "toolpath",
+            "import",
+            "plt",
+            "hpgl",
+            "artwork",
+            "logo",
+            "graphic",
+            "scale",
+            "rotation",
+            "pre-existing",
+        ),
+        fields=("toolpath", "scale", "rotation"),
+        pitfalls=(
+            "A `toolpath` item engraves the file's geometry as-authored: it is never "
+            "font-rendered, never horizontally compressed and never resized to fit, so "
+            "every text knob (`font`, `text_height` sizing, markup, kerning, the bold "
+            "ladder, `max_h_compress`, `cutter_downsize`, `placeholder`) is rejected on "
+            "the entry.",
+            "A relative path resolves against the job specification's directory first, "
+            "then the current working directory — the same rule a replacement-text file "
+            "uses. A missing, unparseable, or pen-up-only file fails the job naming the "
+            "label, the content index and the path.",
+            "The file is read at the plotter's device scale (1016 units per inch, so a "
+            "3048-unit-wide rectangle is 3.0 inches) in the device frame (`+y` "
+            "downward, the convention of the files this pipeline engraves) and mirrored "
+            "upright; a file authored `+y` upward imports upside-down, and its native "
+            "arcs are preserved rather than flattened.",
+            "`rotation` turns the item clockwise as viewed about its own center, and the "
+            "ROTATED bounding box is what stacks on the line and what the content area "
+            "must contain — turning a 3.0 x 2.0 item 90 degrees makes it a 2.0 x 3.0 "
+            "item. An item larger than the label's content area fails the job (reduce "
+            "`scale`, rotate it, enlarge the label, or reduce its margins).",
+            "The item is its own line, stacked below the entry above it and aligned by "
+            "`text_h_alignment`; its bottom edge sits on the line's baseline, so it "
+            "behaves like a descender-free line. There is no `x`/`y` translation slot.",
+            "A relief-engraved label rejects a `toolpath` item, and every pen of the "
+            "source file merges into the single cutter/color layer the item engraves "
+            "with (the label's text cutter unless `cutter_size` says otherwise).",
+        ),
+        see_also=("line-stacking-and-reflow", "cutters", "job-forms"),
+        fragments=(
+            Fragment(
+                slug="toolpath-item",
+                comment="A typed line above a scaled, rotated imported graphic.",
+                yaml_text=(
+                    "job:\n"
+                    '  name: "Imported artwork"\n'
+                    "  width: 4.0\n"
+                    "  height: 3.0\n"
+                    "  margin: 0.25\n"
+                    "  text_height: 0.5\n"
+                    "  content:\n"
+                    '    - text: "SERVICED"\n'
+                    '    - toolpath: "art/logo.plt"\n'
+                    "      scale: 0.5\n"
+                    "      rotation: 90\n"
+                    "      text_h_alignment: center\n"
                 ),
             ),
         ),

@@ -476,7 +476,7 @@ excluded from the docs byte-pin.
 | `tool_options` | dict \| null | — | **set** | tool-options |
 | `rapid_velocity` | float \| null | — | unset | tool-options |
 | `preview_background_color` | str \| null | — | **set** | cascade-and-config |
-| `proof_collage_args` | str \| null | — | unset | cascade-and-config |
+| `proof_collage_args` | str \| null | — | **set** | cascade-and-config |
 
 ## Available Tool Options
 

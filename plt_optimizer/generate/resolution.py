@@ -28,6 +28,7 @@ import math
 import uuid
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Tuple, TypeVar, Union
 
 from plt_optimizer.core.units import HPGL_UNITS_PER_INCH
@@ -55,6 +56,14 @@ from plt_optimizer.generate.schema import (
     TextAttributes,
     TextColor,
     TextLine,
+)
+from plt_optimizer.generate.toolpath import (
+    DEFAULT_TOOLPATH_ROTATION,
+    DEFAULT_TOOLPATH_SCALE,
+    ToolpathError,
+    ToolpathGeometry,
+    assert_fits,
+    load_toolpath_geometry,
 )
 
 logger = logging.getLogger(__name__)
@@ -1603,6 +1612,19 @@ class ResolvedTextLine:
     list_item: bool = False
     indent_left: float = 0.0
     list_marker_gap_fraction: float = DEFAULT_LIST_MARKER_GAP_FRACTION
+    toolpath: Optional[ToolpathGeometry] = None
+    """Imported geometry of a `toolpath` item (see
+    :mod:`plt_optimizer.generate.toolpath`).
+
+    `None` (every historical line) renders glyphs from :attr:`text`. When set,
+    the line carries no glyphs at all: the renderer draws
+    :attr:`~ToolpathGeometry.block` in place of a font run, and its
+    :attr:`~ToolpathGeometry.height_inches` -- not a text height -- is the
+    line's height. Every text-shaping field on the line is inert by
+    construction (the resolver builds those fields at their defaults, and an
+    imported item may not declare them), and the cutter fields stay live
+    because they select the pen the geometry engraves with.
+    """
 
     def __post_init__(self) -> None:
         """Default :attr:`plain_text` to :attr:`text` (markup-free fast path).
@@ -2734,6 +2756,15 @@ class ResolvedLabel:
     relief_engraving_cutters: tuple[float, ...] = ()
     relief_engraving_preserve_border: bool = DEFAULT_RELIEF_ENGRAVING_PRESERVE_BORDER
     relief_engraving_stroke_overlap_percent: float = DEFAULT_RELIEF_ENGRAVING_STROKE_OVERLAP_PERCENT
+    has_toolpath_item: bool = False
+    """`True` when any content item is an imported `toolpath` (see
+    :mod:`plt_optimizer.generate.toolpath`).
+
+    Relief engraving rejects these labels (its raised-island fill owns the
+    whole plate region and has no defined interaction with imported artwork),
+    and reporting uses the flag to account for a line that engraves authored
+    geometry instead of glyphs.
+    """
 
     @property
     def effective_hole_cutter_diameter(self) -> float:
@@ -4709,7 +4740,9 @@ def _flatten_content(
     content: Sequence[ContentEntry],
     label_input: LabelSpec | JobSpec,
     job: JobSpec,
-) -> list[tuple[TextLine, str, int, bool, float]]:
+    spec_dir: Optional[Path] = None,
+    label_id: str = "",
+) -> list[tuple[TextLine, str, int, bool, float, Optional[ToolpathGeometry]]]:
     """Expand a label's content entries into one record per rendered line.
 
     A plain entry yields its own model with no marker. A list block yields one
@@ -4722,22 +4755,50 @@ def _flatten_content(
     transparently sees item -> block -> label -> job for every cascading
     typographic field.
 
+    A `toolpath` entry is read here (see
+    :func:`plt_optimizer.generate.toolpath.load_toolpath_geometry`), so the
+    geometry is loaded once per job and the resolver never touches the
+    filesystem for a text line. A missing or unparseable file raises
+    :class:`~plt_optimizer.generate.toolpath.ToolpathError`, which aborts the
+    job like any other specification error.
+
     Args:
-        content: The label's content entries (plain lines and list blocks).
+        content: The label's content entries (plain lines, list blocks and
+            imported toolpaths).
         label_input: The label (or root job) providing the list cascade tiers.
         job: The outer job providing the job cascade tier.
+        spec_dir: Directory of the job specification, the base for a relative
+            `toolpath` path (`None` resolves relative paths against the current
+            working directory).
+        label_id: Identifier used in toolpath error messages.
 
     Returns:
         `(line_model, marker_text, align_group_id, list_item,
-        marker_gap_fraction)` per line, in content order. Plain lines get
-        `(-1, False)` group/flag values and the default gap fraction.
+        marker_gap_fraction, toolpath_geometry)` per line, in content order.
+        Plain lines get `(-1, False)` group/flag values, the default gap
+        fraction and `None` geometry; a list block yields the same for its
+        items (a list has no toolpath items).
     """
-    flattened: list[tuple[TextLine, str, int, bool, float]] = []
+    flattened: list[tuple[TextLine, str, int, bool, float, Optional[ToolpathGeometry]]] = []
     group_id = 0
-    for entry in content:
+    for entry_index, entry in enumerate(content):
         if entry.itemize is None and entry.enumerate is None:
-            assert entry.text is not None, "plain content entry must carry text"
-            flattened.append((entry, "", -1, False, DEFAULT_LIST_MARKER_GAP_FRACTION))
+            assert entry.text is not None or entry.toolpath is not None, (
+                "plain content entry must carry text or a toolpath"
+            )
+            geometry: Optional[ToolpathGeometry] = None
+            if entry.toolpath is not None:
+                geometry = load_toolpath_geometry(
+                    entry.toolpath,
+                    scale=DEFAULT_TOOLPATH_SCALE if entry.scale is None else entry.scale,
+                    rotation_degrees=(
+                        DEFAULT_TOOLPATH_ROTATION if entry.rotation is None else entry.rotation
+                    ),
+                    base_dir=spec_dir,
+                    label_id=label_id,
+                    index=entry_index,
+                )
+            flattened.append((entry, "", -1, False, DEFAULT_LIST_MARKER_GAP_FRACTION, geometry))
             continue
         block = entry.itemize if entry.itemize is not None else entry.enumerate
         assert block is not None, "a list entry carries exactly one block"
@@ -4752,9 +4813,145 @@ def _flatten_content(
         )
         for position, item in enumerate(block.items):
             marker = _list_marker_text(block, item, label_input, job, position, is_enumerate)
-            flattened.append((_merge_item_with_block(item, block), marker, group_id, True, gap))
+            flattened.append(
+                (
+                    _merge_item_with_block(item, block),
+                    marker,
+                    group_id,
+                    True,
+                    gap,
+                    None,
+                )
+            )
         group_id += 1
     return flattened
+
+
+def _resolve_toolpath_line(
+    *,
+    geometry: ToolpathGeometry,
+    line: TextLine,
+    label_input: LabelSpec | JobSpec,
+    job: JobSpec,
+    line_index: int,
+    label_id: str,
+    available_cutters: Optional[list[float]],
+    tolerance_factor: float,
+) -> ResolvedTextLine:
+    """Build the resolved line of an imported `toolpath` item.
+
+    The item is geometry, not glyphs, so the whole typography cascade is
+    skipped and every text-shaping field lands on its default (the schema
+    already rejects an item that declares one). What stays live is exactly what
+    acts on ink: the cutter the geometry engraves with, its colour, its
+    horizontal alignment, and the line spacing used to stack it.
+
+    Cutter selection mirrors a text line's: an explicit `cutter_size` cascades
+    line -> label -> job and snaps to the shop inventory, and an unset one
+    selects from the cascaded `text_height` -- so a toolpath joins the same
+    cutter group as the label's text and lands in the same per-cutter PLT
+    (see :func:`plt_optimizer.generate.vectorize.export_per_cutter_plts`).
+    Cutter *compensation* is deliberately not applied: an imported path is
+    engraved as authored, so its engraved height is its geometry height, not
+    `text_height - cutter_diameter`.
+
+    Args:
+        geometry: The imported geometry, at its final engraved size.
+        line: The content entry's model (source of the cascaded overrides).
+        label_input: The label (or root job) providing the label tier.
+        job: The outer job providing the job tier.
+        line_index: Content index, for messages.
+        label_id: Identifier used in messages.
+        available_cutters: The shop inventory (`None` selects ideal cutters).
+        tolerance_factor: The cutter-matching tolerance factor.
+
+    Returns:
+        The resolved line, carrying `toolpath=geometry` and no glyph runs.
+    """
+    # Cutter: explicit override (cascaded, snapped) else the height-based
+    # selection from the cascaded text height -- the same ladder a text line
+    # walks, so the item shares the label's text cutter by default.
+    if line.cutter_size is not None:
+        line_cutter_size: Optional[float] = line.cutter_size
+    elif label_input.cutter_size is not None:
+        line_cutter_size = label_input.cutter_size
+    elif job.cutter_size is not None:
+        line_cutter_size = job.cutter_size
+    else:
+        line_cutter_size = DEFAULT_CUTTER_SIZE
+    nominal_height = (
+        line.text_height or label_input.text_height or job.text_height or DEFAULT_TEXT_HEIGHT
+    )
+    if line_cutter_size is not None:
+        cutter_dia = snap_boundary_hole_cutter(line_cutter_size, available_cutters)
+        if not math.isclose(cutter_dia, line_cutter_size, abs_tol=1e-9):
+            logger.warning(
+                "Label %s line %d: requested cutter_size %.4fin is not in "
+                "the shop inventory; snapped to %.4fin.",
+                label_id,
+                line_index,
+                line_cutter_size,
+                cutter_dia,
+            )
+    else:
+        cutter_dia = get_cutter_diameter(nominal_height, available_cutters, tolerance_factor)
+
+    # Line spacing, alignment and colour cascade exactly as a text line's do
+    # (they position and classify the item's ink). `"auto"` keeps the same
+    # -1.0 sentinel the text path uses, so the label's auto-spacing fitter
+    # treats the item's height like any other line's.
+    line_spacing_raw: Union[float, str] = (
+        line.line_spacing or label_input.line_spacing or job.line_spacing or DEFAULT_LINE_SPACING
+    )
+    if line_spacing_raw == "auto":
+        line_spacing: float = -1.0
+    else:
+        line_spacing = float(line_spacing_raw)
+    if line.text_h_alignment is not None:
+        text_h_alignment: str = line.text_h_alignment.value
+    elif label_input.text_h_alignment is not None:
+        text_h_alignment = label_input.text_h_alignment.value
+    elif job.text_h_alignment is not None:
+        text_h_alignment = job.text_h_alignment.value
+    else:
+        text_h_alignment = DEFAULT_TEXT_H_ALIGNMENT
+    if line.text_color is not None:
+        text_color: str = line.text_color.value
+    elif label_input.text_color is not None:
+        text_color = label_input.text_color.value
+    else:
+        text_color = DEFAULT_TEXT_COLOR
+
+    return ResolvedTextLine(
+        # No glyphs: the renderer draws `toolpath` in place of a font run, and
+        # reporting accounts for the item separately.
+        text="",
+        plain_text="",
+        nominal_text_height=geometry.height_inches,
+        toolpath_text_height=geometry.height_inches,
+        cutter_diameter=cutter_dia,
+        # An imported path is engraved as authored: no kerf compensation, no
+        # reflow, no compression, no downsize, no cap-line clamp.
+        cutter_size=line_cutter_size,
+        cutter_buffer=0.0,
+        character_spacing=0.0,
+        line_spacing=line_spacing,
+        max_h_compress=0.0,
+        h_compress_global=DEFAULT_H_COMPRESS_GLOBAL,
+        h_compress_global_same_height_only=DEFAULT_H_COMPRESS_GLOBAL_SAME_HEIGHT_ONLY,
+        arc_preserve_compression=DEFAULT_ARC_PRESERVE_COMPRESSION,
+        optimize_line_content=False,
+        cutter_downsize=False,
+        cutter_downsize_global=False,
+        cutter_downsize_global_job_wide=False,
+        enforce_cap_line=False,
+        text_h_alignment=text_h_alignment,
+        text_color=text_color,
+        marker_text="",
+        align_group_id=-1,
+        list_item=False,
+        toolpath=geometry,
+    )
 
 
 def _resolve_content(
@@ -4763,6 +4960,7 @@ def _resolve_content(
     available_cutters: Optional[list[float]] = None,
     tolerance_factor: float = 3.0,
     label_id: str = "",
+    spec_dir: Optional[Path] = None,
 ) -> list[ResolvedTextLine]:
     """Resolve text lines with cutter compensation applied.
 
@@ -4801,6 +4999,9 @@ def _resolve_content(
             wider cutters. See `get_cutter_diameter` for details.
         label_id: Identifier used in WARNING/ERROR messages (the label
             owning the lines being resolved).
+        spec_dir: Directory of the job specification, the base for a relative
+            `toolpath` path (`None` resolves relative paths against the current
+            working directory).
 
     Returns:
         A list of fully resolved text lines with cutter compensation.
@@ -4813,14 +5014,39 @@ def _resolve_content(
             `optimize_line_content_max_lines` while its reflow permission
             resolves `False`, or one reflow group declares two different
             caps (see :func:`_apply_reflow_line_caps`).
+        ToolpathError: If a `toolpath` item's file is missing, unparseable,
+            empty, or larger than the label's content area (see
+            :mod:`plt_optimizer.generate.toolpath`).
     """
     resolved_content: list[ResolvedTextLine] = []
     content = label_input.content
     assert content is not None, "label_input.content must not be None"
-    flat_content = _flatten_content(content, label_input, job)
-    for line_index, (line, marker_text, align_group_id, list_item, marker_gap) in enumerate(
-        flat_content
-    ):
+    flat_content = _flatten_content(content, label_input, job, spec_dir, label_id)
+    for line_index, (
+        line,
+        marker_text,
+        align_group_id,
+        list_item,
+        marker_gap,
+        toolpath_geometry,
+    ) in enumerate(flat_content):
+        if toolpath_geometry is not None:
+            # An imported item is geometry, not glyphs: it skips the typography
+            # cascade entirely (see _resolve_toolpath_line).
+            resolved_content.append(
+                _resolve_toolpath_line(
+                    geometry=toolpath_geometry,
+                    line=line,
+                    label_input=label_input,
+                    job=job,
+                    line_index=line_index,
+                    label_id=label_id,
+                    available_cutters=available_cutters,
+                    tolerance_factor=tolerance_factor,
+                )
+            )
+            continue
+
         # Resolve nominal height through the inheritance cascade
         nominal_height = (
             line.text_height or label_input.text_height or job.text_height or DEFAULT_TEXT_HEIGHT
@@ -5578,6 +5804,92 @@ def _resolve_content(
     return _apply_reflow_line_caps(resolved_content, label_id)
 
 
+def _toolpath_content_area(
+    width: float,
+    height: float,
+    h_margin: float,
+    v_margin: float,
+    shape_type: str,
+    rounded_fraction: float,
+    rounded_proportional: bool,
+) -> Tuple[float, float]:
+    """Inner content box an imported item must fit inside, in inches.
+
+    The box is the one the renderer stacks text lines in: the margin box, with
+    the boundary-shape insets the label's own shape imposes (an ellipse erodes
+    radially, a rounded rectangle loses its corners -- the same helpers
+    :mod:`plt_optimizer.generate.label_renderer` uses to place text).
+
+    Args:
+        width: The label's final width in inches.
+        height: The label's final height in inches.
+        h_margin: Resolved horizontal margin in inches.
+        v_margin: Resolved vertical margin in inches.
+        shape_type: The resolved boundary shape (`LabelShape` value).
+        rounded_fraction: Resolved rectangular-border corner rounding.
+        rounded_proportional: Whether that rounding is per-dimension.
+
+    Returns:
+        The `(width, height)` of the content box, inches.
+    """
+    if shape_type == LabelShape.ROUND.value:
+        return ellipse_content_inset(width, height, h_margin, v_margin)
+    corner = rounded_rect_corner_params(width, height, rounded_fraction, rounded_proportional)
+    if corner is not None:
+        return rounded_rect_content_inset(width, height, h_margin, v_margin, corner)
+    return width - 2.0 * h_margin, height - 2.0 * v_margin
+
+
+def _verify_toolpath_items(
+    resolved_content: Sequence[ResolvedTextLine],
+    *,
+    width: float,
+    height: float,
+    h_margin: float,
+    v_margin: float,
+    shape_type: str,
+    rounded_fraction: float,
+    rounded_proportional: bool,
+    label_id: str,
+) -> None:
+    """Require every imported item to fit the label's content area.
+
+    An imported path is never scaled to fit (unlike text, which compresses):
+    an item larger than the label would engrave off the edge, so it aborts the
+    job with the sizes and the remedies named.
+
+    Args:
+        resolved_content: The label's resolved lines.
+        width: The label's final width in inches.
+        height: The label's final height in inches.
+        h_margin: Resolved horizontal margin in inches.
+        v_margin: Resolved vertical margin in inches.
+        shape_type: The resolved boundary shape (`LabelShape` value).
+        rounded_fraction: Resolved rectangular-border corner rounding.
+        rounded_proportional: Whether that rounding is per-dimension.
+        label_id: Identifier used in the error message.
+
+    Raises:
+        ToolpathFitError: An item's (rotated) bounding box exceeds the box.
+    """
+    items = [line for line in resolved_content if line.toolpath is not None]
+    if not items:
+        return
+    content_width, content_height = _toolpath_content_area(
+        width, height, h_margin, v_margin, shape_type, rounded_fraction, rounded_proportional
+    )
+    for index, line in enumerate(resolved_content):
+        if line.toolpath is None:
+            continue
+        assert_fits(
+            line.toolpath,
+            content_width=content_width,
+            content_height=content_height,
+            label_id=label_id,
+            index=index,
+        )
+
+
 def _resolve_label(
     label_input: LabelSpec | JobSpec,
     job: JobSpec,
@@ -5585,6 +5897,7 @@ def _resolve_label(
     tolerance_factor: float = 3.0,
     boundary_hole_cutter_size: Optional[float] = None,
     extents_probe: Optional[LineExtentsProbe] = None,
+    spec_dir: Optional[Path] = None,
 ) -> ResolvedLabel:
     """Resolve a single label (or root-level job) into a ResolvedLabel.
 
@@ -5897,8 +6210,17 @@ def _resolve_label(
 
     # Resolve text lines with cutter compensation
     resolved_content = _resolve_content(
-        label_input, job, available_cutters, tolerance_factor, label_id
+        label_input, job, available_cutters, tolerance_factor, label_id, spec_dir
     )
+
+    # The margin box an imported `toolpath` is checked against is the label's
+    # DECLARED one, captured before the auto-spacing pass below: that pass
+    # shrinks the vertical margin (and the line spacing) until the stacked
+    # content fits, and an imported path is never shrunk -- checking against a
+    # margin the fitter gave up would let an over-sized item silently eat the
+    # whole margin and engrave to the label's edge.
+    declared_h_margin = label_h_margin
+    declared_v_margin = label_v_margin
 
     # Resolve holes
     resolved_holes = _resolve_holes(label_input, job)
@@ -5992,6 +6314,37 @@ def _resolve_label(
             charge_descenders=not label_center_by_band,
         )
 
+    # Imported toolpaths: a relief label cannot render them (its raised-island
+    # fill is a raster of the rendered ink over the whole plate region and has
+    # no defined interaction with authored artwork), and an item bigger than
+    # the content area is a hard error (an imported path is never scaled to
+    # fit the way text compresses, so it would engrave off the label). Both
+    # checks run after the final dimensions/margins are resolved, on the
+    # rotated sizes the geometry already carries.
+    toolpath_items = [
+        (index, line.toolpath) for index, line in enumerate(resolved_content) if line.toolpath
+    ]
+    if label_relief_engraving and toolpath_items:
+        paths = ", ".join(repr(geometry.source) for _, geometry in toolpath_items)
+        raise ToolpathError(
+            f"Label {label_id!r}: relief engraving cannot render a 'toolpath' "
+            f"content item ({len(toolpath_items)} item(s): {paths}). Relief fills "
+            "the whole label with a raster of the rendered ink and has no "
+            "defined interaction with imported geometry; disable "
+            "relief_engraving for this label or remove the toolpath item."
+        )
+    _verify_toolpath_items(
+        resolved_content,
+        width=final_width,
+        height=final_height,
+        h_margin=declared_h_margin,
+        v_margin=declared_v_margin,
+        shape_type=label_shape,
+        rounded_fraction=label_rounded_fraction,
+        rounded_proportional=label_rounded_proportional,
+        label_id=label_id,
+    )
+
     # Construct the resolved label (before computing hole-aware shifts)
     resolved = ResolvedLabel(
         id=label_id,
@@ -6034,6 +6387,7 @@ def _resolve_label(
         relief_engraving_cutters=label_relief_cutters,
         relief_engraving_preserve_border=label_relief_preserve_border,
         relief_engraving_stroke_overlap_percent=label_relief_overlap,
+        has_toolpath_item=bool(toolpath_items),
     )
 
     # Compute and apply hole-aware shifts after the label is constructed.
@@ -6126,6 +6480,7 @@ def resolve_job_spec(
     tolerance_factor: float = 3.0,
     boundary_hole_cutter_size: Optional[float] = None,
     extents_probe: Optional[LineExtentsProbe] = None,
+    spec_dir: Optional[Path] = None,
 ) -> list[ResolvedLabel]:
     """Flatten a JobSpec into a list of fully resolved labels.
 
@@ -6154,6 +6509,11 @@ def resolve_job_spec(
             callers pass
             :func:`plt_optimizer.generate.label_renderer.measure_line_vertical_extents`
             (memoized) via :func:`measure_baseline_extents`.
+        spec_dir: Directory of the job specification file, used as the base for
+            a relative `toolpath` path (see
+            :mod:`plt_optimizer.generate.toolpath`). `None` (a spec built in
+            memory, an API caller) resolves relative paths against the current
+            working directory.
 
     Returns:
         A list of ResolvedLabel objects with all dimensions guaranteed
@@ -6188,6 +6548,7 @@ def resolve_job_spec(
             tolerance_factor,
             boundary_hole_cutter_size,
             extents_probe,
+            spec_dir,
         )
         for label_input in labels_to_process
     ]
