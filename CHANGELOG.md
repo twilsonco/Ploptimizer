@@ -58,10 +58,17 @@
     3048-unit rectangle is 3.0in), the `+y`-down authoring frame is mirrored upright, `scale` is a
     uniform multiplier and `rotation` turns the scaled geometry about its box center. The box **after**
     rotation is the footprint, so a 3.0 x 2.0 item at `rotation: 90` stacks as 2.0 wide x 3.0 tall
-  - **It cannot overflow the label**: the scale/rotation'd box is checked against the label's content
-    area (margin box, with the ellipse / rounded-rect insets) at resolve time, and the job is refused
-    with the sizes, the overage and the remedy (`scale` / `rotation` / margins) — nothing is ever
-    silently shrunk, and an imported item is exempt from every compression pass, which would distort it
+  - **Overflow is a warning you can see, not a job that dies**: the item's ink is measured against the
+    label at resolve time — the content area (margin box, with the ellipse / rounded-rect insets) under
+    **`toolpath_overflow_policy`** (`warn` default | `error`, settable per item, per label, or in the job
+    defaults, most specific wins) — and on a **round / rounded** label a circular item is measured by its
+    true ink reach, not by the empty corner of its bounding box, which rejected artwork that engraves
+    well inside the disc (swept arcs count their far edge, a disc counts its radius). `warn` logs the
+    sizes, the reach and the remedy and engraves the item as authored — this is artwork the shop authors
+    and judges on the proof image — and the finding reaches `summary.txt` (`Warnings (n)`), `report.json`
+    `warnings[]`, `generate.log` and the console. Ink that crosses the **label's own outline** is a hard
+    error under every policy, because it engraves on nothing. Nothing is ever silently shrunk: an
+    imported item is exempt from every compression pass, which would distort it
   - **Arcs survive**: an `AA`/`AR` arc in the source file stays an arc in the emitted PLT (only the
     plate's own 90° rotation flattens it, exactly as it flattens text)
   - **Deliberately hard failures**: a missing path, a file with no pen-down geometry, a binary file, a

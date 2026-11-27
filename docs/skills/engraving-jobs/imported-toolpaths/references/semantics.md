@@ -118,6 +118,51 @@ is shared, so a large plate reusing one graphic costs one read. Because no
 timestamp is part of that key, a file edited in place mid-run is picked up at
 the next clear, never silently mid-job.
 
+## Overflow is a warning, not an abort
+
+`toolpath_overflow_policy` decides what happens when the scaled, rotated box
+crosses the label's content area (its margin box):
+
+- **warn** (default) -- the job runs and the overflow is logged as a warning
+  naming the label, the item, the sizes and the overrun. Artwork is authored by
+  the shop and judged by eye on the proof image, so a graphic that runs into the
+  margin is a review decision, not a reason to produce nothing.
+- **error** -- the job fails at resolve time with the same message. Use it for
+  compliance work, and on a `toolpath` item itself to hold one graphic to that
+  rule while the rest of the job stays on warn.
+
+Set it at job level in the job defaults, per label, or per item; the item wins
+over the label, the label over the job. A warning about a `toolpath` item is
+routed to the label's own warning list, so it reaches the proof report and the
+per-label log beside the other warnings for that label.
+
+Crossing the **label outline** is different: artwork that leaves the label
+engraves on nothing, so that case is always a hard error, whatever the policy.
+The same label, warned and failed:
+
+```yaml
+  # warn: "Label 'TAG': content item 1: toolpath 'art/logo.plt' ... engraves
+  # 3.800 x 2.500 in and overflows the label's content area 3.500 x 2.500 in
+  # (0.300 in wide, 0.000 in tall): lower `scale`, reduce `rotation`, ..."
+  - toolpath: "art/logo.plt"
+    scale: 1.25        # past the margin box, inside the label -> warned
+  - toolpath: "art/logo.plt"
+    scale: 2.0         # past the label itself -> the job fails
+    toolpath_overflow_policy: "warn"
+```
+
+## Round and rounded labels
+
+On a round label the gate charges the artwork's own reach, not the corners of
+its bounding box. Circular art fills its bounding box's edges and leaves its
+corners empty, so a corner is empty air: measuring it rejects artwork that
+engraves well inside the disc. The reach is the farthest point of the real
+geometry from the centre -- including the far edge of a swept arc, which is
+farther out than the arc's endpoints -- and a graphic authored as a circle is
+measured by its true radius, not by a polygon that approximates it. Rounded
+labels use the same measure against the corner arcs. On any other shape the box
+comparison is exact, because there the box *is* the label.
+
 ```yaml
 job:
   name: "Valve tag with logo"

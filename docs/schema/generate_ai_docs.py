@@ -134,6 +134,7 @@ _CONFIG_GROUP_TITLES = {
     "bold-multistroke": "Bold and Multistroke",
     "compression-and-cutter-downsize": "Compression and Cutter Downsize",
     "holes-and-collision": "Holes and Collision",
+    "imported-toolpaths": "Imported Toolpaths",
     "plates-layout-and-packing": "Plates, Layout and Packing",
     "tool-options": "Tool Options",
     "running-and-troubleshooting": "Running and Troubleshooting",
@@ -171,6 +172,7 @@ _CONFIG_HIDDEN_FIELDS = ("$schema",)
 #: `tests/test_job_spec_docs.py` pins it against the live registry, so a theme
 #: field move surfaces as a failing test instead of a silently stale section.
 _CONFIG_GROUP_FIELDS: dict[str, tuple[str, ...]] = {
+    "imported-toolpaths": ("toolpath_overflow_policy",),
     "replacement-text": (
         "replacement_text_delimiter",
         "replacement_text_file_comment_string",

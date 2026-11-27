@@ -785,7 +785,7 @@
             }
           ],
           "default": null,
-          "description": "Path to a PLT/HPGL file whose geometry engraves as this content item (e.g. `art/logo.plt`), for artwork that is authored rather than typed. A relative path resolves against the job specification's directory first, then the current working directory. Mutually exclusive with `text`, `itemize` and `enumerate`. The file is read at its device scale (1016 plotter units per inch) in the device frame (`+y` downward, the convention of the files this pipeline engraves), mirrored upright, and stacked on its own line below the item above it, aligned by `text_h_alignment`. Its native arcs are preserved and its size is never compressed: it engraves with the label's text cutter unless `cutter_size` is declared, `scale`/`rotation` are the only size/pose knobs, an item larger than the label's content area fails the job, and relief-engraved labels reject `toolpath` items. Every pen of the source file merges into this item's single cutter/color layer.",
+          "description": "Path to a PLT/HPGL file whose geometry engraves as this content item (e.g. `art/logo.plt`), for artwork that is authored rather than typed. A relative path resolves against the job specification's directory first, then the current working directory. Mutually exclusive with `text`, `itemize` and `enumerate`. The file is read at its device scale (1016 plotter units per inch) in the device frame (`+y` downward, the convention of the files this pipeline engraves), mirrored upright, and stacked on its own line below the item above it, aligned by `text_h_alignment`. Its native arcs are preserved and its size is never compressed: it engraves with the label's text cutter unless `cutter_size` is declared, `scale`/`rotation` are the only size/pose knobs, an item larger than the label's content area is checked at resolve time and, per `toolpath_overflow_policy`, warns (the default) or fails the job; ink that overflows the label's outline always fails the job, and relief-engraved labels reject `toolpath` items. Every pen of the source file merges into this item's single cutter/color layer.",
           "title": "Toolpath"
         },
         "scale": {
@@ -3483,6 +3483,18 @@
           "description": "With `relief_engraving` enabled: percent overlap between adjacent relief raster rows. The row pitch is `cutter_diameter * (1 - overlap/100)`: 60.0 (the EngraveLab reference grid) gives a 0.4d pitch - a 0.036in overlap for a 0.06in cutter, 0.003in for a 0.005in cutter. Higher values engrave denser (more rows, more travel); 0.0 leaves rows merely touching. Cascades job -> plate -> label (never text lines); unset (`null`) falls back to `job-config.json` then 60.0. Accepted on plates for schema parity only.",
           "title": "Relief Engraving Stroke Overlap Percent"
         },
+        "toolpath_overflow_policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ToolpathOverflowPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How a `toolpath` content item that overflows the label's content area (the label inside its margins) fails: `warn` records the overflow on the job's warnings and engraves the item as authored, so the proof image decides; `error` aborts the job at resolve time. An item whose ink overflows the label's OUTLINE fails under both policies. Cascades job -> plate -> label; unset (`null`) falls back to `job-config.json` then `warn`. See `toolpath`."
+        },
         "id": {
           "description": "Unique identifier for this label specification.",
           "title": "Id",
@@ -5520,6 +5532,15 @@
       ],
       "title": "TextLine",
       "type": "object"
+    },
+    "ToolpathOverflowPolicy": {
+      "description": "How an imported `toolpath` item that overflows the label's margins fails.\n\n`warn` (the default) records the overflow on the job's warning stream and\nengraves the item as authored, leaving the call to the proof image: the\ncheck can only ever be conservative about artwork it does not model, and a\nshop that knows the art fits should not have its job aborted. `error` keeps\nthe historic behaviour -- the job fails at resolve time. An item whose ink\noverflows the label's OUTLINE (not merely its margin box) fails the job\nunder both policies: that engraves off the label.",
+      "enum": [
+        "warn",
+        "error"
+      ],
+      "title": "ToolpathOverflowPolicy",
+      "type": "string"
     }
   },
   "additionalProperties": false,
@@ -6656,6 +6677,18 @@
       "default": null,
       "description": "With `relief_engraving` enabled: percent overlap between adjacent relief raster rows. The row pitch is `cutter_diameter * (1 - overlap/100)`: 60.0 (the EngraveLab reference grid) gives a 0.4d pitch - a 0.036in overlap for a 0.06in cutter, 0.003in for a 0.005in cutter. Higher values engrave denser (more rows, more travel); 0.0 leaves rows merely touching. Cascades job -> plate -> label (never text lines); unset (`null`) falls back to `job-config.json` then 60.0. Accepted on plates for schema parity only.",
       "title": "Relief Engraving Stroke Overlap Percent"
+    },
+    "toolpath_overflow_policy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ToolpathOverflowPolicy"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "How a `toolpath` content item that overflows the label's content area (the label inside its margins) fails: `warn` records the overflow on the job's warnings and engraves the item as authored, so the proof image decides; `error` aborts the job at resolve time. An item whose ink overflows the label's OUTLINE fails under both policies. Cascades job -> plate -> label; unset (`null`) falls back to `job-config.json` then `warn`. See `toolpath`."
     },
     "name": {
       "description": "Human-readable name for this job. Reports, logs and plot titles print it verbatim, and `_sanitize_job_id` derives the filesystem-safe `job_id` from it that names every generated file. Distinct from `JobSetSpec.name`, the batch's own display name.",

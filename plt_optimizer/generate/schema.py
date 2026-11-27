@@ -23,6 +23,14 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, Optional, Union
 
 import yaml
+
+# A content entry makes the inherited required `text` optional on purpose: a
+# content entry carries exactly one of four mutually exclusive forms (`text`,
+# `itemize`, `enumerate`, `toolpath`). Pydantic models are mutable, so the
+# narrower override trips pyright's dataclass-invariance rule; mypy --strict
+# (this repo's gate, AGENTS.md) accepts the field. Scoped to the checker that
+# disagrees, so nothing mypy verifies is hidden.
+# pyright: reportIncompatibleVariableOverride=false
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from plt_optimizer.generate.font_registry import (
@@ -1476,6 +1484,22 @@ class TextAttributes(BaseModel):
         return normalize_font_name(value)
 
 
+class ToolpathOverflowPolicy(str, Enum):
+    """How an imported `toolpath` item that overflows the label's margins fails.
+
+    `warn` (the default) records the overflow on the job's warning stream and
+    engraves the item as authored, leaving the call to the proof image: the
+    check can only ever be conservative about artwork it does not model, and a
+    shop that knows the art fits should not have its job aborted. `error` keeps
+    the historic behaviour -- the job fails at resolve time. An item whose ink
+    overflows the label's OUTLINE (not merely its margin box) fails the job
+    under both policies: that engraves off the label.
+    """
+
+    WARN = "warn"
+    ERROR = "error"
+
+
 class LabelAttributes(TextAttributes):
     """Attributes that cascade down to labels.
 
@@ -1735,6 +1759,18 @@ class LabelAttributes(TextAttributes):
             + PLATE_PARITY_TAIL
         ),
     )
+    toolpath_overflow_policy: Optional[ToolpathOverflowPolicy] = Field(
+        default=None,
+        description=(
+            "How a `toolpath` content item that overflows the label's content "
+            "area (the label inside its margins) fails: `warn` records the "
+            "overflow on the job's warnings and engraves the item as authored, "
+            "so the proof image decides; `error` aborts the job at resolve time. "
+            "An item whose ink overflows the label's OUTLINE fails under both "
+            "policies. Cascades job -> plate -> label; unset (`null`) falls back "
+            "to `job-config.json` then `warn`. See `toolpath`."
+        ),
+    )
 
     @field_validator("material")
     @classmethod
@@ -1963,7 +1999,10 @@ class ContentEntry(TextLine):
             "its size is never compressed: it engraves with the label's text "
             "cutter unless `cutter_size` is declared, `scale`/`rotation` are "
             "the only size/pose knobs, an item larger than the label's "
-            "content area fails the job, and relief-engraved labels reject "
+            "content area is checked at resolve time and, per "
+            "`toolpath_overflow_policy`, warns (the default) or fails the job; "
+            "ink that overflows the label's outline always fails the job, and "
+            "relief-engraved labels reject "
             "`toolpath` items. Every pen of the source file merges into this "
             "item's single cutter/color layer."
         ),

@@ -139,6 +139,12 @@ the docs byte-pin; everything above is derived purely from the model.
 | `counter_suffix` | str \| null | null (unset) | — | Default string appended to each enumerate counter (job layer; e.g. '.' for '1.'). Unset falls back to '' (no suffix). |
 | `list_marker_gap_fraction` | float \| null | null (unset) | >=0 | Default gap between a list marker and its text, as a fraction of the line's rendered cap height (job layer). Unset falls back to 0.5. |
 
+### Imported Toolpaths
+
+| Field | Type | Default | Constraints | Description |
+|---|---|---|---|---|
+| `toolpath_overflow_policy` | str | `"warn"` | — | Shop-wide default for how a `toolpath` content item that overflows the label's content area (the label inside its margins) fails: `warn` records the overflow on the job's warnings and engraves the item as authored, so the proof image decides; `error` aborts the job at resolve time. Ink that overflows the label's OUTLINE fails under both policies. A job/plate/label `toolpath_overflow_policy` overrides this. |
+
 ### Cutters
 
 | Field | Type | Default | Constraints | Description |
@@ -477,6 +483,7 @@ excluded from the docs byte-pin.
 | `rapid_velocity` | float \| null | — | unset | tool-options |
 | `preview_background_color` | str \| null | — | **set** | cascade-and-config |
 | `proof_collage_args` | str \| null | — | **set** | cascade-and-config |
+| `toolpath_overflow_policy` | str | — | unset | imported-toolpaths |
 
 ## Available Tool Options
 

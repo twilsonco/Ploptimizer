@@ -1214,6 +1214,18 @@ class JobDefaults(BaseModel):
             "specs cannot declare it)."
         ),
     )
+    toolpath_overflow_policy: str = Field(
+        default="warn",
+        description=(
+            "Shop-wide default for how a `toolpath` content item that overflows"
+            " the label's content area (the label inside its margins) fails:"
+            " `warn` records the overflow on the job's warnings and engraves the"
+            " item as authored, so the proof image decides; `error` aborts the job"
+            " at resolve time. Ink that overflows the label's OUTLINE fails under"
+            " both policies. A job/plate/label `toolpath_overflow_policy`"
+            " overrides this."
+        ),
+    )
 
     @field_validator("font")
     @classmethod

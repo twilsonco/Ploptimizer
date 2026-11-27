@@ -56,13 +56,16 @@ from plt_optimizer.generate.schema import (
     TextAttributes,
     TextColor,
     TextLine,
+    ToolpathOverflowPolicy,
 )
 from plt_optimizer.generate.toolpath import (
     DEFAULT_TOOLPATH_ROTATION,
     DEFAULT_TOOLPATH_SCALE,
+    FIT_TOLERANCE_INCHES,
     ToolpathError,
+    ToolpathFitError,
     ToolpathGeometry,
-    assert_fits,
+    ink_reach_ratio,
     load_toolpath_geometry,
 )
 
@@ -3644,6 +3647,59 @@ def compute_horizontal_offset(
     return margin + center_x
 
 
+def _shape_inscribed_height(
+    width: float,
+    height: float,
+    h_margin: float,
+    v_margin: float,
+    shape_type: str,
+    rounded_fraction: float,
+    rounded_proportional: bool,
+) -> float:
+    """Vertical extent a text stack may fill at a given vertical margin.
+
+    A plain rectangle gives the familiar ``height - 2 * v_margin``. A rounded
+    rectangle loses its corners and an ellipse erodes radially, so the inner box
+    shrinks **faster** than the margin charges: a fully rounded 6in square is a
+    circle, and its inscribed box measures 4.243in before any margin is taken.
+    Filling the flat box instead parks the outermost lines inside the boundary
+    curve, where the descending-character relief shrinks their edge glyphs to
+    clear the border -- the visible symptom on a round tag.
+
+    Args:
+        width: The label's final width in inches.
+        height: The label's final height in inches.
+        h_margin: Horizontal margin in inches (it costs width, not height, and
+            the shape's corner geometry reads both).
+        v_margin: Vertical margin in inches.
+        shape_type: The resolved boundary shape (`LabelShape` value).
+        rounded_fraction: Resolved rectangular-border corner rounding.
+        rounded_proportional: Whether that rounding is per-dimension.
+
+    Returns:
+        The inscribed box's height in inches (never negative).
+    """
+    if shape_type == LabelShape.ROUND.value:
+        _inner_w, inner_h = ellipse_content_inset(width, height, h_margin, v_margin)
+    else:
+        corner = rounded_rect_corner_params(width, height, rounded_fraction, rounded_proportional)
+        if corner is None:
+            inner_h = height - 2.0 * v_margin
+        else:
+            _inner_w, inner_h = rounded_rect_content_inset(
+                width, height, h_margin, v_margin, corner
+            )
+    return max(0.0, inner_h)
+
+
+# Fixed-point bounds for the shape-aware vertical fill. The inscribed box is
+# monotone in the margin and shrinks no faster than the fill equation grows it,
+# so the iteration contracts; the tolerance is far below a plotter unit, so a
+# converged label emits identically to one solved exactly.
+_SHAPE_FILL_MAX_PASSES: int = 12
+_SHAPE_FILL_TOLERANCE_INCHES: float = 1e-9
+
+
 def _resolve_auto_line_spacing(
     content: list[ResolvedTextLine],
     label_height: float,
@@ -3654,6 +3710,11 @@ def _resolve_auto_line_spacing(
     use_baseline_spacing: bool = False,
     extents_probe: Optional[LineExtentsProbe] = None,
     charge_descenders: bool = True,
+    label_width: float = 0.0,
+    h_margin: float = 0.0,
+    shape_type: str = LabelShape.RECT.value,
+    rounded_fraction: float = 0.0,
+    rounded_proportional: bool = False,
 ) -> tuple[list[ResolvedTextLine], Optional[float]]:
     """Resolve any auto line spacing values in content.
 
@@ -3668,6 +3729,16 @@ def _resolve_auto_line_spacing(
     vertical line spacing. The calculation divides available vertical space
     among inter-line gaps and top/bottom margins, with the ratio controlling
     their relative sizes.
+
+    **The boundary shape is part of the available space.** A rounded rectangle
+    loses its corners and an ellipse erodes radially, so the box a stack can
+    occupy shrinks faster than the vertical margin does; the fill equation is
+    solved against that inscribed box (see :func:`_shape_inscribed_height`),
+    not the flat ``height - 2 * v_margin``. Filling the flat box parks the
+    outer lines inside the boundary curve, where the descending-character
+    relief shrinks their edge glyphs to clear the border. A plain rectangle
+    (`shape_type="rect"`, `rounded_fraction=0.0`) takes the original flat-box
+    path, so rectangular labels resolve bit-identically.
 
     Baseline spacing (`use_baseline_spacing` with an `extents_probe`)
     fills the same space against the block's **ink** height instead of the sum
@@ -3698,6 +3769,16 @@ def _resolve_auto_line_spacing(
             equation sizes the space against the baseline-to-capline band, so
             descenders are NOT charged to the inner area -- they hang into the
             bottom margin for the descending-character relief to handle.
+        label_width: Final label width in inches, with `h_margin`, `shape_type`,
+            `rounded_fraction` and `rounded_proportional` used for the
+            boundary-aware fill (see below). `0.0` with a plain rectangle keeps
+            the historic flat-box arithmetic untouched.
+        h_margin: Resolved horizontal margin in inches (the shape's corner
+            geometry reads both axes).
+        shape_type: The resolved boundary shape (`LabelShape` value).
+        rounded_fraction: Resolved rectangular-border corner rounding; `0.0`
+            (a plain rectangle) means the fill uses the full label height.
+        rounded_proportional: Whether that rounding is per-dimension.
 
     Returns:
         A tuple of (updated_content, calculated_v_margin). calculated_v_margin
@@ -3749,9 +3830,30 @@ def _resolve_auto_line_spacing(
 
     calculated_v_margin: Optional[float] = None
 
+    def inscribed_height(v_margin: float) -> float:
+        """Vertical box the stack may fill at `v_margin`, boundary aware."""
+        return _shape_inscribed_height(
+            label_width,
+            label_height,
+            h_margin,
+            v_margin,
+            shape_type,
+            rounded_fraction,
+            rounded_proportional,
+        )
+
+    # A plain rectangle's inscribed box IS `height - 2 * v_margin`, which is what
+    # the historic flat-box arithmetic already computes, so only a rounded
+    # rectangle or an ellipse takes the boundary-aware path below.
+    shape_shrinks = shape_type == LabelShape.ROUND.value or rounded_fraction > 0.0
+
     if v_margin_explicit is not None:
         # Explicit v_margin: calculate line_spacing to fill the remaining space
-        available_height = label_height - 2.0 * v_margin_explicit
+        available_height = (
+            inscribed_height(v_margin_explicit)
+            if shape_shrinks
+            else label_height - 2.0 * v_margin_explicit
+        )
         if baseline_extents is not None and baseline_heights is not None:
             ascenders, descenders = baseline_extents
             calculated_spacing = solve_baseline_spacing_to_fill(
@@ -3785,29 +3887,44 @@ def _resolve_auto_line_spacing(
         #   top_bottom_gap = (height - line_total) / (2 + (num_lines - 1) * ratio)
         #   interline_gap = ratio * top_bottom_gap
         #
-        available_space = label_height - total_line_height
-        if baseline_extents is not None and baseline_heights is not None:
-            ascenders, descenders = baseline_extents
-            calculated_spacing, top_bottom_gap = solve_baseline_spacing_to_ratio(
-                label_height,
-                baseline_heights,
-                ascenders,
-                descenders,
-                interline_to_top_bottom_ratio,
-                charge_descenders=charge_descenders,
-                toolpath_lines=baseline_toolpaths,
-            )
-        elif num_lines > 1:
-            # Multiple lines: account for (num_lines - 1) inter-line gaps
-            top_bottom_gap = max(
-                0.0,
-                available_space / (2.0 + (num_lines - 1) * interline_to_top_bottom_ratio),
-            )
-            calculated_spacing = interline_to_top_bottom_ratio * top_bottom_gap
-        else:
+        def solve_gaps(effective_height: float) -> tuple[float, float]:
+            """Solve the fill equation for a flat box of `effective_height`.
+
+            Returns:
+                The ``(inter-line gap, top/bottom gap)`` pair, inches.
+            """
+            space = effective_height - total_line_height
+            if baseline_extents is not None and baseline_heights is not None:
+                ascenders, descenders = baseline_extents
+                return solve_baseline_spacing_to_ratio(
+                    effective_height,
+                    baseline_heights,
+                    ascenders,
+                    descenders,
+                    interline_to_top_bottom_ratio,
+                    charge_descenders=charge_descenders,
+                    toolpath_lines=baseline_toolpaths,
+                )
+            if num_lines > 1:
+                # Multiple lines: account for (num_lines - 1) inter-line gaps
+                gap = max(0.0, space / (2.0 + (num_lines - 1) * interline_to_top_bottom_ratio))
+                return interline_to_top_bottom_ratio * gap, gap
             # Single line: top and bottom gaps only
-            top_bottom_gap = available_space / 2.0
-            calculated_spacing = 0.0
+            return 0.0, space / 2.0
+
+        effective_height = label_height
+        calculated_spacing, top_bottom_gap = solve_gaps(effective_height)
+        if shape_shrinks:
+            # The inscribed box shrinks as the gap grows, so the flat-box answer
+            # overfills a rounded boundary. Re-solve against the flat height whose
+            # box IS the inscribed box at the resulting gap: the fixed point of
+            # `effective = inscribed(gap) + 2 * gap` fills the shape exactly.
+            for _ in range(_SHAPE_FILL_MAX_PASSES):
+                shaped = inscribed_height(top_bottom_gap) + 2.0 * top_bottom_gap
+                if abs(shaped - effective_height) <= _SHAPE_FILL_TOLERANCE_INCHES:
+                    break
+                effective_height = shaped
+                calculated_spacing, top_bottom_gap = solve_gaps(effective_height)
 
         # Set calculated_v_margin to the top/bottom gap value
         calculated_v_margin = top_bottom_gap
@@ -3815,12 +3932,14 @@ def _resolve_auto_line_spacing(
         logger.info(
             "Label %s: auto line_spacing and v_margin calculated as "
             "line_spacing=%.4fin, v_margin=%.4fin "
-            "(auto v_margin mode, ratio=%.2f, label_height=%.4fin, line_height=%.4fin).",
+            "(auto v_margin mode, ratio=%.2f, label_height=%.4fin, "
+            "fill_height=%.4fin, line_height=%.4fin).",
             label_id,
             calculated_spacing,
             top_bottom_gap,
             interline_to_top_bottom_ratio,
             label_height,
+            effective_height,
             total_line_height,
         )
 
@@ -3841,6 +3960,10 @@ def _fit_content_to_margins(
     use_baseline_spacing: bool = False,
     extents_probe: Optional[LineExtentsProbe] = None,
     charge_descenders: bool = True,
+    label_width: float = 0.0,
+    shape_type: str = LabelShape.RECT.value,
+    rounded_fraction: float = 0.0,
+    rounded_proportional: bool = False,
 ) -> list[ResolvedTextLine]:
     """Clamp resolved line spacing so text respects the label margins.
 
@@ -3876,7 +3999,19 @@ def _fit_content_to_margins(
     if len(content) < 2:
         return content
 
-    available_height = label_height - (2 * margin)
+    available_height = (
+        _shape_inscribed_height(
+            label_width,
+            label_height,
+            margin,
+            margin,
+            shape_type,
+            rounded_fraction,
+            rounded_proportional,
+        )
+        if (shape_type == LabelShape.ROUND.value or rounded_fraction > 0.0)
+        else label_height - (2 * margin)
+    )
     heights = [line.nominal_text_height for line in content]
     spacings = [line.line_spacing for line in content[:-1]]
 
@@ -5940,12 +6075,24 @@ def _verify_toolpath_items(
     rounded_fraction: float,
     rounded_proportional: bool,
     label_id: str,
+    policy: str,
 ) -> None:
-    """Require every imported item to fit the label's content area.
+    """Gate every imported item against the label, by `toolpath_overflow_policy`.
 
-    An imported path is never scaled to fit (unlike text, which compresses):
-    an item larger than the label would engrave off the edge, so it aborts the
-    job with the sizes and the remedies named.
+    An imported path is never scaled to fit (unlike text, which compresses), so
+    the check happens at resolve time. It measures the item's ENGRAVED points
+    against the label's shape (`ink_reach_ratio`), not its bounding box: art
+    authored as a circle fills its box's edges and leaves its corners empty, and
+    charging the box's corner against a round label rejects artwork that
+    engraves well inside it.
+
+    Two overflows are distinguished. Ink that crosses the label's own OUTLINE
+    always fails the job -- that engraves off the label, which no proof review
+    can rescue. Ink that only crosses the content area (the label inside its
+    margins) engraves closer to the border than the margin asks: under `warn`
+    (the default) that is logged as a WARNING and the item engraves as authored,
+    because the check cannot know artwork it does not model and the shop has the
+    proof image; under `error` it fails the job.
 
     Args:
         resolved_content: The label's resolved lines.
@@ -5956,26 +6103,70 @@ def _verify_toolpath_items(
         shape_type: The resolved boundary shape (`LabelShape` value).
         rounded_fraction: Resolved rectangular-border corner rounding.
         rounded_proportional: Whether that rounding is per-dimension.
-        label_id: Identifier used in the error message.
+        label_id: Identifier used in the message.
+        policy: `ToolpathOverflowPolicy` value for a content-area overflow.
 
     Raises:
-        ToolpathFitError: An item's (rotated) bounding box exceeds the box.
+        ToolpathFitError: An item's ink crosses the label's outline, or it
+            crosses the content area under the `error` policy.
     """
-    items = [line for line in resolved_content if line.toolpath is not None]
-    if not items:
+    if not any(line.toolpath is not None for line in resolved_content):
         return
     content_width, content_height = _toolpath_content_area(
         width, height, h_margin, v_margin, shape_type, rounded_fraction, rounded_proportional
     )
+    elliptical = shape_type == LabelShape.ROUND.value
+    corner_radius = 0.0
+    if not elliptical and rounded_fraction > 0.0:
+        # The gate needs one radius; the smaller of the two is the conservative
+        # (more square-like) choice for a proportional spec.
+        corner_radius = (
+            min(rounded_fraction * width, rounded_fraction * height)
+            if rounded_proportional
+            else rounded_fraction
+        )
     for index, line in enumerate(resolved_content):
-        if line.toolpath is None:
+        geometry = line.toolpath
+        if geometry is None:
             continue
-        assert_fits(
-            line.toolpath,
-            content_width=content_width,
-            content_height=content_height,
-            label_id=label_id,
-            index=index,
+        content_reach = ink_reach_ratio(
+            geometry,
+            content_width / 2.0,
+            content_height / 2.0,
+            elliptical=elliptical,
+            corner_radius=corner_radius,
+        )
+        outline_reach = ink_reach_ratio(
+            geometry, width / 2.0, height / 2.0, elliptical=elliptical, corner_radius=0.0
+        )
+        tolerance = FIT_TOLERANCE_INCHES / min(content_width, content_height)
+        if content_reach <= 1.0 + tolerance:
+            continue
+        over_inches = (content_reach - 1.0) * min(content_width, content_height)
+        message = (
+            f"Label {label_id!r}: content item {index}: toolpath {geometry.source!r} engraves "
+            f"{geometry.width_inches:.3f} x {geometry.height_inches:.3f} in (after scale/rotation) "
+            f"and its ink reaches {content_reach:.3f}x the label's content area "
+            f"({content_width:.3f} x {content_height:.3f} in), overflowing it by "
+            f"{over_inches:.3f} in. "
+        )
+        if outline_reach > 1.0 + FIT_TOLERANCE_INCHES / min(width, height):
+            raise ToolpathFitError(
+                message
+                + "It overflows the label's OUTLINE and would engrave off the label; reduce "
+                "'scale', rotate the item, enlarge the label, or reduce its margins."
+            )
+        if policy == ToolpathOverflowPolicy.ERROR.value:
+            raise ToolpathFitError(
+                message
+                + "Reduce 'scale', rotate the item, enlarge the label, or reduce its margins "
+                "(set 'toolpath_overflow_policy: warn' to engrave it and judge the proof)."
+            )
+        logger.warning(
+            "%sIt will engrave closer to the border than the label's margin -- check the proof "
+            "image; reduce 'scale', rotate the item, enlarge the label, or reduce its margins to "
+            "silence this.",
+            message,
         )
 
 
@@ -6342,6 +6533,13 @@ def _resolve_label(
     # per-label property, so it resolves here next to the shape. Only `None`
     # means unset; an explicit `0.0` (sharp) is honored. Inert on `round`
     # labels -- the ellipse already owns the boundary.
+    # Overflow policy of an imported toolpath (cascades label -> job ->
+    # job-config.json's shop default, mirrored from the shape above).
+    label_toolpath_overflow_policy = (
+        label_input.toolpath_overflow_policy
+        or job.toolpath_overflow_policy
+        or ToolpathOverflowPolicy.WARN
+    )
     if label_input.rounded_rectangle_fraction is not None:
         label_rounded_fraction: float = label_input.rounded_rectangle_fraction
     elif job.rounded_rectangle_fraction is not None:
@@ -6382,6 +6580,11 @@ def _resolve_label(
         use_baseline_spacing=label_use_baseline_spacing,
         extents_probe=extents_probe,
         charge_descenders=not label_center_by_band,
+        label_width=final_width,
+        h_margin=label_h_margin,
+        shape_type=label_shape,
+        rounded_fraction=label_rounded_fraction,
+        rounded_proportional=label_rounded_proportional,
     )
 
     # If auto v_margin was calculated, use it instead of the default
@@ -6401,6 +6604,10 @@ def _resolve_label(
             use_baseline_spacing=label_use_baseline_spacing,
             extents_probe=extents_probe,
             charge_descenders=not label_center_by_band,
+            label_width=final_width,
+            shape_type=label_shape,
+            rounded_fraction=label_rounded_fraction,
+            rounded_proportional=label_rounded_proportional,
         )
 
     # Imported toolpaths: a relief label cannot render them (its raised-island
@@ -6432,6 +6639,7 @@ def _resolve_label(
         rounded_fraction=label_rounded_fraction,
         rounded_proportional=label_rounded_proportional,
         label_id=label_id,
+        policy=label_toolpath_overflow_policy.value,
     )
 
     # Construct the resolved label (before computing hole-aware shifts)

@@ -1412,6 +1412,12 @@
       "default": null,
       "description": "PyPhotoCollage command-line arguments for the composite proof sheet (the job's '_proof.jpeg' in the run root), e.g. '-t nested -g 24' (collage type, gutter between panels). Flags given here override the sheet's own defaults ('-t rows -O input_order -S 5000 -i 2400 -g 12 -b 255,255,255'); anything unset keeps them, so naming one flag is enough. The target aspect ratio '-r' is left unset on purpose: it is computed from the plates' own aspect ratios, because a fixed value makes the engine resample the panels (shrunken gutters, panels running into each other). Unset uses the defaults. Not a cascading default (job specs cannot declare it).",
       "title": "Proof Collage Args"
+    },
+    "toolpath_overflow_policy": {
+      "default": "warn",
+      "description": "Shop-wide default for how a `toolpath` content item that overflows the label's content area (the label inside its margins) fails: `warn` records the overflow on the job's warnings and engraves the item as authored, so the proof image decides; `error` aborts the job at resolve time. Ink that overflows the label's OUTLINE fails under both policies. A job/plate/label `toolpath_overflow_policy` overrides this.",
+      "title": "Toolpath Overflow Policy",
+      "type": "string"
     }
   },
   "title": "JobDefaults",

@@ -24,6 +24,7 @@ Run: pytest tests/test_toolpath_render.py -v
 # mypy --strict resolves them fine; that is the gate this repo runs.
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -224,15 +225,92 @@ class TestResolvedItem:
 class TestResolutionGates:
     """Fit and relief are checked against the FINAL label, and fail loudly."""
 
-    def test_oversize_item_fails_the_job_naming_the_item(self) -> None:
-        """A 4.5 x 3.0 item cannot fit a 3.5 x 2.5 content area."""
-        job = spec([toolpath_item(scale=1.5)])
-        with pytest.raises(ToolpathFitError) as excinfo:
-            resolve(job)
-        message = str(excinfo.value)
+    def test_oversize_item_warns_and_engraves_under_the_default_policy(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """A content-area overflow is a WARNING by default, not an abort.
+
+        The shop judges authored artwork by the proof image, so the default
+        `toolpath_overflow_policy` records the overflow and keeps the job. The
+        message carries the sizes, the overflow and the remedies. (3.75 x 2.5 in
+        on a 4.0 x 3.0 label with 0.25 in margins: past the 3.5 x 2.5 content
+        area, inside the label.)
+        """
+        job = spec([toolpath_item(scale=1.25)])
+        with caplog.at_level(logging.WARNING):
+            label = resolve(job)
+        assert label.content[0].toolpath is not None
+        message = "\n".join(record.message for record in caplog.records)
         assert "content item 0" in message
         assert "toolpath_logo.plt" in message
-        assert "does not fit" in message
+        assert "content area" in message
+        assert "scale" in message
+
+    def test_the_error_policy_restores_the_hard_failure(self) -> None:
+        """`toolpath_overflow_policy: error` aborts the job at resolve time."""
+        job = spec([toolpath_item(scale=1.25)], toolpath_overflow_policy="error")
+        with pytest.raises(ToolpathFitError, match="content item 0"):
+            resolve(job)
+
+    def test_ink_that_crosses_the_label_outline_always_fails(self) -> None:
+        """Off-the-label artwork aborts under the warn policy too.
+
+        Crossing the margin box is a proof-review judgment; crossing the label
+        itself engraves on nothing, so no policy forgives it. The fixture is
+        3.0 x 2.0 in, so `scale: 2.0` is 6.0 x 4.0 in on a 4.0 x 3.0 label.
+        """
+        job = spec([toolpath_item(scale=2.0)], toolpath_overflow_policy="warn")
+        with pytest.raises(ToolpathFitError, match="OUTLINE"):
+            resolve(job)
+
+    def test_round_art_is_gated_by_its_ink_not_its_box(self, tmp_path: Path) -> None:
+        """A circular item on a round label is measured by its ink, not its box.
+
+        Art authored as a circle fills its bounding box's edges and leaves its
+        corners empty, so the box's corner is empty air. Charging that corner
+        against a round label rejects artwork that engraves inside it; the gate
+        charges the ink's own reach, so this item warns instead of failing.
+        """
+        units = int(round(2.9 * HPGL_UNITS_PER_INCH))  # a 2.9 in disc
+        centre = units // 2
+        radius = units // 2
+        disc = tmp_path / "disc.plt"
+        disc.write_text(
+            f"IN;SP1;PU{centre - radius},{centre};PD;AA{centre},{centre},360;PU;SP0;IN;\n",
+            encoding="ascii",
+        )
+        job = spec(
+            [toolpath_item(path=str(disc))],
+            width=3.0,
+            height=3.0,
+            margin=0.0,
+            type="round",
+            toolpath_overflow_policy="warn",
+        )
+        label = resolve(job)  # its box corner (2.05 in) is past the 1.5 in label
+        geometry = label.content[0].toolpath
+        assert geometry is not None
+        corner = ((geometry.width_inches / 2) ** 2 + (geometry.height_inches / 2) ** 2) ** 0.5
+        assert corner > 1.5
+
+    def test_round_art_past_the_label_outline_still_fails(self, tmp_path: Path) -> None:
+        """The ink measure is not a licence: a disc wider than the label fails."""
+        units = int(round(3.4 * HPGL_UNITS_PER_INCH))
+        centre = units // 2
+        disc = tmp_path / "big_disc.plt"
+        disc.write_text(
+            f"IN;SP1;PU0,{centre};PD;AA{centre},{centre},360;PU;SP0;IN;\n", encoding="ascii"
+        )
+        job = spec(
+            [toolpath_item(path=str(disc))],
+            width=3.0,
+            height=3.0,
+            margin=0.0,
+            type="round",
+            toolpath_overflow_policy="warn",
+        )
+        with pytest.raises(ToolpathFitError, match="OUTLINE"):
+            resolve(job)
 
     def test_rotation_is_measured_before_the_fit_check(self) -> None:
         """A wide item turned upright is rejected by its rotated height."""
@@ -246,9 +324,9 @@ class TestResolutionGates:
         assert label.content[0].toolpath is not None
         assert label.content[0].toolpath.height_inches == pytest.approx(NATURAL[0], abs=1e-9)
 
-    def test_rotated_item_that_only_fits_unrotated_is_rejected(self) -> None:
-        """The same file fits flat and fails at 90 degrees."""
-        job = spec([toolpath_item(rotation=90)])
+    def test_rotated_item_that_only_fits_unrotated_overflows(self) -> None:
+        """The same file fits flat and overflows the box at 90 degrees."""
+        job = spec([toolpath_item(rotation=90)], toolpath_overflow_policy="error")
         with pytest.raises(ToolpathFitError, match="2.000 x 3.000"):
             resolve(job)
 

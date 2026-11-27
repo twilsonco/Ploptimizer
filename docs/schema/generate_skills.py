@@ -881,7 +881,8 @@ THEMES: Tuple[Theme, ...] = (
             "rotation",
             "pre-existing",
         ),
-        fields=("toolpath", "scale", "rotation"),
+        fields=("toolpath", "scale", "rotation", "toolpath_overflow_policy"),
+        enums=("ToolpathOverflowPolicy",),
         pitfalls=(
             "A `toolpath` item engraves the file's geometry as-authored: it is never "
             "font-rendered, never horizontally compressed and never resized to fit, so "

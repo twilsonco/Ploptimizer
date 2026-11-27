@@ -58,13 +58,18 @@ from __future__ import annotations
 
 import functools
 import logging
+import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
 from plt_optimizer.core.parser import PLTParser
 from plt_optimizer.core.units import HPGL_UNITS_PER_INCH
-from plt_optimizer.generate.text_geometry import TextBlock, block_from_parser_paths
+from plt_optimizer.generate.text_geometry import (
+    ArcSeg,
+    TextBlock,
+    block_from_parser_paths,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -205,6 +210,68 @@ def load_toolpath_geometry(
         stroke_count,
     )
     return geometry
+
+
+def ink_reach_ratio(
+    geometry: ToolpathGeometry,
+    half_width: float,
+    half_height: float,
+    *,
+    elliptical: bool = False,
+    corner_radius: float = 0.0,
+) -> float:
+    """Return the item's farthest ink, in units of a boundary box around it.
+
+    The fit gate compares an item with a *shape*, not only with its bounding
+    box: art authored as a circle (a round logo, a medallion) fills its box's
+    edges and leaves its corners empty, so charging the box's corner against a
+    round label rejects artwork that engraves well inside it. This measures the
+    engraved points (arcs flattened) against the boundary itself, so ``1.0`` is
+    exactly on the boundary, below is inside and above is outside -- for any of
+    the label shapes.
+
+    Args:
+        geometry: The loaded item, measured about its own centre (the placement
+            a centered item gets on the label).
+        half_width: Half the boundary box's width in inches.
+        half_height: Half the boundary box's height in inches.
+        elliptical: Measure against the ellipse inscribed in the box (an
+            `ellipse` label's content area) instead of a rectangle.
+        corner_radius: Corner radius of a rounded-rectangle boundary; ``0.0``
+            (the default) measures a plain rectangle.
+
+    Returns:
+        The maximum normalized distance over the ink; ``0.0`` for an item with
+        no geometry, and ``0.0` half-widths when a box collapses to a line.
+    """
+    bounds = geometry.as_block().bounds()
+    if bounds is None or half_width <= 0.0 or half_height <= 0.0:
+        return 0.0
+    x_min, y_min, x_max, y_max = bounds
+    center_x = (x_min + x_max) / 2.0
+    center_y = (y_min + y_max) / 2.0
+    radius = max(0.0, min(corner_radius, half_width, half_height))
+    straight_x = half_width - radius
+    straight_y = half_height - radius
+    reach = 0.0
+    for stroke in geometry.as_block().strokes:
+        for segment in stroke.segments:
+            points: Iterable[complex]
+            if isinstance(segment, ArcSeg):
+                points = segment.flattened()  # an arc's own swept points
+            else:
+                points = (segment.start, segment.end)
+            for point in points:
+                x = abs(point.real - center_x)
+                y = abs(point.imag - center_y)
+                if elliptical:
+                    distance = math.hypot(x / half_width, y / half_height)
+                elif radius > 0.0 and x > straight_x and y > straight_y:
+                    distance = math.hypot((x - straight_x) / radius, (y - straight_y) / radius)
+                else:
+                    distance = max(x / half_width, y / half_height)
+                reach = max(reach, distance)
+    return reach
 
 
 def assert_fits(

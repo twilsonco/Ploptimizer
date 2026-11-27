@@ -669,13 +669,25 @@ align or space.
   fixed-height line. Hanging the ink **below** the baseline is not an option: band centering
   (`v_center_by_band`, `baseline_block_height(charge_descenders=False)`) measures the block from its
   top cap line to its **lowest baseline**, so any ink under a baseline is centered off the label.
-- **The fit gate is at resolve time, and it is hard**: `_verify_toolpath_items` measures the
-  scale/rotation'd box against the **declared** margin box (the ellipse / rounded-rect insets apply),
-  captured **before** the auto vertical-spacing pass (which can collapse `v_margin` to 0 and would
-  disable the gate). An item that does not fit raises - the job is not generated, nothing is engraved
-  off-label. Nothing ever shrinks an imported item to make it fit: `collision_compress_by_line`, the
-  h-compress ladder and cap-line enforcement all skip it (anisotropic squeezing distorts authored
-  artwork and flattens its arcs).
+- **The fit gate is at resolve time; crossing the content area is a WARNING**:
+  `_verify_toolpath_items` measures the scale/rotation'd item with
+  `toolpath.shape_measures` + `toolpath.assess_fit` and applies
+  `toolpath_overflow_policy` (item > label > job defaults, default **warn**):
+  warn logs the overrun and the job runs (the shop judges authored artwork on
+  the proof image), error raises `ToolpathFitError`. Crossing the **label
+  outline** is always an error - artwork off the label engraves on nothing. Measured
+  against the **declared** margin box, captured **before** the auto
+  vertical-spacing pass (which can collapse `v_margin` to 0 and would disable the
+  gate), with the ellipse / rounded-rect insets; on round / rounded labels a
+  circular item is measured by its **true ink reach**
+  (`toolpath.ink_reach` + the layout helpers' true max radius, arcs included),
+  never by the empty corner of its bounding box. A warning is appended to the
+  label's `warnings` (so it reaches the proof report and the per-label log) and
+  emitted with the `Label {id}:` prefix, because the logger is configured per
+  label. Nothing ever shrinks an imported item to make it fit:
+  `collision_compress_by_line`, the h-compress ladder and cap-line enforcement
+  all skip it (anisotropic squeezing distorts authored artwork and flattens its
+  arcs).
 - **Relief rejects it** at resolve time (`label_relief_engraving and toolpath_items`): relief rasterizes
   the rendered ink and has no defined interaction with imported geometry.
 - **Paths**: relative paths resolve against **the job spec's directory** (`spec_dir`, threaded
