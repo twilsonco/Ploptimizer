@@ -123,7 +123,7 @@ PHYSICAL_STRUCTURAL_ALPHA = SIMPLE_STRUCTURAL_ALPHA
 
 # Default raster resolution of :func:`figure_to_image` (dots per inch), the
 # screen figure's dpi ignored. 150 matches ``save_figure``'s PNG export.
-RASTER_DPI = 300
+RASTER_DPI = 150
 
 
 def _polygon_exterior_bounds(
@@ -929,7 +929,7 @@ def save_figure(fig: Figure, path: Path) -> None:
             )
         else:
             # Default to PNG with high DPI
-            fig.savefig(path, format="png", dpi=300, bbox_inches="tight")
+            fig.savefig(path, format="png", dpi=150, bbox_inches="tight")
 
     except Exception as e:
         raise PlotterError(f"Failed to save figure: {e}") from e
