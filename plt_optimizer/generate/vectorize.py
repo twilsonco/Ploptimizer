@@ -1929,6 +1929,9 @@ def export_per_cutter_plts(
     proof_collage_args = (
         job_config.defaults.proof_collage_args if job_config is not None else None
     ) or ""
+    proof_panel_dpi = (
+        job_config.defaults.proof_panel_dpi if job_config is not None else PROOF_PANEL_DPI
+    )
     if plots:
         with stage_timer("plots", _LOG, timings=stage_timings):
             result.pdf_paths = _write_simple_plots(
@@ -1945,6 +1948,7 @@ def export_per_cutter_plts(
                 plate_stroke_widths=plate_stroke_widths,
                 provenance=provenance,
                 proof_collage_args=proof_collage_args,
+                proof_panel_dpi=proof_panel_dpi,
             )
     if default_plots:
         with stage_timer("default_plots", _LOG, timings=stage_timings):
@@ -1969,6 +1973,7 @@ def _write_simple_plots(
     plate_stroke_widths: Optional[Mapping[int, Mapping[WidthKey, float]]] = None,
     provenance: Optional[JobProvenance] = None,
     proof_collage_args: str = "",
+    proof_panel_dpi: int = PROOF_PANEL_DPI,
 ) -> list[Path]:
     """Write true-stroke-width PDF previews for a per-cutter export.
 
@@ -2071,6 +2076,14 @@ def _write_simple_plots(
             job occupies alone - says at a glance which job each label belongs
             to. ``None`` (a single-job run) draws no overlay and leaves the
             proofs byte-identical to before.
+        proof_collage_args: Extra PyPhotoCollage argument string for the
+            composite proof sheet (``job-config.json``
+            ``proof_collage_args``), applied on top of the sheet's own
+            :data:`~plt_optimizer.generate.proof_composite.PROOF_COLLAGE_DEFAULT_ARGS`.
+        proof_panel_dpi: Raster resolution of each plate's panel, in dots per
+            inch of material (``job-config.json`` ``proof_panel_dpi``, default
+            :data:`~plt_optimizer.generate.proof_composite.PROOF_PANEL_DPI`).
+            This is what decides how legible the proof sheet is.
 
     Returns:
         List of written PDF paths.
@@ -2450,7 +2463,7 @@ def _write_simple_plots(
                 panels,
                 output_dir / proof_image_name(job_id),
                 args=proof_collage_args,
-                dpi=PROOF_PANEL_DPI,
+                dpi=proof_panel_dpi,
                 panel_jpeg_dir=output_dir / "proof_panels",
             )
         except Exception as exc:  # noqa: BLE001 - a proof sheet must not fail a job

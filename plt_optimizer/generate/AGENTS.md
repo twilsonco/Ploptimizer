@@ -1290,13 +1290,26 @@ other artifact carries. It is reported on `PerCutterExport.proof_jpeg`, in `repo
     fixpoint because a wider gutter widens the row it lands in) so the gutter **lands** at the width the
     shop asked for. The batch factor is 0.5 for a `nested` job that recurses (≥ 10 panels, several rows)
     because upstream composites its 3-panel batches at half scale;
-  - the defaults are `-S 5000 -i 2400`, not upstream's `-S 5000`/`-i 1000`: `-i` resizes every panel to
-    fit 1000 px **before** layout, which caps the whole sheet near 1000 px (measured: a 3-plate sheet of
-    1000x1009 — a 3-plate 24x16 job wants ~4000x2500).
+  - the defaults are `-S 5000 -i 8000`, not upstream's `-S 5000`/`-i 1000`: `-i` resizes every panel to
+    fit its longest edge **before** layout, which caps the whole sheet near that number (measured: a
+    3-plate sheet of 1000x1009 with upstream's `-i 1000` — a 3-plate 24x16 job wants ~4000x2500). It
+    must also stay clear of `PROOF_PANEL_DPI * plate_width_in` (7200 px at 300 dpi), because the same
+    resize resamples away the resolution that DPI just bought (measured: `-i 3000` shrinks a 24 in
+    plate's 3853 px panel to 3000 px, 22 % of its widest edge).
   Measured end-to-end on the 3-plate CES vons 1897 job (real pipeline run): sheet 1686x5000, gutters
   43-55 px on the sheet, panels carrying the three plates' toolpath shapes — the 24x16 landscape plate as
   a 526x381 block, the two narrow plates as 220x379 and 178x376 (the row runs along the sheet's long
   side, so the engine rotates it 90° and each panel's own w/h is the toolpath's 1.385 / 0.588 / 0.476).
+- **Resolution** is `PROOF_PANEL_DPI` (300 dpi of material by default), which reaches `figure_to_image`
+  **explicitly**. The plotter module's own `RASTER_DPI` default and `save_figure` (the PDF/PNG artefact
+  path) are not on this path, so changing them cannot move the sheet. Measured on a 2-plate job
+  (24x16 + 14x16): 100 → 300 dpi takes the sheet from 2066x924 px / 0.44 MB to 6057x2704 px / 1.8 MB,
+  peak RSS 0.51 → 1.14 GB, the `collage` stage still under 0.1 s (the rasterization is paid in `plots`).
+  A job whose single row of panels already exceeds `PROOF_SHEET_MAX_SIZE_PX` is squeezed back to it, so
+  past two-to-three large plates a higher DPI buys nothing (name `-S` to want the bigger sheet).
+- **Encoding** is `PROOF_JPEG_QUALITY` (95) at `PROOF_JPEG_SUBSAMPLING` (0 = 4:4:4) on the sheet and the
+  per-plate panels. Pillow's default 4:2:0 averages chroma over 2x2 blocks, which is exactly what smears
+  a thin coloured stroke (a 0.03 in text line is ~9 px at 300 dpi).
 - **Argument handling** (`parse_collage_args`): the defaults are prepended to the shop's string, which is
   parsed by upstream's own `make_arg_parser` so every feature upstream exposes stays reachable. The
   adapter then fixes two upstream papercuts: `-O input` (what upstream's own `--help` says) is rewritten

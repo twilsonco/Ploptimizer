@@ -165,6 +165,39 @@ class TestJobDefaultsModel:
 
         assert "preview_background_color" not in _JOB_LAYER_FIELDS
 
+    def test_proof_panel_dpi_defaults_to_the_sheet_constant(self) -> None:
+        """Unset uses the sheet module's own panel DPI (one source of truth)."""
+        from plt_optimizer.generate.proof_composite import PROOF_PANEL_DPI
+
+        assert JobDefaults().proof_panel_dpi == PROOF_PANEL_DPI
+
+    def test_proof_panel_dpi_loads_from_the_config_file(self, tmp_path: Path) -> None:
+        """The shop raises its proof resolution in job-config.json."""
+        config = load_job_config(_write_config(tmp_path, {"proof_panel_dpi": 250}))
+
+        assert config is not None
+        assert config.defaults.proof_panel_dpi == 250
+
+    def test_proof_panel_dpi_accepts_the_band_edges(self) -> None:
+        assert JobDefaults(proof_panel_dpi=25).proof_panel_dpi == 25
+        assert JobDefaults(proof_panel_dpi=600).proof_panel_dpi == 600
+
+    @pytest.mark.parametrize("bad", [24, 0, -100, 601])
+    def test_proof_panel_dpi_rejects_values_outside_the_band(self, bad: int) -> None:
+        """Below 25 dpi the proof proves nothing; above 600 it only pays memory.
+
+        The ceiling bounds the raster one plate costs before the collage
+        resamples it: a 24x16 in plate at 600 dpi is 14400x9600 px of RGBA.
+        """
+        with pytest.raises(ValidationError, match="proof_panel_dpi"):
+            JobDefaults(proof_panel_dpi=bad)
+
+    def test_proof_panel_dpi_is_not_injected_into_the_job(self) -> None:
+        """Display-only: the key never reaches the (extra-forbidding) JobSpec."""
+        from plt_optimizer.generate.job_config import _JOB_LAYER_FIELDS
+
+        assert "proof_panel_dpi" not in _JOB_LAYER_FIELDS
+
     def test_rapid_velocity_defaults_to_unset(self) -> None:
         """Unset is the shipped state: the estimate falls back to ``cutting_velocity``."""
         assert JobDefaults().rapid_velocity is None

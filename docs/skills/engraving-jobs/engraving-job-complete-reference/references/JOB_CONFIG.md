@@ -50,6 +50,7 @@ the docs byte-pin; everything above is derived purely from the model.
 |---|---|---|---|---|
 | `preview_background_color` | str \| null | null (unset) | — | Page/plot background color of the combined 'all_*.pdf' proof previews, as a #RGB or #RRGGBB hex string (drill holes punch this same color). Unset falls back to '#D3D3D3' (light grey). |
 | `proof_collage_args` | str \| null | null (unset) | — | PyPhotoCollage command-line arguments for the composite proof sheet (the job's '_proof.jpeg' in the run root), e.g. '-t nested -g 24' (collage type, gutter between panels). Flags given here override the sheet's own defaults ('-t rows -O input_order -S 5000 -i 2400 -g 12 -b 255,255,255'); anything unset keeps them, so naming one flag is enough. The target aspect ratio '-r' is left unset on purpose: it is computed from the plates' own aspect ratios, because a fixed value makes the engine resample the panels (shrunken gutters, panels running into each other). Unset uses the defaults. Not a cascading default (job specs cannot declare it). |
+| `proof_panel_dpi` | int | `300` | >=25 <=600 | Raster resolution of each plate's panel on the composite proof sheet (the job's '_proof.jpeg'), in dots per inch of MATERIAL, so a 24 in plate is 2400 px wide at 100 dpi and 7200 px at 300. This is the knob that decides how legible a proof is (the exported PDFs are vector and the plain PNG exports use the plotter's own default, so neither is affected by it). Higher costs memory and file size: a 2-plate job measured 0.5 GB -> 1.1 GB peak and 0.44 MB -> 1.8 MB. Two ceilings resample it away from above, so raise them in `proof_collage_args` together with this: '-i' (each panel's input cap, default 8000 px) and '-S' (the sheet's final longest edge). Unset falls back to 300. Not a cascading default (job specs cannot declare it). |
 
 ### Label Size, Margins and Shape
 
@@ -483,6 +484,7 @@ excluded from the docs byte-pin.
 | `rapid_velocity` | float \| null | — | unset | tool-options |
 | `preview_background_color` | str \| null | — | **set** | cascade-and-config |
 | `proof_collage_args` | str \| null | — | **set** | cascade-and-config |
+| `proof_panel_dpi` | int | — | **set** | cascade-and-config |
 | `toolpath_overflow_policy` | str | — | unset | imported-toolpaths |
 
 ## Available Tool Options

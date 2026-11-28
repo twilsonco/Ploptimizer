@@ -8665,6 +8665,55 @@ class TestCompositeProofSheet:
         # images that were fed to the engine.
         assert not (tmp_path / "proof_panels").exists()
 
+    def test_job_config_panel_dpi_decides_the_panel_raster(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """``job-config.json`` ``proof_panel_dpi`` is the dpi the panels get.
+
+        The knob has to reach the compositor: the panels are rasterized from
+        in-memory figures with an explicit ``dpi``, so a config value that never
+        arrives leaves the sheet silently at its built-in resolution (which is
+        exactly how a raise of the plotter module's own ``RASTER_DPI`` changes
+        nothing here).
+        """
+        from plt_optimizer.generate.job_config import JobConfig, JobDefaults
+        from plt_optimizer.generate.proof_composite import PROOF_PANEL_DPI
+
+        seen: List[int] = []
+
+        def _capture(panels: Any, output_path: Any, **kwargs: Any) -> Path:
+            seen.append(int(kwargs["dpi"]))
+            path = Path(output_path)
+            path.write_bytes(b"\xff\xd8\xff\xd9")  # stand-in sheet, path is reported
+            return path
+
+        monkeypatch.setattr(vectorize, "compose_proof_sheet", _capture)
+
+        export_per_cutter_plts(
+            [_label(count=1)],
+            output_dir=tmp_path / "knob",
+            job_id="knob",
+            optimize=False,
+            plots=True,
+            layout=LayoutMode.ROWS,
+            default_plate_size=(12.0, 8.0),
+            job_config=JobConfig(
+                path=tmp_path / "job-config.json",
+                defaults=JobDefaults(proof_panel_dpi=250),
+            ),
+        )
+        export_per_cutter_plts(
+            [_label(count=1)],
+            output_dir=tmp_path / "plain",
+            job_id="plain",
+            optimize=False,
+            plots=True,
+            layout=LayoutMode.ROWS,
+            default_plate_size=(12.0, 8.0),
+        )
+
+        assert seen == [250, PROOF_PANEL_DPI]
+
     def test_plotting_disabled_writes_no_proof_sheet(self, tmp_path: Path) -> None:
         """``plots=False`` writes no sheet (and reports no path for it)."""
         result = export_per_cutter_plts(

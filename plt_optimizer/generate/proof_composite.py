@@ -117,9 +117,13 @@ PROOF_IMAGE_SUFFIX = ".jpeg"
 #:   normalizes it).
 #: * ``-S 5000`` — cap the sheet's longest edge at upstream's own default: the
 #:   cap is the sheet's *final* size, so a small ``-S`` shrinks every panel.
-#: * ``-i 2400`` — resize each panel to at most 2400 px on input (upstream's
-#:   default is 1000, which caps the whole sheet near 1000 px and renders a
-#:   24 in plate's glyph strokes unreadable).
+#: * ``-i 8000`` — resize each panel to at most 8000 px on input. Upstream's own
+#:   default (1000) caps the whole sheet near 1000 px and renders a 24 in plate's
+#:   glyph strokes unreadable, and this cap must also stay clear of
+#:   :data:`PROOF_PANEL_DPI`: it is the panel's *longest edge* in pixels, so a cap
+#:   below ``PROOF_PANEL_DPI * plate_width_in`` resamples away exactly the detail
+#:   that DPI buys (measured: ``-i 3000`` shrinks a 24 in plate's 3853 px panel to
+#:   3000 px, a 22 % loss on its widest edge).
 #: * ``-g 12`` — a visible gutter between panels.
 #: * ``-b 255,255,255`` — white gutters, not upstream's black default: a proof
 #:   is printed and photocopied. (Upstream's colour syntax is bare
@@ -128,7 +132,7 @@ PROOF_IMAGE_SUFFIX = ".jpeg"
 #: Deliberately absent: ``-r``. Upstream sizes the rows from ``-r`` and then
 #: resamples every row to the narrowest one, so a fixed value rescales (and
 #: collapses) every panel set it was not written for -- see :func:`collage_layout`.
-PROOF_COLLAGE_DEFAULT_ARGS = "-t rows -O input_order -S 5000 -i 2400 -g 12 -b 255,255,255"
+PROOF_COLLAGE_DEFAULT_ARGS = "-t rows -O input_order -S 5000 -i 8000 -g 12 -b 255,255,255"
 
 
 @dataclass(frozen=True)
@@ -158,21 +162,53 @@ class CollageLayout:
 #: across runs of the same job, including for the collage types that randomize.
 PROOF_DETERMINISM_SEED = 20261123
 
-#: Raster resolution of the panels, dots per inch of *material*.
+#: Raster resolution of the panels, dots per inch of *material*, and the resolution
+#: knob of the proof sheet.
 #:
-#: A panel of a 23x16 in plate at 100 dpi is 2300 px wide, so glyph strokes
-#: engraved at 0.125 in (127 plotter units) land on ~12 px — comfortably
-#: legible. Lower values make the proof unreadable; higher values cost file size
-#: and memory, not information (the sheet's long edge is capped by the ``-S``
-#: argument), and the composite is delivered as JPEG, where the encoder's chroma
-#: smoothing, not the sample grid, is what softens thin strokes.
-PROOF_PANEL_DPI = 100
+#: This is the number that decides how legible a proof is: a 23x16 in plate is
+#: 2300 px wide at 100 dpi and 6900 px at 300, so a 0.125 in (127 plotter unit)
+#: stroke lands on ~12 px instead of ~37. It is passed to
+#: :func:`~plt_optimizer.diagnostics.plotter.figure_to_image` **explicitly**, so
+#: that module's :data:`~plt_optimizer.diagnostics.plotter.RASTER_DPI` default (and
+#: :func:`~plt_optimizer.diagnostics.plotter.save_figure`, which is not on this
+#: path at all — the panels come from in-memory figures) cannot influence it. The
+#: shop tunes it per shop with ``proof_panel_dpi`` in ``job-config.json``.
+#:
+#: Two ceilings bound what raising it buys, and a third prices it:
+#:
+#: * ``-i`` (``init_size``, in :data:`PROOF_COLLAGE_DEFAULT_ARGS`) resizes every
+#:   panel to its longest edge **before** layout, so it has to clear
+#:   ``PROOF_PANEL_DPI * plate_width_in`` (hence its 8000 px default) or the extra
+#:   samples are thrown away at once;
+#:
+#: * :data:`PROOF_SHEET_MAX_SIZE_PX` caps the auto-computed sheet size, so a job
+#:   whose single row of panels exceeds it is squeezed back (a 12-plate row of
+#:   6900 px panels lands at 12000 px: the effective panel resolution there is set
+#:   by the cap, not by this DPI — such a job gains nothing from a higher value,
+#:   it only pays memory). A shop that wants the bigger sheet names ``-S``, which
+#:   is honoured exactly.
+#:
+#: * cost is memory and bytes, never information: measured on a 2-plate job
+#:   (24x16 + 14x16 in), 100 → 300 dpi takes the sheet from 2066x924 px / 0.44 MB
+#:   to 6057x2704 px / 1.8 MB and peak RSS from 0.5 GB to 1.1 GB, with the collage
+#:   stage itself still under 0.1 s of a ~30 s run.
+PROOF_PANEL_DPI = 300
 
 #: White frame around the finished sheet, in sheet pixels.
 PROOF_SHEET_MARGIN_PX = 12
 
-#: JPEG quality for the contact sheet.
-PROOF_JPEG_QUALITY = 92
+#: JPEG quality for the contact sheet (and its intermediate panels).
+PROOF_JPEG_QUALITY = 95
+
+#: Chroma subsampling of the contact sheet (and panels): ``0`` = 4:4:4, i.e. none.
+#:
+#: Pillow's default (``-1``, which from an RGBA → RGB conversion means 4:2:0)
+#: averages the colour channels over 2x2 pixel blocks — precisely the operation
+#: that turns a thin coloured engraving stroke into a soft smear (a 0.03 in text
+#: line is ~9 px wide at :data:`PROOF_PANEL_DPI`, so 4:2:0 spends most of the
+#: stroke on chroma smoothing). The sheet is read for stroke edges, so it is
+#: encoded 4:4:4; ~20-40 % more bytes is the whole price.
+PROOF_JPEG_SUBSAMPLING = 0
 
 #: Ordering modes that need per-image metadata in-memory panels do not have.
 #:
@@ -710,7 +746,13 @@ def compose_proof_sheet(
 
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    sheet.convert("RGB").save(output_path, "JPEG", quality=PROOF_JPEG_QUALITY, optimize=True)
+    sheet.convert("RGB").save(
+        output_path,
+        "JPEG",
+        quality=PROOF_JPEG_QUALITY,
+        optimize=True,
+        subsampling=PROOF_JPEG_SUBSAMPLING,
+    )
     logger.info(
         "Wrote composite proof sheet %s (%dx%d px, %d plates, collage type %s, "
         "-r %.3f, -S %d, row scale %.2f, gutter %d px requested)",
@@ -737,4 +779,6 @@ def _write_panel_jpeg(raster: Image.Image, path: Path) -> None:
     Returns:
         Nothing.
     """
-    raster.convert("RGB").save(path, "JPEG", quality=PROOF_JPEG_QUALITY, optimize=True)
+    raster.convert("RGB").save(
+        path, "JPEG", quality=PROOF_JPEG_QUALITY, optimize=True, subsampling=PROOF_JPEG_SUBSAMPLING
+    )

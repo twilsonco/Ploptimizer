@@ -74,7 +74,7 @@ from plt_optimizer.generate.font_registry import (
     normalize_font_name,
 )
 from plt_optimizer.generate.preview_colors import normalize_preview_background_color
-from plt_optimizer.generate.proof_composite import parse_collage_args
+from plt_optimizer.generate.proof_composite import PROOF_PANEL_DPI, parse_collage_args
 from plt_optimizer.generate.schema import (
     BalancedCenteringHoleTextMode,
     CounterStyle,
@@ -1212,6 +1212,25 @@ class JobDefaults(BaseModel):
             "resample the panels (shrunken gutters, panels running into each "
             "other). Unset uses the defaults. Not a cascading default (job "
             "specs cannot declare it)."
+        ),
+    )
+    proof_panel_dpi: int = Field(
+        default=PROOF_PANEL_DPI,
+        ge=25,
+        le=600,
+        description=(
+            "Raster resolution of each plate's panel on the composite proof "
+            "sheet (the job's '_proof.jpeg'), in dots per inch of MATERIAL, so a "
+            "24 in plate is 2400 px wide at 100 dpi and 7200 px at 300. This is "
+            "the knob that decides how legible a proof is (the exported PDFs are "
+            "vector and the plain PNG exports use the plotter's own default, so "
+            "neither is affected by it). Higher costs memory and file size: a "
+            "2-plate job measured 0.5 GB -> 1.1 GB peak and 0.44 MB -> 1.8 MB. "
+            "Two ceilings resample it away from above, so raise them in "
+            "`proof_collage_args` together with this: '-i' (each panel's input "
+            "cap, default 8000 px) and '-S' (the sheet's final longest edge). "
+            "Unset falls back to 300. Not a cascading default (job specs cannot "
+            "declare it)."
         ),
     )
     toolpath_overflow_policy: str = Field(

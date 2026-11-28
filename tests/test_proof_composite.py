@@ -11,6 +11,8 @@ rasterized offscreen, so the assertions inspect actual decoded pixels):
 * caption text - plate number, material size, material name;
 * composition - decodable JPEG, panel content present, size caps, gutter,
   background, truncation, every collage type the tool offers;
+* resolution - the DPI the panels are rasterized at (the sheet's real quality
+  knob), the `-i` cap that must not shrink it, and the 4:4:4 JPEG encode;
 * determinism - the same job twice yields byte-identical sheets, including the
   seeded ``nested`` type and the seeded ``random`` order;
 * panel geometry - the crop carries the plate's aspect, so the collage lays out
@@ -40,6 +42,8 @@ if str(REPO_ROOT) not in sys.path:
 from plt_optimizer.generate import proof_composite  # noqa: E402
 from plt_optimizer.generate.proof_composite import (  # noqa: E402
     PROOF_COLLAGE_DEFAULT_ARGS,
+    PROOF_JPEG_QUALITY,
+    PROOF_PANEL_DPI,
     PROOF_SHEET_MAX_SIZE_PX,
     PROOF_SHEET_MIN_SIZE_PX,
     aspect_provided,
@@ -123,6 +127,52 @@ def dominant_colors(image: Image.Image) -> set[tuple[int, int, int]]:
     return found
 
 
+#: Start-of-frame markers: the segment that carries the component sampling.
+_SOF_MARKERS = frozenset(
+    {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+)
+
+
+def jpeg_sampling_factors(path: Path) -> list[tuple[int, int]]:
+    """Read each JPEG component's (horizontal, vertical) sampling factor.
+
+    ``(1, 1)`` on every component is 4:4:4, i.e. no chroma subsampling; ``(2, 1)``
+    is 4:2:2 and ``(2, 2)`` is 4:2:0 - the 2x2 chroma averaging that turns a thin
+    coloured stroke into a smear, which is what the proof sheet is read for.
+    Pillow decodes this internally and never reports it, so the start-of-frame
+    segment is parsed out of the file.
+
+    Args:
+        path: The JPEG file to inspect.
+
+    Returns:
+        One ``(h, v)`` pair per component, in component order.
+
+    Raises:
+        AssertionError: If the file is not a JPEG or carries no start-of-frame.
+    """
+    data = path.read_bytes()
+    assert data[:2] == b"\xff\xd8", f"{path.name} is not a JPEG (no SOI marker)"
+    index = 2
+    while index + 9 < len(data):
+        if data[index] != 0xFF:
+            index += 1
+            continue
+        marker = data[index + 1]
+        if marker in _SOF_MARKERS:
+            components = data[index + 9]
+            # Each component is 3 bytes: id, sampling factors, quant table.
+            return [
+                (data[index + 11 + 3 * c] >> 4, data[index + 11 + 3 * c] & 0x0F)
+                for c in range(components)
+            ]
+        if marker == 0x01 or 0xD0 <= marker <= 0xD9:
+            index += 2  # standalone markers: no length field follows
+            continue
+        index += 2 + int.from_bytes(data[index + 2 : index + 4], "big")
+    raise AssertionError(f"no start-of-frame segment in {path}")
+
+
 def stub_figure() -> Figure:
     """A panel figure that cannot be rasterized (the plotting-stub case)."""
     return cast(Figure, object())
@@ -136,8 +186,11 @@ class TestArgumentHandling:
         assert opts.collage_type == "rows"
         assert int(opts.max_size) == 5000
         # Upstream's `-i 1000` default caps the whole sheet near 1000 px, which
-        # renders a 24 in plate's glyph strokes unreadable.
-        assert int(opts.init_size) == 2400
+        # renders a 24 in plate's glyph strokes unreadable. It must also stay
+        # clear of the panel PROOF_PANEL_DPI produces, or the input resize
+        # resamples the DPI away (24 in * 300 dpi = 7200 px; pinned in
+        # TestPanelResolution against the constant, not this literal).
+        assert int(opts.init_size) == 8000
         assert int(opts.imagegap) == 12
         assert tuple(opts.background) == (255, 255, 255)
         assert opts.order == "input_order"
@@ -661,6 +714,63 @@ class TestRobustness:
         out = tmp_path / "proof.jpeg"
         assert compose_proof_sheet(panels(2), out, args="-s -a") == out
         open_sheet(out)
+
+
+class TestPanelResolution:
+    """The panel DPI is the proof sheet's real quality knob - and it is bounded.
+
+    Raising the plotter module's ``RASTER_DPI`` / ``save_figure`` PNG DPI changes
+    nothing here: the panels come from in-memory figures rasterized with an
+    explicit ``dpi``, and ``save_figure`` (the PDF/PNG export path) is never
+    called for the sheet. These tests pin what the sheet is rasterized at, the
+    ``-i`` cap that may not shrink it, and the encode that keeps it sharp.
+    """
+
+    def test_default_input_cap_clears_a_default_dpi_panel(self) -> None:
+        """The `-i` (panel input) cap leaves a default-DPI plate's panel alone.
+
+        Measured on a 2-plate job: `-i 3000` clamps a 24in plate's 3853px panel
+        to 3000px, resampling away 22% of the width the DPI just bought.
+        """
+        widest_plate_in = 24.0
+
+        assert parse_collage_args("").init_size >= widest_plate_in * PROOF_PANEL_DPI
+
+    def test_sheet_resolution_follows_the_dpi_argument(self, tmp_path: Path) -> None:
+        """`compose_proof_sheet(dpi=N)` rasterizes the panels at N dpi (2x -> 2x).
+
+        `-S` is pinned high so the sheet's own size band (3000..12000 px) is not
+        what decides the size - only the panel raster is.
+        """
+        small, big = tmp_path / "small.jpeg", tmp_path / "big.jpeg"
+
+        assert compose_proof_sheet(panels(3), small, args="-S 20000", dpi=600) == small
+        assert compose_proof_sheet(panels(3), big, args="-S 20000", dpi=1200) == big
+
+        small_size, big_size = open_sheet(small).size, open_sheet(big).size
+        assert big_size[0] == pytest.approx(2 * small_size[0], rel=0.02)
+        assert big_size[1] == pytest.approx(2 * small_size[1], rel=0.02)
+
+    def test_sheet_is_encoded_without_chroma_subsampling(self, tmp_path: Path) -> None:
+        """The sheet is 4:4:4: 4:2:0 chroma averaging is what smears thin strokes.
+
+        A 0.03in text line is ~9px wide at the default DPI, so Pillow's default
+        2x2 chroma block averages most of the stroke away.
+        """
+        out = tmp_path / "proof.jpeg"
+        assert compose_proof_sheet(panels(3), out, dpi=60) == out
+
+        assert PROOF_JPEG_QUALITY == 95
+        assert jpeg_sampling_factors(out) == [(1, 1), (1, 1), (1, 1)]
+
+    def test_panel_jpegs_are_encoded_without_chroma_subsampling(self, tmp_path: Path) -> None:
+        """The panels handed to the engine are 4:4:4 too, before its resample."""
+        path = tmp_path / "panel.jpeg"
+
+        proof_composite._write_panel_jpeg(Image.new("RGB", (600, 400), "white"), path)
+
+        assert path.exists()
+        assert jpeg_sampling_factors(path) == [(1, 1), (1, 1), (1, 1)]
 
 
 if __name__ == "__main__":  # pragma: no cover - direct-run convenience
