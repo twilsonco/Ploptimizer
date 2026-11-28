@@ -776,6 +776,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         job,
         available_cutters=inventory,
         boundary_hole_cutter_size=boundary_cutter,
+        # Resolve spec-relative references (a `toolpath` path) against the spec
+        # file's own directory, like `generate` does.
+        spec_dir=spec_path.parent,
     )
 
     overrides = KerningOverrides(
