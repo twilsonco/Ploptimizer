@@ -922,7 +922,7 @@ def save_figure(fig: Figure, path: Path) -> None:
             fig.savefig(
                 path,
                 format="jpg",
-                dpi=200,
+                dpi=300,
                 facecolor="white",
                 bbox_inches="tight",
                 pil_kwargs={"quality": 92},
