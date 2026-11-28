@@ -710,3 +710,75 @@ class TestStackingSpacing:
         assert baseline_pitch(heights, spacings, toolpath_lines=[False, True]) == pytest.approx(
             [1.2]
         )
+
+
+class TestSpecDirectoryThreaded:
+    """Every pipeline entry resolves a spec-relative path from the spec dir.
+
+    A spec-authored ``toolpath`` path is relative to the YAML beside it. Only
+    :func:`resolve_job_spec`'s ``spec_dir`` argument decides that, so the
+    library entry point used by every caller (the CLI, ``prepare_job``, the
+    jobset path and the dev scripts) is pinned here: through
+    :func:`prepare_job` it finds the file next to the spec, and without a
+    ``spec_dir`` the current-directory fallback still loads but warns.
+    """
+
+    def test_prepare_job_resolves_a_path_next_to_the_spec(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """``prepare_job`` passes the spec file's directory down."""
+        import shutil
+
+        import yaml
+
+        from plt_optimizer.generate.job_prep import prepare_job
+
+        spec_dir = tmp_path / "job"
+        spec_dir.mkdir()
+        shutil.copyfile(FIXTURE, spec_dir / "logo.plt")
+        monkeypatch.chdir(tmp_path)  # the working directory holds no copy
+        spec_file = spec_dir / "job.yaml"
+        spec_file.write_text(
+            yaml.safe_dump(
+                {
+                    "job": spec([toolpath_item(path="logo.plt")]).model_dump(
+                        mode="json", exclude_none=True
+                    )
+                },
+                sort_keys=False,
+            ),
+            encoding="utf-8",
+        )
+
+        ctx = prepare_job(
+            spec_file,
+            job_config=None,
+            inventory=[0.04, 0.06, 0.08, 0.125],
+            boundary_hole_cutter=0.0625,
+        )
+
+        label = next(iter(label for label in ctx.resolved_labels if label.has_toolpath_item))
+        assert label.content[0].toolpath is not None
+        assert label.content[0].toolpath.resolved_path == str(spec_dir / "logo.plt")
+
+    def test_resolution_without_a_spec_dir_warns(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The cwd fallback works, and says so."""
+        import shutil
+
+        monkeypatch.chdir(tmp_path)
+        shutil.copyfile(FIXTURE, tmp_path / "logo.plt")
+
+        with caplog.at_level(logging.WARNING):
+            labels = resolve_job_spec(
+                spec([toolpath_item(path="logo.plt")]),
+                spec_dir=None,
+            )
+
+        assert labels[0].has_toolpath_item  # the fallback loaded it
+        assert "spec_dir" in caplog.text
+        assert "current working directory" in caplog.text

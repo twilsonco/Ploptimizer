@@ -6837,6 +6837,23 @@ def resolve_job_spec(
         # Root-level job: treat the JobSpec itself as a single label
         labels_to_process = [job]
 
+    if spec_dir is None and any(
+        getattr(line, "toolpath", None) is not None
+        for label in labels_to_process
+        for line in (label.content or [])
+    ):
+        # The trap this guards: a spec run through an entry point that does not
+        # thread spec_dir (a library caller, a hand-rolled script) resolves a
+        # relative `toolpath` against the CURRENT directory and fails with "no
+        # such file" even though the file sits beside the spec.
+        logger.warning(
+            "This job imports `toolpath` files and was resolved without a "
+            "spec_dir, so a RELATIVE toolpath path resolves against the current "
+            "working directory, not the job spec's directory. Pass "
+            "spec_dir=<the spec file's parent> (prepare_job, the CLI and the "
+            "scripts all do) to author paths relative to the spec.",
+        )
+
     return [
         _resolve_label(
             label_input,

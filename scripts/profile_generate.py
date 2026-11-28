@@ -173,6 +173,9 @@ def run_pipeline(
         available_cutters=inventory,
         boundary_hole_cutter_size=boundary_hole_cutter,
         extents_probe=memoize_extents_probe(measure_line_vertical_extents),
+        # Resolve spec-relative references (a `toolpath` path) against the spec
+        # file's own directory, like `generate` does.
+        spec_dir=Path(spec).parent,
     )
     export = export_per_cutter_plts(
         resolved_labels,

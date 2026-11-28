@@ -128,9 +128,16 @@ def resolve_toolpath_path(raw: str, base_dir: Optional[Path] = None) -> Path:
     """Resolve an authored ``toolpath`` path to the file to read.
 
     The rule is the one ``replacement_text_file`` uses (see
-    :func:`plt_optimizer.generate.substitution.resolve_replacement_path`): an
-    absolute path is taken as-is; a relative path resolves against the job
-    specification's directory first, then the current working directory.
+    :func:`plt_optimizer.generate.substitution._resolve_file_path`): an
+    absolute path is taken as-is; a **relative path resolves against the job
+    specification's directory** first, then the current working directory.
+    A jobset member's toolpaths resolve against that member's own directory
+    (each member is prepared from its own spec path), not the jobset's.
+
+    Windows separators are accepted on every platform: ``art\\logo.plt`` is one
+    POSIX filename, so a spec authored on the plotter PC would otherwise only
+    resolve on Windows. The raw form is always tried first, so a POSIX file
+    genuinely named with a backslash keeps winning.
 
     Args:
         raw: The path exactly as authored in the spec.
@@ -147,6 +154,15 @@ def resolve_toolpath_path(raw: str, base_dir: Optional[Path] = None) -> Path:
         spec_relative = Path(base_dir) / candidate
         if spec_relative.exists():
             return spec_relative
+        if "\\" in raw:
+            normalized = Path(raw.replace("\\", "/"))
+            spec_relative = Path(base_dir) / normalized
+            if spec_relative.exists():
+                return spec_relative
+    if "\\" in raw:
+        normalized = Path(raw.replace("\\", "/"))
+        if normalized.exists():
+            return normalized
     return candidate
 
 

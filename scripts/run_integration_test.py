@@ -374,6 +374,9 @@ def phase_2_resolution_and_layout(
             available_cutters=inventory,
             boundary_hole_cutter_size=boundary_hole_cutter_size,
             extents_probe=memoize_extents_probe(measure_line_vertical_extents),
+            # A relative `toolpath` path (and any spec-relative reference) is
+            # resolved against the spec file's own directory, like `generate`.
+            spec_dir=job_yaml.parent,
         )
 
     print("\n--- RESOLUTION RESULTS ---\n")

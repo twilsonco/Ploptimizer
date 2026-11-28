@@ -110,8 +110,13 @@ Missing, unparseable, pen-up-only, and degenerate (every stroke a point) files
 all fail the job, naming the label, the content index and the path — never
 silently skipped. The path resolves against the job specification's directory
 first, then the current working directory (the same rule a replacement-text file
-uses); production specs should keep artwork on a relative path inside the job
-folder.
+uses; a jobset folder resolves each member against that member's own file, and
+separators authored on Windows -- `art\\logo.plt` -- are accepted, so a spec and its
+artwork directory travel together). Production specs should keep artwork on a
+relative path inside the job folder. A caller that runs the resolution step
+directly (not through the CLI) must hand it the specification's directory for
+the spec-relative frame; without it a relative path resolves against the process
+working directory and the pipeline warns.
 
 Each file is parsed **once per (path, scale, rotation) per run** and the result
 is shared, so a large plate reusing one graphic costs one read. Because no

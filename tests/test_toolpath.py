@@ -474,6 +474,56 @@ class TestPathResolution:
         with pytest.raises(ToolpathError, match=r"looked for .*missing\.plt"):
             load_toolpath_geometry("missing.plt", base_dir=tmp_path / "spec")
 
+    @pytest.mark.parametrize(
+        ("authored", "expected"),
+        [
+            pytest.param("art/logo.plt", "spec/art/logo.plt", id="posix-separator"),
+            pytest.param("art\\logo.plt", "spec/art/logo.plt", id="windows-separator"),
+            pytest.param("./art/logo.plt", "spec/art/logo.plt", id="explicit-dot"),
+            pytest.param(".\\art\\logo.plt", "spec/art/logo.plt", id="explicit-dot-windows"),
+            pytest.param("logo.plt", "spec/logo.plt", id="bare-name_spec-dir"),
+        ],
+    )
+    def test_authoring_separators_all_resolve_from_the_spec_dir(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        authored: str,
+        expected: str,
+    ) -> None:
+        """A spec-relative path is found whichever separator authored it.
+
+        A spec written (or edited) on Windows can carry backslash separators;
+        the loader tries the authored form first (POSIX-safe) and then the
+        normalized form, so an `art\\logo.plt` reference next to the spec still
+        loads. The trailing name is identical in both frames, so the item's
+        size identifies the file that was read.
+        """
+        spec_dir = tmp_path / "spec"
+        (spec_dir / "art").mkdir(parents=True)
+        square_plt(tmp_path / "logo.plt", 9.0, 1.0)  # a decoy in the cwd
+        square_plt(spec_dir / "logo.plt", 1.0, 1.0)
+        square_plt(spec_dir / "art" / "logo.plt", 2.0, 1.0)
+        monkeypatch.chdir(tmp_path)
+        expected_size = 2.0 if expected.endswith("art/logo.plt") else 1.0
+        geometry = load_toolpath_geometry(authored, base_dir=spec_dir)
+        assert geometry.width_inches == pytest.approx(expected_size, abs=SIZE_TOL_INCHES)
+        assert geometry.resolved_path == str(tmp_path / expected)
+
+    def test_a_bare_name_falls_back_to_the_cwd(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An exact-spec-directory miss is a relative miss, not the fallback."""
+        spec_dir = tmp_path / "spec"
+        spec_dir.mkdir()
+        target = tmp_path / "logo.plt"
+        square_plt(target, 3.0, 1.0)
+        monkeypatch.chdir(tmp_path)
+        geometry = load_toolpath_geometry("logo.plt", base_dir=spec_dir)
+        assert geometry.width_inches == pytest.approx(3.0, abs=SIZE_TOL_INCHES)
+        # The cwd fallback reports the path as authored (relative to the cwd).
+        assert Path(geometry.resolved_path).resolve() == target.resolve()
+
 
 class TestFitGate:
     """An imported item never overflows the label; it is never shrunk."""
