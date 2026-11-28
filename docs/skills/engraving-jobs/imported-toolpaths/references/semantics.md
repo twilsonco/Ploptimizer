@@ -37,6 +37,8 @@ convention.
    **clockwise positive as viewed** (the plotter convention, the same sign as
    the plate's 90-degree rotation).
 4. Translate the rotated bounding box so its minimum is the item's origin.
+5. Shift the placed line by `translate_x` / `translate_y`, in the **label's**
+   axes — applied last, on top of the alignment and the baseline ladder.
 
 Uniform scale and a center rotation commute, so the result depends only on the
 two values. Because the rotation happens before the anchor step, the **rotated**
@@ -50,9 +52,23 @@ the label's `line_spacing`, and aligned by `text_h_alignment` (the same
 `left`/`center`/`right` the text lines use). Its bounding box's bottom edge sits
 on that line's **baseline**, exactly like a descender-free glyph, so auto line
 spacing and margin fitting treat it as a line that rises by its full height and
-hangs nothing below the baseline. There is deliberately **no `x`/`y`
-translation slot**: an item that must sit somewhere else is positioned by the
-entries above and below it and by its alignment.
+hangs nothing below the baseline.
+
+**`translate_x` / `translate_y` nudge it from there.** The item has no absolute
+`x`/`y` slot — it owns a line, and the entries above and below it plus
+`text_h_alignment` decide where that line sits. The two offsets are additive
+shifts in inches, applied **after** `scale`, `rotation`, the alignment and the
+baseline stack, always in the label's axes: `translate_x` positive moves the ink
+**right**, `translate_y` positive moves it **down** the label, and a rotated item
+still shifts right rather than along its own turned axis. Because the shift is
+applied after the alignment, it survives centering (which anchors on the ink and
+would cancel a shift baked into the geometry), and it is measured everywhere the
+ink is measured: the overflow report sees the nudged position (an offset that
+runs the artwork off the label is a hard error under every
+`toolpath_overflow_policy`), and the pitch charges the gap below the item with
+ink hung below its baseline, so a downward nudge pushes the line under it down
+too. The magnitude is bounded by the job's largest plate dimension — a shift
+past the biggest sheet is a typo, not a layout.
 
 **Spacing is charged from the item's own box.** `line_spacing` is the engraved
 air gap a line leaves for the next line's ink, and the pipeline charges that gap

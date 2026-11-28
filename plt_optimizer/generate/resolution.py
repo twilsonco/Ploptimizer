@@ -61,6 +61,7 @@ from plt_optimizer.generate.schema import (
 from plt_optimizer.generate.toolpath import (
     DEFAULT_TOOLPATH_ROTATION,
     DEFAULT_TOOLPATH_SCALE,
+    DEFAULT_TOOLPATH_TRANSLATE,
     FIT_TOLERANCE_INCHES,
     ToolpathError,
     ToolpathFitError,
@@ -2922,6 +2923,7 @@ def baseline_pitch(
     line_spacings: Sequence[float],
     *,
     toolpath_lines: Sequence[bool] = (),
+    toolpath_offsets: Sequence[float] = (),
 ) -> list[float]:
     """Return the baseline-to-baseline pitch of each inter-line gap.
 
@@ -2944,19 +2946,23 @@ def baseline_pitch(
             inches. Length `n - 1` (longer input is truncated).
         toolpath_lines: Per line, whether it is an imported toolpath item
             (length `n`; empty = the historical cap-height model).
+        toolpath_offsets: Per line, the item's `translate_y` in inches
+            (`+` = down the label); length `n`, ignored on text lines.
 
     Returns:
         One pitch per gap (length `min(n - 1, len(line_spacings))`), in
         inches. Negative spacings are clamped to `0.0`.
     """
-    charges = toolpath_pitch_charges(line_heights, toolpath_lines)
+    charges = toolpath_pitch_charges(line_heights, toolpath_lines, toolpath_offsets)
     return [
         float(charge) + max(0.0, float(spacing)) for charge, spacing in zip(charges, line_spacings)
     ]
 
 
 def toolpath_pitch_charges(
-    pitch_basis: Sequence[float], toolpath_lines: Sequence[bool]
+    pitch_basis: Sequence[float],
+    toolpath_lines: Sequence[bool],
+    toolpath_offsets: Sequence[float] = (),
 ) -> List[float]:
     """Return the pitch basis with imported toolpath ink charged to its own side.
 
@@ -2983,6 +2989,12 @@ def toolpath_pitch_charges(
             geometry height for an imported item). Length `n`.
         toolpath_lines: Per line, whether it is an imported toolpath item.
             Length `n` (a shorter sequence pads with ``False``).
+        toolpath_offsets: Per line, the item's authored ``translate_y`` in
+            inches (``+`` = down the label). Length `n` (a shorter sequence
+            pads with ``0.0``); ignored on a text line. A nudged item must be
+            charged where its ink lands: shifting it ``0.3`` in down moves its
+            top ``0.3`` in closer to the line above and hangs its ink ``0.3``
+            in below the baseline, so the gap below has to carry that too.
 
     Returns:
         The per-line charge list (length `n`) to pass on as the pitch basis: the
@@ -2991,20 +3003,42 @@ def toolpath_pitch_charges(
     heights = [float(value) for value in pitch_basis]
     flags = [bool(flag) for flag in toolpath_lines]
     flags += [False] * (len(heights) - len(flags))
+    offsets = [float(value) for value in toolpath_offsets]
+    offsets += [0.0] * (len(heights) - len(offsets))
     if not any(flags):
         return heights
+    # Each gap is charged from the band that borders it, exactly as the
+    # cap-height model charges a text gap with the cap band. Measured from a
+    # line's own baseline: an item's ink spans `[-below, +above]` (unshifted it
+    # rises its whole height and hangs nothing), and a text line's spans
+    # `[-0, +cap]` (the historical model charges no descender).
+    above = [
+        max(0.0, height - offset) if flag else height
+        for height, offset, flag in zip(heights, offsets, flags)
+    ]
+    below = [max(0.0, offset) if flag else 0.0 for offset, flag in zip(offsets, flags)]
     charges: List[float] = []
     for index, height in enumerate(heights):
-        touching = flags[index] or (index + 1 < len(flags) and flags[index + 1])
-        if touching and index + 1 < len(heights):
-            # A gap that touches an item is carried by the LOWER line's band:
-            # the item's full height when it sits below, and the next line's own
-            # band when the item is the upper line (an item hangs nothing below
-            # its baseline, so it cannot carry the gap down itself).
-            charges.append(heights[index + 1])
-        else:
+        if index + 1 >= len(heights):
+            charges.append(height)  # no gap below the last line
+            continue
+        upper_item, lower_item = flags[index], flags[index + 1]
+        if not upper_item and not lower_item:
             # Text closing a text gap: the historical cap-band charge.
             charges.append(height)
+        elif upper_item and not lower_item:
+            # The gap below an item is carried by the LOWER text line's own
+            # band, plus any ink the item hangs below its baseline (a downward
+            # nudge eats the air gap, so the next line has to move down).
+            charges.append(heights[index + 1] + below[index])
+        elif upper_item and lower_item:
+            # Item to item: the item above hangs `below[i]`, the item below
+            # rises `above[i+1]` from its own baseline.
+            charges.append(above[index + 1] + below[index])
+        else:
+            # Text above an item: the item's nudged height carries the gap
+            # (the historical charge for the unshifted case).
+            charges.append(above[index + 1])
     return charges
 
 
@@ -5018,6 +5052,12 @@ def _flatten_content(
                     rotation_degrees=(
                         DEFAULT_TOOLPATH_ROTATION if entry.rotation is None else entry.rotation
                     ),
+                    translate_x=DEFAULT_TOOLPATH_TRANSLATE
+                    if entry.translate_x is None
+                    else entry.translate_x,
+                    translate_y=DEFAULT_TOOLPATH_TRANSLATE
+                    if entry.translate_y is None
+                    else entry.translate_y,
                     base_dir=spec_dir,
                     label_id=label_id,
                     index=entry_index,
@@ -6150,6 +6190,16 @@ def _verify_toolpath_items(
             f"({content_width:.3f} x {content_height:.3f} in), overflowing it by "
             f"{over_inches:.3f} in. "
         )
+        shift = geometry.translate_y
+        if abs(geometry.translate_x) > FIT_TOLERANCE_INCHES or abs(shift) > FIT_TOLERANCE_INCHES:
+            # The ink is measured where the authored offset puts it, so a nudge
+            # that runs off the label is reported (and an outline crossing is a
+            # hard error) under every policy.
+            message += (
+                f"Its authored offset (translate_x {geometry.translate_x:+.3f} in, "
+                f"translate_y {geometry.translate_y:+.3f} in) is included in that "
+                "measurement; reduce it along with the size. "
+            )
         if outline_reach > 1.0 + FIT_TOLERANCE_INCHES / min(width, height):
             raise ToolpathFitError(
                 message

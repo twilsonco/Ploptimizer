@@ -785,7 +785,7 @@
             }
           ],
           "default": null,
-          "description": "Path to a PLT/HPGL file whose geometry engraves as this content item (e.g. `art/logo.plt`), for artwork that is authored rather than typed. A relative path resolves against the job specification's directory first, then the current working directory (a jobset folder resolves each member against that member's own file, and separators authored on Windows \u2014 `art\\logo.plt` \u2014 are accepted). Mutually exclusive with `text`, `itemize` and `enumerate`. The file is read at its device scale (1016 plotter units per inch) in the device frame (`+y` downward, the convention of the files this pipeline engraves), mirrored upright, and stacked on its own line below the item above it, aligned by `text_h_alignment`. Its native arcs are preserved and its size is never compressed: it engraves with the label's text cutter unless `cutter_size` is declared, `scale`/`rotation` are the only size/pose knobs, an item larger than the label's content area is checked at resolve time and, per `toolpath_overflow_policy`, warns (the default) or fails the job; ink that overflows the label's outline always fails the job, and relief-engraved labels reject `toolpath` items. Every pen of the source file merges into this item's single cutter/color layer.",
+          "description": "Path to a PLT/HPGL file whose geometry engraves as this content item (e.g. `art/logo.plt`), for artwork that is authored rather than typed. A relative path resolves against the job specification's directory first, then the current working directory (a jobset folder resolves each member against that member's own file, and separators authored on Windows \u2014 `art\\logo.plt` \u2014 are accepted). Mutually exclusive with `text`, `itemize` and `enumerate`. The file is read at its device scale (1016 plotter units per inch) in the device frame (`+y` downward, the convention of the files this pipeline engraves), mirrored upright, and stacked on its own line below the item above it, aligned by `text_h_alignment`. Its native arcs are preserved and its size is never compressed: it engraves with the label's text cutter unless `cutter_size` is declared, `scale`/`rotation` and `translate_x`/`translate_y` are the only size/pose knobs, an item larger than the label's content area is checked at resolve time and, per `toolpath_overflow_policy`, warns (the default) or fails the job; ink that overflows the label's outline always fails the job, and relief-engraved labels reject `toolpath` items. Every pen of the source file merges into this item's single cutter/color layer.",
           "title": "Toolpath"
         },
         "scale": {
@@ -816,6 +816,32 @@
           "default": null,
           "description": "Rotation of a `toolpath` item in degrees, clockwise positive as viewed, about the geometry's bounding-box center; the default when unset is `0.0` (no rotation) and the value must lie inside `(-360.0, 360.0)`. Accepted on a `toolpath` item only. The ROTATED bounding box is what stacks on the line and what the label's content area must contain, so turning a wide logo 90 degrees makes it a tall item.",
           "title": "Rotation"
+        },
+        "translate_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Horizontal offset of a `toolpath` item in inches: positive moves the engraved ink RIGHT, negative LEFT, the default when unset being `0.0` (no offset). Accepted on a `toolpath` item only. Applied AFTER `scale` and `rotation`, in the LABEL's axes (a rotated item still shifts right, not along its own axis), on top of the position `text_h_alignment` gives it. The magnitude must not exceed the job's largest plate dimension (the bound of a physical sheet); the shifted ink is what the fit gate measures and what the next line is spaced from.",
+          "title": "Translate X"
+        },
+        "translate_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Vertical offset of a `toolpath` item in inches: positive moves the engraved ink DOWN the label, negative UP, the default when unset being `0.0` (no offset). Accepted on a `toolpath` item only. Applied AFTER `scale` and `rotation`, in the LABEL's axes, from the baseline the item is stacked on -- the item still owns its own line, so a downward offset spends room in the gap BELOW it and the next line is pushed down to keep the requested `line_spacing`. The magnitude must not exceed the job's largest plate dimension.",
+          "title": "Translate Y"
         }
       },
       "title": "ContentEntry",

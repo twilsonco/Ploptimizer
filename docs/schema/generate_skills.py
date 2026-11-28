@@ -868,6 +868,7 @@ THEMES: Tuple[Theme, ...] = (
             "including authored artwork (a logo, a symbol, a graphic) in a label",
             "reusing a toolpath that is not text",
             "sizing or rotating an imported graphic on a label",
+            "shifting an imported graphic off its line",
         ),
         keywords=(
             "toolpath",
@@ -879,9 +880,18 @@ THEMES: Tuple[Theme, ...] = (
             "graphic",
             "scale",
             "rotation",
+            "translate",
+            "offset",
             "pre-existing",
         ),
-        fields=("toolpath", "scale", "rotation", "toolpath_overflow_policy"),
+        fields=(
+            "toolpath",
+            "scale",
+            "rotation",
+            "translate_x",
+            "translate_y",
+            "toolpath_overflow_policy",
+        ),
         enums=("ToolpathOverflowPolicy",),
         pitfalls=(
             "A `toolpath` item engraves the file's geometry as-authored: it is never "

@@ -79,6 +79,11 @@ DEFAULT_TOOLPATH_SCALE: float = 1.0
 #: Code fallback for a ``toolpath`` item with no ``rotation`` (no rotation).
 DEFAULT_TOOLPATH_ROTATION: float = 0.0
 
+#: Code fallback for a ``toolpath`` item with no ``translate_x``/``translate_y``
+#: (no offset). An offset is additive and stated in inches, so zero means the
+#: item stays exactly where the alignment and the baseline ladder put it.
+DEFAULT_TOOLPATH_TRANSLATE: float = 0.0
+
 #: Slack allowed between an item's size and the label's content area. A file
 #: authored to the label's exact inner box lands on the boundary, and float
 #: arithmetic on the 1016-unit grid must not fail the job over that.
@@ -102,6 +107,12 @@ class ToolpathGeometry:
     baseline. The record is frozen and hashable: a resolved line carrying it is
     a render-cache key.
 
+    The block is the scaled/rotated geometry ONLY -- the offsets are NOT baked
+    into it, so items sharing a file and a ``scale``/``rotation`` share one
+    cached parse and one placement. Consumers that measure where the ink lands
+    (the fit gate, the line pitch, the renderer) apply ``translate_x`` /
+    ``translate_y`` themselves; consumers that only need the shape ignore them.
+
     Attributes:
         block: The geometry (inches, ``+y`` up, bbox minimum at ``(0, 0)``).
         width_inches: Width AFTER ``scale``/``rotation`` (a 90-degree rotation
@@ -110,6 +121,11 @@ class ToolpathGeometry:
         source: The path exactly as authored (reports, error messages).
         resolved_path: The absolute path that was read (error messages).
         stroke_count: Number of non-empty pen-down strokes (reporting).
+        translate_x: Authored horizontal offset in inches, ``+`` = right on the
+            engraved label (applied after ``scale``/``rotation``).
+        translate_y: Authored vertical offset in inches, ``+`` = DOWN on the
+            engraved label (the render frame is ``+y`` up, so the renderer
+            negates it).
     """
 
     block: TextBlock
@@ -118,6 +134,8 @@ class ToolpathGeometry:
     source: str
     resolved_path: str
     stroke_count: int
+    translate_x: float = 0.0
+    translate_y: float = 0.0
 
     def as_block(self) -> TextBlock:
         """Return the geometry block positioned at the origin (bbox minimum)."""
@@ -171,6 +189,8 @@ def load_toolpath_geometry(
     *,
     scale: float = DEFAULT_TOOLPATH_SCALE,
     rotation_degrees: float = DEFAULT_TOOLPATH_ROTATION,
+    translate_x: float = DEFAULT_TOOLPATH_TRANSLATE,
+    translate_y: float = DEFAULT_TOOLPATH_TRANSLATE,
     base_dir: Optional[Path] = None,
     label_id: str = "",
     index: int = -1,
@@ -183,6 +203,11 @@ def load_toolpath_geometry(
             (``1.0`` = as authored; the schema floors it at 0.01).
         rotation_degrees: Rotation in degrees, clockwise positive as viewed,
             about the geometry's bounding-box center.
+        translate_x: Horizontal offset in inches recorded on the result
+            (``+`` = right on the engraved label). Not baked into the block, so
+            items differing only in offset share one cached parse.
+        translate_y: Vertical offset in inches (``+`` = down on the engraved
+            label). Same placement-time semantics as ``translate_x``.
         base_dir: Directory of the job specification (relative-path base).
         label_id: Label id, used to name the item in an error message.
         index: Index of the item in the label's ``content``, used to name it in
@@ -216,6 +241,8 @@ def load_toolpath_geometry(
         source=raw,
         resolved_path=str(path),
         stroke_count=stroke_count,
+        translate_x=float(translate_x),
+        translate_y=float(translate_y),
     )
     logger.debug(
         "Loaded toolpath %s -> %s: %.4f x %.4f in, %d stroke(s)",
@@ -235,6 +262,8 @@ def ink_reach_ratio(
     *,
     elliptical: bool = False,
     corner_radius: float = 0.0,
+    offset_x: Optional[float] = None,
+    offset_y: Optional[float] = None,
 ) -> float:
     """Return the item's farthest ink, in units of a boundary box around it.
 
@@ -255,6 +284,13 @@ def ink_reach_ratio(
             `ellipse` label's content area) instead of a rectangle.
         corner_radius: Corner radius of a rounded-rectangle boundary; ``0.0``
             (the default) measures a plain rectangle.
+        offset_x: Horizontal shift of the ink in inches, applied before the
+            measurement (``+`` = right). ``None`` (the default) reads
+            ``geometry.translate_x``, so a nudged item is measured where it
+            engraves. The boundary is symmetric about its centre, so only the
+            magnitude changes the reach.
+        offset_y: Vertical shift in inches (``+`` = down on the label);
+            ``None`` reads ``geometry.translate_y``.
 
     Returns:
         The maximum normalized distance over the ink; ``0.0`` for an item with
@@ -264,8 +300,10 @@ def ink_reach_ratio(
     if bounds is None or half_width <= 0.0 or half_height <= 0.0:
         return 0.0
     x_min, y_min, x_max, y_max = bounds
-    center_x = (x_min + x_max) / 2.0
-    center_y = (y_min + y_max) / 2.0
+    shift_x = float(geometry.translate_x if offset_x is None else offset_x)
+    shift_y = float(geometry.translate_y if offset_y is None else offset_y)
+    center_x = (x_min + x_max) / 2.0 - shift_x
+    center_y = (y_min + y_max) / 2.0 + shift_y
     radius = max(0.0, min(corner_radius, half_width, half_height))
     straight_x = half_width - radius
     straight_y = half_height - radius

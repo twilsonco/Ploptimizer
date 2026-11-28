@@ -294,6 +294,12 @@ class _RenderedLine:
         display_text: The line's text as engraved -- the composed
             ``"marker text"`` for a list line, else ``plain_text`` (names the
             glyph partition for the descender relief and the reports).
+        toolpath_offset: The authored ``(translate_x, translate_y)`` of an
+            imported ``toolpath`` item in inches (``(0.0, 0.0)`` for every text
+            line and for an item with no offset). Pass C rides the placed line
+            by it AFTER alignment and the baseline ladder, in LABEL axes (+x
+            right, +y down as viewed) -- baking it into the block earlier would
+            be undone by the horizontal centering, which anchors on the ink.
         indent_left: The inches this line's indent column takes off its
             alignment box -- see :func:`_line_indent_offset` (``0.0`` for a
             marker line, the full column for a list continuation line, and for a
@@ -343,6 +349,7 @@ class _RenderedLine:
     space_box_width: float = 0.0
     space_leading: float = 0.0
     space_gap: float = 0.0
+    toolpath_offset: Tuple[float, float] = (0.0, 0.0)
 
 
 def _effective_h_alignment(
@@ -7037,6 +7044,15 @@ def _render_positioned_lines(
                 stroke_widths=stroke_widths
                 if line.marker_text
                 else _stroke_width_map(line, block, glyph_groups),
+                # An imported item's authored offset is applied at placement
+                # (Pass C), never baked into `block`: the horizontal alignment
+                # and the baseline ladder anchor on the ink, so a block that
+                # already carried the shift would have it centered away.
+                toolpath_offset=(
+                    (line.toolpath.translate_x, line.toolpath.translate_y)
+                    if line.toolpath is not None
+                    else (0.0, 0.0)
+                ),
             )
         )
         baseline_geometry.append(
@@ -7746,7 +7762,12 @@ def _render_positioned_lines(
                     edge_margin=label.collision_edge_margin_by_line.get(rendered.line_index, 0.0),
                 )
             )
-        x_blocks.append(block.translate(target_left_x + rendered.space_leading - min_x, 0.0))
+        x_blocks.append(
+            block.translate(
+                target_left_x + rendered.space_leading - min_x + rendered.toolpath_offset[0],
+                -rendered.toolpath_offset[1],
+            )
+        )
         x_line_indices.append(rendered.line_index)
         x_word_groups.append(rendered.word_groups)
         x_glyph_groups.append(rendered.glyph_groups)

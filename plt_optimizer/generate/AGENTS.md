@@ -646,7 +646,9 @@ Docstrings: `toolpath.py` (the whole read/transform contract), `schema.ContentEn
 (the toolpath branch) and `measure_line_vertical_extents`. A content entry is **exactly one of**
 `text` / `itemize` / `enumerate` / `toolpath`; `scale` (>= 0.01, default `DEFAULT_TOOLPATH_SCALE` = 1.0)
 and `rotation` (open interval (-360, 360), degrees, **clockwise positive as viewed**, default 0.0) are
-**toolpath-only** - set them on a text line and the spec is rejected. Every text knob is rejected on a
+**toolpath-only** - set them on a text line and the spec is rejected. `translate_x` / `translate_y`
+(inches, default `DEFAULT_TOOLPATH_TRANSLATE` = 0.0, bounded by `JobSpec._reject_toolpath_translation_beyond_the_plate`
+to the job's largest plate/label size) are the item's offsets. Every text knob is rejected on a
 toolpath item (`_TOOLPATH_INCOMPATIBLE_FIELDS`): there is no font, so there is nothing to size, bold,
 align or space.
 
@@ -657,7 +659,8 @@ align or space.
   (`Stroke/TextBlock.mirrored_y(0.0)`); `block_from_parser_paths` preserves device y, so the flip happens
   exactly once. A `+y`-upward file imports upside-down - that is the documented rule, not a bug.
 - **Transform order**: mirror -> uniform `scale` -> `rotation` about the box **center** -> translate the
-  box minimum to `(0, 0)`. The axis-aligned box **after** rotation is the footprint, so a 3.0 x 2.0 item
+  box minimum to `(0, 0)` -> (at placement) shift by `translate_x` / `translate_y`. The axis-aligned box
+  **after** rotation is the footprint, so a 3.0 x 2.0 item
   at `rotation: 90` is 2.0 wide x 3.0 tall for stacking, alignment and the fit gate. Scale is absolute
   inches: content is never rescaled to fill the label (`_export_to_plt_with_postprocessing` keeps
   nominal coordinates because rescaling would distort footprints).
@@ -669,6 +672,17 @@ align or space.
   fixed-height line. Hanging the ink **below** the baseline is not an option: band centering
   (`v_center_by_band`, `baseline_block_height(charge_descenders=False)`) measures the block from its
   top cap line to its **lowest baseline**, so any ink under a baseline is centered off the label.
+- **`translate_x` / `translate_y` are applied at placement, never baked into the block**
+  (`_RenderedLine.toolpath_offset`, added in Pass C after the alignment): the horizontal alignment
+  anchors on the ink, so a shift carried by the block is centered straight back out. They are stated in
+  **label** axes (+x right, +y **down** as viewed - the render frame is `+y` up, so Pass C negates y),
+  after `scale`/`rotation`, so a rotated item still moves right, not along its own axis. The offset is
+  recorded on `ToolpathGeometry` (not in the cached block, so items differing only by offset share one
+  parse) and every consumer that measures **where the ink lands** reads it: `ink_reach_ratio` (the fit
+  gate warns on the nudged position; an offset that pushes ink past the label outline is a hard error
+  under every policy, and the message names the offsets) and
+  `toolpath_pitch_charges(..., toolpath_offsets)` (a downward nudge hangs ink below the baseline, so the
+  gap below the item carries it and the line under the item is pushed down).
 - **The fit gate is at resolve time; crossing the content area is a WARNING**:
   `_verify_toolpath_items` measures the scale/rotation'd item with
   `toolpath.shape_measures` + `toolpath.assess_fit` and applies

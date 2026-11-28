@@ -311,6 +311,9 @@ _FALLBACK_NOTES: dict[str, str] = {
     "DEFAULT_TOOLPATH_ROTATION": "Rotation of an imported `toolpath` item when it sets no "
     "`rotation` (0.0 = as authored); the angle is clockwise positive and is applied about the "
     "geometry's own bounding-box center.",
+    "DEFAULT_TOOLPATH_TRANSLATE": "Offset applied to an imported `toolpath` item when it sets no "
+    "`translate_x`/`translate_y` (0.0 = engraved exactly where the alignment and the baseline "
+    "stack place it). An offset is inches in the label's axes: +x right, +y down.",
     "DEFAULT_MARGIN": "Label margin when unset at label/job level.",
     "DEFAULT_LINE_SPACING": "Extra line spacing when unset at line/label/job level.",
     "DEFAULT_HOLE_MARGIN": "Hole margin when unset everywhere. Required from config-or-spec when "

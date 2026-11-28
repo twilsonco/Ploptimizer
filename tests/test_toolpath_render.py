@@ -478,6 +478,163 @@ class TestRenderPlacement:
         )
 
 
+class TestTranslation:
+    """``translate_x``/``translate_y`` ride the placed item, in label axes."""
+
+    def test_no_offset_is_the_baseline(self) -> None:
+        """An explicit zero offset engraves exactly the unplaced item.
+
+        The offset is additive and defaults to ``0.0``, so a spec that names it
+        must not move anything -- the guard against a sign or frame slip.
+        """
+        plain = render_label_to_plt(resolve(spec([toolpath_item(scale=0.5)])))
+        explicit = render_label_to_plt(
+            resolve(spec([toolpath_item(scale=0.5, translate_x=0.0, translate_y=0.0)]))
+        )
+        assert chunk_bounds(explicit, 0) == chunk_bounds(plain, 0)
+
+    @pytest.mark.parametrize(
+        ("fields", "expected"),
+        [
+            pytest.param({"translate_x": 0.5}, (0.5, 0.0), id="right"),
+            pytest.param({"translate_x": -0.5}, (-0.5, 0.0), id="left"),
+            pytest.param({"translate_y": 0.5}, (0.0, -0.5), id="down"),
+            pytest.param({"translate_y": -0.5}, (0.0, 0.5), id="up"),
+            pytest.param({"translate_x": 0.25, "translate_y": -0.25}, (0.25, 0.25), id="diagonal"),
+        ],
+    )
+    def test_the_offset_moves_the_ink_by_exactly_that_much(
+        self, fields: Dict[str, float], expected: Tuple[float, float]
+    ) -> None:
+        """Positive x is right, positive y is DOWN; the size is untouched.
+
+        The label frame here is the emitted one (``+y`` up), so a downward
+        offset lowers the box. The box's extent must not change: the item is
+        shifted, never resized.
+        """
+        base = render_label_to_plt(resolve(spec([toolpath_item(scale=0.5)])))
+        moved = render_label_to_plt(resolve(spec([toolpath_item(scale=0.5, **fields)])))
+        base_box = chunk_bounds(base, 0)
+        moved_box = chunk_bounds(moved, 0)
+        assert moved_box[0] - base_box[0] == pytest.approx(expected[0], abs=1e-3)
+        assert moved_box[2] - base_box[2] == pytest.approx(expected[0], abs=1e-3)
+        assert moved_box[1] - base_box[1] == pytest.approx(expected[1], abs=1e-3)
+        assert moved_box[3] - base_box[3] == pytest.approx(expected[1], abs=1e-3)
+        assert (moved_box[2] - moved_box[0], moved_box[3] - moved_box[1]) == pytest.approx(
+            (base_box[2] - base_box[0], base_box[3] - base_box[1]), abs=1e-6
+        )
+
+    def test_the_offset_is_applied_in_label_axes_after_rotation(self) -> None:
+        """A rotated item still shifts right, not along its own axis.
+
+        Transform order is scale, rotation, translation, and the translation is
+        stated in the LABEL's axes: spinning the artwork 90 degrees must not
+        turn ``translate_x`` into a vertical move.
+        """
+        rotated = render_label_to_plt(resolve(spec([toolpath_item(scale=0.5, rotation=90)])))
+        nudged = render_label_to_plt(
+            resolve(spec([toolpath_item(scale=0.5, rotation=90, translate_x=0.4)]))
+        )
+        base_box = chunk_bounds(rotated, 0)
+        moved_box = chunk_bounds(nudged, 0)
+        assert moved_box[0] - base_box[0] == pytest.approx(0.4, abs=1e-3)
+        assert moved_box[1] - base_box[1] == pytest.approx(0.0, abs=1e-3)
+
+    def test_the_offset_rides_on_top_of_the_alignment(self) -> None:
+        """Alignment places the line; the offset is added after it.
+
+        A left-aligned item starts at the margin; ``translate_x`` shifts it from
+        there. Baking the shift into the geometry before alignment would be
+        undone by centering, which anchors on the ink -- pinned for the
+        centered case, where an early shift cancels exactly.
+        """
+        width = NATURAL[0] * 0.5
+        content = LABEL_WIDTH_INCHES - 2 * MARGIN_INCHES
+        cases = (
+            ("left", MARGIN_INCHES + 0.4),
+            ("right", LABEL_WIDTH_INCHES - MARGIN_INCHES - width + 0.4),
+            ("center", MARGIN_INCHES + (content - width) / 2 + 0.4),
+        )
+        for alignment, expected_left in cases:
+            job = spec([toolpath_item(scale=0.5, text_h_alignment=alignment, translate_x=0.4)])
+            box = chunk_bounds(render_label_to_plt(resolve(job)), 0)
+            assert box[0] == pytest.approx(expected_left, abs=1e-3), alignment
+
+    def test_a_downward_offset_moves_ink_across_both_gaps(self) -> None:
+        """The item's ink is charged where it lands, on both sides.
+
+        The item owns its line, so the pitch charges the gap above with the ink
+        rising toward the line over it and the gap below with the ink hung below
+        the baseline. Nudging the artwork ``0.3`` in down moves its box down:
+        the gap above no longer has to clear the top of the box (it gives that
+        room back) and the gap below has to clear what now hangs under the
+        baseline, so the line under the item is pushed down by exactly what the
+        line above is pulled toward it.
+        """
+        heights = [0.5, 1.0, 0.5]  # text, the imported item, text
+        spacings = [0.2, 0.2]
+        lines = [False, True, False]
+        plain = baseline_pitch(heights, spacings, toolpath_lines=lines)
+        nudged = baseline_pitch(
+            heights, spacings, toolpath_lines=lines, toolpath_offsets=[0.0, 0.3, 0.0]
+        )
+        assert nudged[0] == pytest.approx(plain[0] - 0.3)
+        assert nudged[1] == pytest.approx(plain[1] + 0.3)
+
+    def test_an_upward_offset_asks_for_room_above_instead(self) -> None:
+        """The charge is signed: lifting asks for room above, not below.
+
+        Pulling the artwork ``0.2`` in up moves the top of its box toward the
+        line over it, so that gap grows by the lift. Nothing hangs below the
+        baseline, so the gap below stays exactly what a plain line of the same
+        height would leave it -- the two sides are charged separately.
+        """
+        heights = [0.5, 1.0, 0.5]
+        spacings = [0.2, 0.2]
+        lines = [False, True, False]
+        plain = baseline_pitch(heights, spacings, toolpath_lines=lines)
+        lifted = baseline_pitch(
+            heights, spacings, toolpath_lines=lines, toolpath_offsets=[0.0, -0.2, 0.0]
+        )
+        assert lifted[0] == pytest.approx(plain[0] + 0.2)
+        assert lifted[1] == pytest.approx(plain[1])
+
+    def test_the_item_box_itself_moves_on_the_label(self) -> None:
+        """The offset reaches the engraving, not just the reports."""
+        base = render_label_to_plt(resolve(spec([toolpath_item(scale=0.5)])))
+        nudged = render_label_to_plt(
+            resolve(spec([toolpath_item(scale=0.5, translate_x=0.3, translate_y=0.2)]))
+        )
+        assert chunk_bounds(nudged, 0)[0] - chunk_bounds(base, 0)[0] == pytest.approx(0.3, abs=1e-3)
+
+    def test_a_shift_off_the_content_area_is_reported(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """The fit gate measures the ink where the offset puts it.
+
+        The same artwork fits centered; slid ``1.1`` in right it crosses the
+        margin box, and the warning says so and names the offset. (The fixture
+        at ``scale: 0.5`` is 1.5 x 1.0 in: centered its right edge sits 0.75 in
+        from the label's centre, and the 3.5 in content area's edge is 1.75 in
+        -- so the nudge pushes the ink 0.1 in past it, inside the label.)
+        """
+        with caplog.at_level(logging.WARNING):
+            resolve(spec([toolpath_item(scale=0.5, translate_x=1.1)]))
+        message = "\n".join(record.message for record in caplog.records)
+        assert "content area" in message
+        assert "translate_x +1.100 in" in message
+
+    def test_a_shift_off_the_label_always_fails(self) -> None:
+        """An offset that runs off the label outline is a hard error."""
+        with pytest.raises(ToolpathFitError, match="OUTLINE"):
+            resolve(
+                spec(
+                    [toolpath_item(scale=1.5, translate_x=2.0)],
+                    toolpath_overflow_policy="warn",
+                )
+            )
+
+
 class TestCompressionExemption:
     """An imported item is never squashed, whatever the text lines do."""
 

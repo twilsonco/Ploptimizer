@@ -1999,8 +1999,9 @@ class ContentEntry(TextLine):
             "upright, and stacked on its own line below the item above it, "
             "aligned by `text_h_alignment`. Its native arcs are preserved and "
             "its size is never compressed: it engraves with the label's text "
-            "cutter unless `cutter_size` is declared, `scale`/`rotation` are "
-            "the only size/pose knobs, an item larger than the label's "
+            "cutter unless `cutter_size` is declared, `scale`/`rotation` and "
+            "`translate_x`/`translate_y` are the only size/pose knobs, an item "
+            "larger than the label's "
             "content area is checked at resolve time and, per "
             "`toolpath_overflow_policy`, warns (the default) or fails the job; "
             "ink that overflows the label's outline always fails the job, and "
@@ -2032,6 +2033,34 @@ class ContentEntry(TextLine):
             "ROTATED bounding box is what stacks on the line and what the "
             "label's content area must contain, so turning a wide logo 90 "
             "degrees makes it a tall item."
+        ),
+    )
+    translate_x: Optional[float] = Field(
+        default=None,
+        description=(
+            "Horizontal offset of a `toolpath` item in inches: positive moves "
+            "the engraved ink RIGHT, negative LEFT, the default when unset "
+            "being `0.0` (no offset). Accepted on a `toolpath` item only. "
+            "Applied AFTER `scale` and `rotation`, in the LABEL's axes (a "
+            "rotated item still shifts right, not along its own axis), on top "
+            "of the position `text_h_alignment` gives it. The magnitude must "
+            "not exceed the job's largest plate dimension (the bound of a "
+            "physical sheet); the shifted ink is what the fit gate measures "
+            "and what the next line is spaced from."
+        ),
+    )
+    translate_y: Optional[float] = Field(
+        default=None,
+        description=(
+            "Vertical offset of a `toolpath` item in inches: positive moves "
+            "the engraved ink DOWN the label, negative UP, the default when "
+            "unset being `0.0` (no offset). Accepted on a `toolpath` item "
+            "only. Applied AFTER `scale` and `rotation`, in the LABEL's axes, "
+            "from the baseline the item is stacked on -- the item still owns "
+            "its own line, so a downward offset spends room in the gap BELOW "
+            "it and the next line is pushed down to keep the requested "
+            "`line_spacing`. The magnitude must not exceed the job's largest "
+            "plate dimension."
         ),
     )
 
@@ -2103,18 +2132,24 @@ class ContentEntry(TextLine):
         for the marker run and have no toolpath counterpart.
 
         Raises:
-            ValueError: If `scale`/`rotation` are declared on an entry that is
-                not a toolpath, or if a toolpath entry declares a field that
-                can only shape a rendered text run.
+            ValueError: If `scale`/`rotation`/`translate_x`/`translate_y` are
+                declared on an entry that is not a toolpath, or if a toolpath
+                entry declares a field that can only shape a rendered text
+                run.
 
         Returns:
             Self for method chaining.
         """
         if self.toolpath is None:
-            knobs = [name for name in ("scale", "rotation") if getattr(self, name) is not None]
+            knobs = [
+                name
+                for name in ("scale", "rotation", "translate_x", "translate_y")
+                if getattr(self, name) is not None
+            ]
             if knobs:
                 raise ValueError(
-                    "'scale' and 'rotation' apply to a 'toolpath' content item only "
+                    "'scale', 'rotation', 'translate_x' and 'translate_y' apply to a "
+                    "'toolpath' content item only "
                     f"(declared on {'a list block' if self._is_list_entry() else 'a text'} "
                     f"item: {', '.join(knobs)})"
                 )
@@ -4048,6 +4083,51 @@ class JobSpec(LabelAttributes):
                 updated_labels.append(label.model_copy(update=fill) if fill else label)
             self.labels = updated_labels
 
+        return self
+
+    @model_validator(mode="after")
+    def _reject_toolpath_translation_beyond_the_plate(self) -> JobSpec:
+        """Reject an imported item's offset that no sheet could carry.
+
+        ``translate_x`` / ``translate_y`` are physical shifts in inches. A shift
+        past the job's largest plate dimension cannot be a layout decision -- the
+        artwork is off every sheet the job can print, so the number is a typo
+        (``150`` for ``1.5``) and it fails here rather than engraving on nothing.
+        A job with no declared plates (`auto_fill`, which sizes its sheets from
+        the labels) is bounded by its own label boxes instead; a label with no
+        declared box is not bounded at all.
+
+        Returns:
+            Self for method chaining.
+
+        Raises:
+            ValueError: When an offset exceeds the largest plate (or label) size.
+        """
+        limits: list[float] = [max(plate.width, plate.height) for plate in (self.plates or [])]
+        for label in [self, *(self.labels or [])]:
+            width = getattr(label, "width", None)
+            height = getattr(label, "height", None)
+            if width is not None and height is not None:
+                limits.append(max(float(width), float(height)))
+        if not limits:
+            return self  # Nothing declared to be measured against.
+        limit = max(limits)
+        entries: list[ContentEntry] = [
+            entry
+            for label in [self, *(self.labels or [])]
+            for entry in (getattr(label, "content", None) or [])
+        ]
+        for entry in entries:
+            for field in ("translate_x", "translate_y"):
+                value = getattr(entry, field, None)
+                if value is not None and abs(value) > limit:
+                    raise ValueError(
+                        f"`{field}: {value:g}` shifts a `toolpath` item "
+                        f"{abs(value):g} in, past the largest size this job can "
+                        f"engrave ({limit:g} in). An offset is a physical shift in "
+                        "inches: a move off every sheet is a typo, not a layout. "
+                        f"Keep it inside +/-{limit:g}."
+                    )
         return self
 
     @model_validator(mode="after")
