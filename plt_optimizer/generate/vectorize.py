@@ -1698,7 +1698,18 @@ def export_per_cutter_plts(
         resolved_labels,
         pen_map,
         {
-            label.id: resolve_tool_option_values(job_spec, job_config, "text", label.tool_options)
+            # The block this label's pen engraves at: its own declaration over
+            # its job's. A single-spec run reaches the job tier through
+            # ``job_spec``; a jobset exports the BATCH spec, so a member's
+            # job-level block rides in on the label -- without it every line of
+            # every member deltas against the job-config default and takes a
+            # pen of its own.
+            label.id: resolve_tool_option_values(
+                job_spec,
+                job_config,
+                "text",
+                merge_tool_option_blocks(label.tool_options, label.tool_options_job),
+            )
             for label in resolved_labels
         },
     )
@@ -1985,7 +1996,18 @@ def export_per_cutter_plts(
         # leaves every file's cutter and kind parsable, and a name that does not
         # collide -- a cutter's own color layer, a jobset's per-job token --
         # keeps its historical spelling exactly.
-        used_text_stems: set[str] = set()
+        # Two text files of the same (cutter, color) layer collide -- a
+        # tool-option split does exactly that -- and the later one then takes an
+        # ordinal after the layer kind: ``60_txt_job.plt``, ``60_txt_2_job.plt``.
+        # Placed after the kind (where the stem parser reads the job id) it
+        # leaves every file's cutter and kind parsable, and a name that does not
+        # collide -- a cutter's own color layer, a jobset's per-job token --
+        # keeps its historical spelling exactly. The map records WHICH bucket
+        # owns each stem: a jobset's second identical sheet re-emits the very
+        # same bucket, and that is the same file (byte-identical content, one
+        # entry per layer per job on disk) -- it must keep its name, not take an
+        # ordinal. Only a genuinely different bucket crowding the same stem does.
+        used_text_stems: dict[str, tuple[int, str, tuple[str, ...]]] = {}
         _warn_split_layers([*bh_buckets, *text_buckets], plate_str=plate_str, logger=logger)
         for bucket in bh_buckets:
             # A bucket covering the whole plate reuses the assembly above (no
@@ -2063,12 +2085,17 @@ def export_per_cutter_plts(
                 cutter, text_color = layer_by_pen[pen_id]
                 layer_tag = _format_text_layer(cutter, text_color)
                 text_token = _bucket_job_id(text_bucket, job_id, provenance)
+                # Identity of the bucket this stem was claimed by: the same pen,
+                # the same job/tool token, the same owners. A jobset's second
+                # identical sheet re-emits exactly this bucket, and that is one
+                # file (byte-identical content), not a second layer.
+                bucket_key = (pen_id, text_token, tuple(text_bucket.owners))
                 stem = f"{prefix}{layer_tag}_txt_{text_token}"
                 ordinal = 1
-                while stem in used_text_stems:
+                while stem in used_text_stems and used_text_stems[stem] != bucket_key:
                     ordinal += 1
                     stem = f"{prefix}{layer_tag}_txt_{ordinal}_{text_token}"
-                used_text_stems.add(stem)
+                used_text_stems[stem] = bucket_key
                 text_tag = _bucket_tag(
                     text_bucket.owners,
                     plate_str,

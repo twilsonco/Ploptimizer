@@ -2678,6 +2678,12 @@ class ResolvedLabel:
             are not range-clamped here (resolution runs without the job-config
             registry); the header resolver clamps, so an out-of-range
             declaration only ever splits a plate by its raw spelling.
+        tool_options_job: The **job's** own normalized `tool_options` block, kept
+            beside the label's for the same reason it is not merged in: a jobset
+            exports the batch spec, so this is the only place a member's
+            job-level block survives to export time. The line-level tool split
+            reads it, because a line must be compared against the value its pen
+            actually engraves at. `None` when the job declares none.
         use_baseline_spacing: Stack this label's text lines by
             baseline-to-baseline pitch (`nominal_text_height +
             line_spacing`) instead of by rendered ink box (from the
@@ -2785,6 +2791,7 @@ class ResolvedLabel:
     order: Optional[int] = None
     material: Optional[str] = None
     tool_options: Optional[ToolOptionBlock] = None
+    tool_options_job: Optional[ToolOptionBlock] = None
     use_baseline_spacing: bool = DEFAULT_USE_BASELINE_SPACING
     v_center_by_content: bool = DEFAULT_V_CENTER_BY_CONTENT
     auto_descending_character_adjustment: bool = DEFAULT_AUTO_DESCENDING_CHARACTER_ADJUSTMENT
@@ -6519,6 +6526,14 @@ def _resolve_label(
     label_tool_options: Optional[ToolOptionBlock] = (
         normalize_tool_options(label_input.tool_options, source="label.tool_options") or None
     )
+    # The job's own block, kept beside the label's (never merged into it, for
+    # the reason above). A single-spec run reaches it through ``job_spec`` at
+    # emission; a jobset exports the BATCH spec, so this is the only record a
+    # member's job-level block has at that point -- the line-level tool split
+    # needs it, or every line of every member looks like a declaration.
+    job_tool_options: Optional[ToolOptionBlock] = (
+        normalize_tool_options(job.tool_options, source="job.tool_options") or None
+    )
 
     # Baseline-to-baseline line spacing (cascades label -> job; the plate tier
     # is schema parity only, see schema.PlateSpec). Resolved at the LABEL level
@@ -6779,6 +6794,7 @@ def _resolve_label(
         order=label_order,
         material=label_material,
         tool_options=label_tool_options,
+        tool_options_job=job_tool_options,
         use_baseline_spacing=label_use_baseline_spacing,
         v_center_by_content=label_v_center_by_content,
         auto_descending_character_adjustment=label_descender_adjustment,
