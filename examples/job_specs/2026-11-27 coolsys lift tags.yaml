@@ -1,0 +1,53 @@
+job:
+  name: "coolsys lift tags"
+  rounded_rectangle_fraction: 1
+  width: 6
+  height: 6
+  font: helv1
+  hole_text_collision_distance: 0.6
+  hole_margin: 0.25
+  min_hole_margin: 0.25
+  layout: rows-simple
+  holes:
+    - location: top
+      diameter: 0.1875
+  labels:
+    - id: front
+      material: rw
+      text_height: 0.3
+      count: 2
+      content:
+        - toolpath: "coolsys-logo-circle_0.030.plt"
+          cutter_size: 0.03
+          scale: 1.0
+          translate_x: -0.095
+          line_spacing: 0.3
+        - text: "1-888-473-3715"
+    # - id: front1
+    #   material: rw
+    #   text_height: 0.375
+    #   hole_text_collision_distance: 1.5
+    #   v_margin: 1.75
+    #   content:
+    #     - toolpath: "coolsys-logo_0.060.plt"
+    #       cutter_size: 0.06
+    #       scale: 1.0
+    #       line_spacing: 0.1
+    #     - text: "1-888-473-3715"
+    - id: back
+      material: rw-back
+      text_height: 0.5
+      hole_text_collision_distance: 0.75
+      count: 2
+      content:
+        - text: "FOREMAN:"
+          line_spacing: 0.3
+        - toolpath: "filled-rect-4.75x1-0.250.plt"
+          cutter_size: 0.25
+          scale: 1.0
+          line_spacing: 0.2
+        - toolpath: "filled-rect-4.75x1-0.250.plt"
+          cutter_size: 0.25
+          scale: 1.0
+          line_spacing: 0.3
+        - text: "PHONE:"

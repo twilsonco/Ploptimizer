@@ -499,7 +499,7 @@ class JobOverlayBox:
     label: str
     color: str
     style: str
-    line_width: float = 1.75
+    line_width: float = 2.0
 
 
 # How far a label's overlay box is pulled inside its own slot, in inches, so
