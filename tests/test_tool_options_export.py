@@ -345,6 +345,91 @@ def _line_spec(slow: float, *, declared: bool = True) -> str:
 {declaration}"""
 
 
+def _two_cutter_spec(slow: float) -> str:
+    """One label, two cutters: a text line and a declaring toolpath line.
+
+    The toolpath is a rectangle, so the 0.25 cutter has NO borders/holes work:
+    its base text layer is empty, which is exactly the shape that used to
+    consume the plain file name for a file that is never written.
+    """
+    return f"""job:
+  name: Empty Base Layer
+  plates:
+    - id: one
+      width: 24.0
+      height: 12.0
+  labels:
+    - id: tag
+      count: 1
+      width: 6.0
+      height: 2.0
+      content:
+        - text: NAME
+          text_height: 0.5
+        - toolpath: rect.plt
+          cutter_size: 0.25
+          tool_options:
+            {_CUTTING_VELOCITY}: {{ text: {slow} }}
+"""
+
+
+def _write_rect_fixture(spec_dir: Path) -> None:
+    """A 2x1in rectangle toolpath in the spec directory (1016 units/inch)."""
+    (spec_dir / "rect.plt").write_text(
+        "IN;SP9000;PU0,0;PD0,1016,2032,1016,0;PU;SP;IN;\n", encoding="ascii"
+    )
+
+
+class TestSplitNaming:
+    """A tool split names the file that exists; it never invents a second one."""
+
+    def test_an_empty_base_layer_does_not_take_the_plain_name(
+        self, tmp_path: Path, repo_config: JobConfig
+    ) -> None:
+        """One declaring cutter, one file: the file keeps its plain name."""
+        slow = _text_slow(repo_config)
+        spec_file = tmp_path / "spec.yaml"
+        spec_file.write_text(_two_cutter_spec(slow), encoding="utf-8")
+        _write_rect_fixture(tmp_path)
+        job = parse_yaml(spec_file)
+
+        export = export_per_cutter_plts(
+            resolve_job_spec(job, spec_dir=spec_file.parent),
+            job_id="empty base",
+            output_dir=tmp_path / "out",
+            job_config=repo_config,
+            job_spec=job,
+        )
+
+        names = [path.name for path in export.plt_paths]
+        slow_files = [p for p in export.plt_paths if _header_value(p) == f"{slow:.2f}"]
+        assert len(slow_files) == 1, names
+        assert "_txt_2_" not in slow_files[0].name, names
+
+    def test_an_empty_base_layer_is_not_reported_as_a_split(
+        self, tmp_path: Path, repo_config: JobConfig, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """The split warning is a cost notice; one file is not a cost."""
+        import logging
+
+        slow = _text_slow(repo_config)
+        spec_file = tmp_path / "spec.yaml"
+        spec_file.write_text(_two_cutter_spec(slow), encoding="utf-8")
+        _write_rect_fixture(tmp_path)
+        job = parse_yaml(spec_file)
+
+        with caplog.at_level(logging.WARNING):
+            export_per_cutter_plts(
+                resolve_job_spec(job, spec_dir=spec_file.parent),
+                job_id="empty base",
+                output_dir=tmp_path / "out",
+                job_config=repo_config,
+                job_spec=job,
+            )
+
+        assert not [r for r in caplog.records if "is split into" in r.getMessage()]
+
+
 class TestLineLevelSplits:
     """A content line's own tool options engrave on a pen and a PLT of their own."""
 

@@ -29,7 +29,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, List, Mapping, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Callable, List, Mapping, Optional, Sequence, Tuple
 
 if TYPE_CHECKING:
     from matplotlib.figure import Figure
@@ -1382,7 +1382,11 @@ def _segment_spec(
 
 
 def _warn_split_layers(
-    buckets: Sequence[_LayerBucket], *, plate_str: str, logger: Optional[TextLogger]
+    buckets: Sequence[_LayerBucket],
+    *,
+    plate_str: str,
+    logger: Optional[TextLogger],
+    is_written: Optional[Callable[[_LayerBucket], bool]] = None,
 ) -> None:
     """Warn when jobs that share a tool cannot share one run.
 
@@ -1396,6 +1400,11 @@ def _warn_split_layers(
         buckets: Every bucket of one plate (structural + text).
         plate_str: The plate's file-name prefix, for the log line.
         logger: The text logger (``None`` logs nothing).
+        is_written: Predicate saying whether a bucket produces a file. A tool
+            split allocates a pen per declaring cutter, which leaves the
+            plate's base pen of that cutter as an empty layer; counting such a
+            layer invents a split (and a cutter re-run) that no file on disk
+            matches. ``None`` counts every bucket.
     """
     if logger is None:
         return
@@ -1403,12 +1412,17 @@ def _warn_split_layers(
     for bucket in buckets:
         by_tool.setdefault((bucket.kind, bucket.cutter), []).append(bucket)
     for (kind, cutter), group in by_tool.items():
-        if len(group) < 2:
+        # Only a bucket that writes a file counts. A tool split allocates a pen
+        # per declaring cutter, which leaves the plate's BASE pen of that cutter
+        # as an empty layer, and counting it invents a split -- and a cutter
+        # re-run -- that no file on disk matches.
+        written = [bucket for bucket in group if is_written is None or is_written(bucket)]
+        if len(written) < 2:
             continue
-        jobs = "; ".join("+".join(bucket.job_keys) for bucket in group)
+        jobs = "; ".join("+".join(bucket.job_keys) for bucket in written)
         logger.warning(
             f"Plate {plate_str}: the {kind} tool {_format_cutter(cutter)} is split "
-            f"into {len(group)} files because these jobs' tool_options headers "
+            f"into {len(written)} files because these jobs' tool_options headers "
             f"differ, so the cutter is re-run ({jobs})."
         )
 
@@ -2008,7 +2022,19 @@ def export_per_cutter_plts(
         # entry per layer per job on disk) -- it must keep its name, not take an
         # ordinal. Only a genuinely different bucket crowding the same stem does.
         used_text_stems: dict[str, tuple[int, str, tuple[str, ...]]] = {}
-        _warn_split_layers([*bh_buckets, *text_buckets], plate_str=plate_str, logger=logger)
+
+        def _writes_file(bucket: _LayerBucket, _content: str = combined) -> bool:
+            # A text layer with no geometry in the assembled plate writes no
+            # file (the export loop skips it), so it is not a split file.
+            # ``combined`` is this loop's variable, so it enters as a default.
+            return bucket.pen_id is None or _has_pen(_content, [bucket.pen_id])
+
+        _warn_split_layers(
+            [*bh_buckets, *text_buckets],
+            plate_str=plate_str,
+            logger=logger,
+            is_written=_writes_file,
+        )
         for bucket in bh_buckets:
             # A bucket covering the whole plate reuses the assembly above (no
             # second render pass); a split layer assembles its own subset.
@@ -2085,22 +2111,10 @@ def export_per_cutter_plts(
                 cutter, text_color = layer_by_pen[pen_id]
                 layer_tag = _format_text_layer(cutter, text_color)
                 text_token = _bucket_job_id(text_bucket, job_id, provenance)
-                # Identity of the bucket this stem was claimed by: the same pen,
-                # the same job/tool token, the same owners. A jobset's second
-                # identical sheet re-emits exactly this bucket, and that is one
-                # file (byte-identical content), not a second layer.
-                bucket_key = (pen_id, text_token, tuple(text_bucket.owners))
-                stem = f"{prefix}{layer_tag}_txt_{text_token}"
-                ordinal = 1
-                while stem in used_text_stems and used_text_stems[stem] != bucket_key:
-                    ordinal += 1
-                    stem = f"{prefix}{layer_tag}_txt_{ordinal}_{text_token}"
-                used_text_stems[stem] = bucket_key
-                text_tag = _bucket_tag(
-                    text_bucket.owners,
-                    plate_str,
-                    f"text {layer_tag}" + ("" if ordinal == 1 else f" #{ordinal}"),
-                )
+                # Tag for optimization logging. The ordinal is part of the tag
+                # only once the file is named, which happens below (after an
+                # empty layer is dropped) -- the object does not exist yet here.
+                text_tag = _bucket_tag(text_bucket.owners, plate_str, f"text {layer_tag}")
                 written_content: Optional[str] = None
                 if optimize and strategy_factory is not None:
                     with stage_timer("optimize_layer", _LOG, timings=stage_timings):
@@ -2129,6 +2143,31 @@ def export_per_cutter_plts(
                     if not plt_has_geometry(text_content):
                         continue
                     written_content = text_content
+
+                # Name the file when it is known to write, not before. A tool
+                # split allocates a pen per declaring cutter, which leaves the
+                # plate's BASE pen of that cutter as an empty layer; letting
+                # that layer claim the plain stem pushed the one file that
+                # exists to ``250_txt_2`` -- an ordinal advertising a second
+                # file nobody has, beside a warning about a cutter re-run that
+                # never happens.
+                #
+                # Identity of the bucket this stem was claimed by: the same pen,
+                # the same job/tool token, the same owners. A jobset's second
+                # identical sheet re-emits exactly this bucket, and that is one
+                # file (byte-identical content), not a second layer.
+                bucket_key = (pen_id, text_token, tuple(text_bucket.owners))
+                stem = f"{prefix}{layer_tag}_txt_{text_token}"
+                ordinal = 1
+                while stem in used_text_stems and used_text_stems[stem] != bucket_key:
+                    ordinal += 1
+                    stem = f"{prefix}{layer_tag}_txt_{ordinal}_{text_token}"
+                used_text_stems[stem] = bucket_key
+                text_tag = _bucket_tag(
+                    text_bucket.owners,
+                    plate_str,
+                    f"text {layer_tag}" + ("" if ordinal == 1 else f" #{ordinal}"),
+                )
 
                 # Prepend tool option headers (identical for every job here),
                 # with the plate's own overrides on top.
