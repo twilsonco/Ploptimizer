@@ -25,7 +25,7 @@ if getattr(sys, "frozen", False) or sys.platform == "win32":
     matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
-from matplotlib import transforms
+from matplotlib import font_manager, transforms
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
@@ -101,6 +101,118 @@ def _arc_to_points(arc: ArcSegment, num_segments: int = 32) -> List[Coordinate]:
 
 # Default figure size in inches (16:9 aspect ratio suitable for wide tables)
 DEFAULT_FIGURE_SIZE = (16, 9)
+
+# Mean advance width of the default DejaVu Sans face, in em. A title's budget is
+# counted in characters, so one number stands in for the metrics of a mixed-case
+# string (matplotlib ships no text-measurement canvas at draw time). Measured on
+# the face matplotlib ships: lower-case prose averages ~0.55em, but digits and
+# capitals run ~0.64em, so the ratio is set for the wider case.
+TITLE_CHAR_WIDTH_RATIO = 0.62
+
+# The budget is trimmed by this factor: character widths vary with the text, and
+# a title that lands a word short of the axes edge is right, not short.
+TITLE_SAFETY_MARGIN = 0.95
+
+# A typographic point in inches: font sizes arrive in points, figures in inches.
+POINTS_PER_INCH = 72.0
+
+
+def _title_fontsize_pt(fontsize: object = None) -> float:
+    """Resolve a title font size in points, accepting a named ``axes.titlesize``.
+
+    Args:
+        fontsize: A size in points (anything with a numeric value, as the
+            matplotlib stubs type an artist's size), or ``None`` for the active
+            rcParam, which matplotlib styles as a name such as ``"large"``.
+
+    Returns:
+        The size in points.
+    """
+    if fontsize is not None:
+        try:
+            return float(cast(Any, fontsize))
+        except (TypeError, ValueError):
+            pass
+    raw = plt.rcParams["axes.titlesize"]
+    try:
+        return float(cast(Any, raw))
+    except (TypeError, ValueError):
+        scale = font_manager.font_scalings.get(str(raw), 1.2)
+        return scale * float(plt.rcParams["font.size"])
+
+
+def max_title_chars(fig: Figure, *, fontsize: Optional[float] = None) -> int:
+    """Count the characters a title fits above this figure's axes.
+
+    The budget comes from the figure's own geometry, so a caller rendering a
+    smaller ``figure_size`` gets a smaller budget: the axes' share of the figure
+    width, divided by the mean glyph advance at the title's size, trimmed by
+    :data:`TITLE_SAFETY_MARGIN`.
+
+    Args:
+        fig: The figure whose first axes the title sits above.
+        fontsize: Title size in points; the active ``axes.titlesize`` if omitted.
+
+    Returns:
+        The characters available on one title line (at least 1).
+    """
+    size = _title_fontsize_pt(fontsize)
+    axes_width_fraction = fig.axes[0].get_position().width if fig.axes else 1.0
+    advance_inches = size * TITLE_CHAR_WIDTH_RATIO / POINTS_PER_INCH
+    return max(
+        1, int(axes_width_fraction * fig.get_figwidth() / advance_inches * TITLE_SAFETY_MARGIN)
+    )
+
+
+def wrap_title(text: str, max_chars: int) -> str:
+    """Wrap a title at word boundaries, honouring the newlines it already has.
+
+    Args:
+        text: The title text.
+        max_chars: Characters per line. A non-positive budget leaves the text
+            alone (a figure whose width cannot be measured).
+
+    Returns:
+        The title with its lines broken between words. A word longer than the
+        budget keeps a line to itself rather than being cut mid-word, and an
+        empty segment of the text stays an empty line.
+    """
+    if max_chars <= 0 or not text.strip():
+        return text
+    lines: List[str] = []
+    for segment in text.split("\n"):
+        current = ""
+        for word in segment.split():
+            if not current:
+                current = word
+            elif len(current) + 1 + len(word) <= max_chars:
+                current = f"{current} {word}"
+            else:
+                lines.append(current)
+                current = word
+        lines.append(current)
+    return "\n".join(lines)
+
+
+def set_title_fitted(ax: Axes, fig: Figure, title: str) -> None:
+    """Set a title, wrapped to the width of the axes it labels.
+
+    A proof title names the job, the plate, the cutter, the material and - for a
+    plate that exists because of a tool-option split - the commands it engraves
+    with, which on a narrow figure is wider than the plot beneath it. The title
+    is wrapped at word boundaries to the axes' own width, so it never runs past
+    the drawing it belongs to.
+
+    Args:
+        ax: The axes to title.
+        fig: The figure owning the axes (its geometry sets the budget).
+        title: The title text.
+    """
+    artist = ax.set_title(title)
+    artist.set_text(
+        wrap_title(title, max_title_chars(fig, fontsize=_title_fontsize_pt(artist.get_fontsize())))
+    )
+
 
 # Tick spacing in inches: major ticks/gridlines every 1 inch, minor ticks
 # every 0.5 inch (minor ticks are unlabeled by default).
@@ -505,7 +617,7 @@ def plot_plt_document(
 
         # Configure axes
         if show_title:
-            ax.set_title(title)
+            set_title_fitted(ax, fig, title)
         if show_axes:
             ax.set_xlabel("Width (inches)")
             ax.set_ylabel("Height (inches)")
@@ -809,7 +921,7 @@ def plot_physical_strokes(
         ax.set_ylim(y_max + padding_y, y_min - padding_y)
 
         if show_title:
-            ax.set_title(title)
+            set_title_fitted(ax, fig, title)
         if show_axes:
             ax.set_xlabel("Width (inches)")
             ax.set_ylabel("Height (inches)")
@@ -1172,7 +1284,7 @@ def create_path_diagram(
 
     ax.set_xlabel("Width (inches)")
     ax.set_ylabel("Height (inches)")
-    ax.set_title(title)
+    set_title_fitted(ax, fig, title)
     # Fixed drafting grid: major ticks/gridlines every inch, minor every 0.5in
     _apply_inch_tick_layout(ax)
     ax.legend()

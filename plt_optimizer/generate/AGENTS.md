@@ -39,7 +39,9 @@ Pydantic and inherit typed bases supporting cascading attributes.
 at any tier (job, label, content line, list block/item, plate, hole) fails loudly at
 `parse_yaml()` with its exact dotted path: a field the user typed is a field the user
 expects to engrave, so silent ignoring is never acceptable. The free-form `tool_options`
-*value* is unaffected (its keys are engraver option names), but its `JobDefaults`
+*value* is unaffected in its keys (they are engraver option names), but its shape is
+validated by `validate_tool_options_overrides` (each value a scalar - both cutter classes -
+or a mapping keyed only by `text`/`borders_holes`), and its `JobDefaults`
 **metadata entries** are gated by `validate_tool_options_metadata`: non-empty `command` (no
 `;`), a `bool`/`int`/`float` `type`, a `default` (scalar, dual `text`/`borders_holes`,
 or an explicit `null` layer to omit that PLT type), numeric `min`/`max` with `min <= max`, and a snake_case key.
@@ -230,13 +232,15 @@ layer where `_JOB_LAYER_FIELDS` includes it; exceptions are named inline.
   `auto_line_spacing_interline_to_top_bottom_ratio` (inter-line gap = ratio x top/bottom gap)
   · `replacement_text_file` + `replacement_text_delimiter`/
   `replacement_text_file_comment_string`/`replacement_text_file_allow_blank_lines` (label /
-  plate / job) · `tool_options` (job; free-form value, validated config **metadata** ->
-  §Overview) · `id` (label, plate) · plate `width`/`height` (usable pack area) · plate `left_clearance`/`top_clearance`.
+  plate / job) · `tool_options` (label / plate / job; keys are engraver option names, each value
+  a scalar for both cutter classes or a `text`/`borders_holes` mapping - validated config
+  **metadata** -> §Overview - and labels whose declared block differs pack onto separate plates)
+  · `id` (label, plate) · plate `width`/`height` (usable pack area) · plate `left_clearance`/`top_clearance`.
 - `auto_line_spacing_interline_to_top_bottom_ratio` (inter-line gap = ratio x top/bottom
   gap) - `replacement_text_file` + `replacement_text_delimiter`
   /`replacement_text_file_comment_string`/`replacement_text_file_allow_blank_lines` (label /
-  plate / job) - `tool_options` (job; free-form value, validated config **metadata** ->
-  §Overview) - `id` (label, plate) - plate `width`/`height` (usable pack area) - plate `left_clearance`/`top_clearance`.
+  plate / job) - `tool_options` (label / plate / job; same shape and plate-splitting rule as
+  above) - `id` (label, plate) - plate `width`/`height` (usable pack area) - plate `left_clearance`/`top_clearance`.
 
 ### Key Classes
 
@@ -1013,9 +1017,10 @@ A third finding - the cutter downsize - comes from `ResolvedLabel.cutter_downsiz
   **`time` is the one measured-from-config block, and it is an estimate.**
   `usage.time` divides the same measured travel by the machine parameters the
   **headers of those very files** were emitted with, so `build_usage_stats` takes
-  `job_spec` + `job_config` and resolves the rates with the same precedence as
-  `tool_options.layer_tool_options_for` (the job spec's `tool_options` **overwrite**
-  the config's layer defaults - they are not merged). Seconds per stroke =
+  `job_spec` + `job_config` and the **per-plate `tool_options` blocks**
+  (`plate_tool_options=`, keyed by 1-based plate number) and resolves the rates with the
+  same precedence as the emission - label -> plate -> job -> config `default[class]` - so a
+  plate engraved at a declared override is billed at that override, never at the job default. Seconds per stroke =
   `cutting_m/cv + rapid_m/rv + N*plunge_s + strokes*z_up_s + dwell`, where the
   first Z lift after `PA;` is the origin clearance, `plunge_s = z_clearance /
   plunge_velocity` and `z_up_s = z_up_velocity / 1000` (ms). Two invariants keep
@@ -1253,7 +1258,10 @@ section. The pipeline-level rules this package owns:
 - **Emission is segmented per tool; jobs sharing a tool share the run.** `export_per_cutter_plts(provenance=…)`
   writes a shared plate as one segment per tool-layer: `bh` buckets by (cutter, kerf width,
   `tool_options` signature), `txt` by (pen, signature) - `vectorize.py::_bh_buckets` /
-  `_text_buckets`. Members agreeing on the tool and its engraver parameters share one file and are
+  `_text_buckets`. The **plate's** resolved block is the signature's base (`PackedPlate.tool_options`,
+  layered over the run's spec), so a plate engraved at a label-level override emits that block in
+  its own headers; a per-job override in a jobset stays in the key, so shared sheets keep splitting
+  per owner. Members agreeing on the tool and its engraver parameters share one file and are
   routed together; the filename token is the lone owner's `job_id`, or the batch id for a shared
   layer. The invariants are that a stroke is never routed across two layers and a layer never mixes
   two tools - optimisation, sweeps and merging run inside one bucket, so a cutter never engraves a

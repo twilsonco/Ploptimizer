@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from plt_optimizer.generate.job_config import JobConfig
     from plt_optimizer.generate.jobset import JobProvenance
     from plt_optimizer.generate.schema import JobSpec
+    from plt_optimizer.generate.tool_options import ToolOptionBlock
 
 from plt_optimizer.core.filenames import (
     ensure_plot_filename_length,
@@ -89,6 +90,9 @@ from plt_optimizer.generate.schema import (
     RotationPreference,
     TextColor,
     material_key,
+)
+from plt_optimizer.generate.tool_options import (
+    format_tool_option_note,
 )
 from plt_optimizer.utils.logging import TextLogger
 from plt_optimizer.utils.stage_timing import StageTimings, stage_timer
@@ -496,6 +500,26 @@ class PerCutterExport:
             partitioned by material at packing time, so each plate carries
             at most one material (see
             :attr:`~plt_optimizer.generate.packing.layout.PackedPlate.material`).
+        tool_options_by_plate: Tool options each plate engraves with, per cutter
+            class (``{option: {cutter class: value}}``; the plate's labels win
+            over the plate's own declaration, and the job spec and
+            ``job-config.json`` defaults are applied underneath by
+            :func:`~plt_optimizer.generate.tool_options.resolve_tool_option_values`).
+            Mirrors :attr:`combined_by_plate` keys and is reporting-only: like
+            :attr:`material_by_plate` it exists because a plate engraves with
+            exactly one set of header commands. Empty for a plate that declares
+            nothing (the whole job runs on the job baseline).
+        tool_notes_by_plate: The operator-facing rendering of
+            :attr:`tool_options_by_plate` for one plate (``"VS 0.5
+            (borders/holes)"``), shown in that plate's proof-plot title.
+        file_tool_options: Written PLT path -> the tool options that file
+            carries for its own cutter class (the per-file slice of
+            :attr:`tool_options_by_plate`). Reporting-only: the header block is
+            also the file-split test (see :func:`_tool_option_signature`); the
+            file name itself stays plain, because the plate number already
+            identifies the block a plate engraves with.
+        file_tool_notes: The proof-plot title rendering of
+            :attr:`file_tool_options`.
         packed_plates: The packed plates from the layout stage, in packing
             order. Reporting-only: each plate carries its usable size, its
             material and the placement (position, size, rotation) of every
@@ -533,6 +557,10 @@ class PerCutterExport:
     default_pdf_paths: list[Path] = field(default_factory=list)
     rendered_labels: dict[str, RenderedLabel] = field(default_factory=dict)
     material_by_plate: dict[int, Optional[str]] = field(default_factory=dict)
+    tool_options_by_plate: dict[int, ToolOptionBlock] = field(default_factory=dict)
+    tool_notes_by_plate: dict[int, str] = field(default_factory=dict)
+    file_tool_options: dict[Path, ToolOptionBlock] = field(default_factory=dict)
+    file_tool_notes: dict[Path, str] = field(default_factory=dict)
     packed_plates: list[PackedPlate] = field(default_factory=list)
     plate_jobs: dict[int, tuple[str, ...]] = field(default_factory=dict)
     file_jobs: dict[Path, tuple[str, ...]] = field(default_factory=dict)
@@ -828,18 +856,28 @@ def _cutter_token_to_inches(cutter_token: str) -> float:
     return int(cutter_token) / 1000.0
 
 
-def _build_plot_title(name: str, plt_path: Path, text_height: float | None = None) -> str:
+def _build_plot_title(
+    name: str,
+    plt_path: Path,
+    text_height: float | None = None,
+    tool_options_note: str = "",
+) -> str:
     """Build a descriptive title for a plot from the job name and PLT file path.
 
     The file name format is:
-    - Text: ``[<material>_][p<plate>_]<cutter>[_<color>]_txt_<job_id>.plt``
-    - Structural: ``[<material>_][p<plate>_]<cutter>_bh_<job_id>.plt``
+    - Text: ``[<material>_][p<plate>_]<cutter>[_<color>]_txt[_<tools>]_<job_id>.plt``
+    - Structural: ``[<material>_][p<plate>_]<cutter>_bh[_<tools>]_<job_id>.plt``
 
     Args:
         name: The human-readable job name.
         plt_path: Path to the PLT file, used to extract plot type, material
             and cutter size.
         text_height: Text height in inches, included for text plots (optional).
+        tool_options_note: The device commands this file's plate overrides
+            (``"VS 0.5 (borders/holes)"``, from
+            :attr:`PerCutterExport.file_tool_notes` / :attr:`tool_notes_by_plate`),
+            appended as ``" -- tool options: ..."`` so the proof shows the plate
+            is NOT engraved with the job defaults (optional).
 
     Returns:
         A descriptive title string, e.g. ``"My Job 0.5 text (0.040 cutter)"``
@@ -858,12 +896,13 @@ def _build_plot_title(name: str, plt_path: Path, text_height: float | None = Non
         else "no cutter"
     )
     material_suffix = f" [{parts.material}]" if parts.material else ""
+    tool_suffix = f" -- tool options: {tool_options_note}" if tool_options_note else ""
     if parts.kind == "bh":
-        return f"{name} borders and holes ({cutter_label}){material_suffix}"
+        return f"{name} borders and holes ({cutter_label}){material_suffix}{tool_suffix}"
     text_height_str = f"{text_height:.3g}" if text_height is not None else ""
     if text_height_str:
-        return f"{name} {text_height_str} text ({cutter_label}){material_suffix}"
-    return f"{name} text ({cutter_label}){material_suffix}"
+        return f"{name} {text_height_str} text ({cutter_label}){material_suffix}{tool_suffix}"
+    return f"{name} text ({cutter_label}){material_suffix}{tool_suffix}"
 
 
 def _plate_owners(plate: PackedPlate, provenance: Optional[JobProvenance]) -> tuple[str, ...]:
@@ -946,8 +985,35 @@ def _bucket_tag(owners: tuple[str, ...], plate_str: str, kind: str) -> str:
     return f"{plate_str} {kind}" if not label else f"{plate_str} {kind}[{label}]"
 
 
+def _class_tool_block(
+    overrides: Optional[ToolOptionBlock], plt_type: str
+) -> Optional[ToolOptionBlock]:
+    """The one-cutter-class slice of a plate's tool-option block.
+
+    Args:
+        overrides: The plate's normalized block (``{option: {class: value}}``),
+            or ``None``.
+        plt_type: ``"text"`` or ``"borders_holes"``.
+
+    Returns:
+        ``{option: {plt_type: value}}`` for the options this class overrides,
+        or ``None`` when the plate overrides nothing for it. A written file
+        carries exactly one class, so this is the block the header emitter, the
+        file-name hint, and the proof title all use for it.
+    """
+    sliced = {
+        key: {plt_type: classes[plt_type]}
+        for key, classes in (overrides or {}).items()
+        if plt_type in classes
+    }
+    return sliced or None
+
+
 def _tool_option_signature(
-    spec: Optional[JobSpec], job_config: Optional[JobConfig], plt_type: str
+    spec: Optional[JobSpec],
+    job_config: Optional[JobConfig],
+    plt_type: str,
+    overrides: Optional[ToolOptionBlock] = None,
 ) -> Tuple[str, ...]:
     """The engraver-header block one member's layer files carry, as a merge key.
 
@@ -963,15 +1029,22 @@ def _tool_option_signature(
         spec: The member's spec (``None`` = this run prepends no headers).
         job_config: The loaded config (the ``tool_options`` registry).
         plt_type: ``"text"`` or ``"borders_holes"``.
+        overrides: The PLATE's block for this class (its labels winning over the
+            plate's own declaration), which beats the spec the same way the
+            spec beats the config defaults. A plate declares its options because
+            the labels packed on it need them, so two members whose job specs
+            agree still cannot share a file on a plate that overrides the class.
 
     Returns:
         The generated header lines, or ``()`` when no headers are prepended.
     """
-    if spec is None or job_config is None:
+    if spec is None and not overrides:
+        return ()
+    if job_config is None:
         return ()
     from plt_optimizer.generate.tool_options import generate_tool_option_headers
 
-    return tuple(generate_tool_option_headers(spec, job_config, plt_type))
+    return tuple(generate_tool_option_headers(spec, job_config, plt_type, overrides))
 
 
 @dataclass(frozen=True)
@@ -990,6 +1063,9 @@ class _LayerBucket:
         pen_id: The text layer's HPGL pen number; ``None`` for ``"bh"``.
         spec: The spec whose ``tool_options`` header block the file carries —
             byte-identical for every owner in the bucket, by construction.
+        tool_block: The plate's block for this file's cutter class (its labels
+            winning over the plate's own declaration), layered above ``spec`` by
+            the header emitter. ``None`` = the job baseline alone.
     """
 
     kind: str
@@ -998,6 +1074,7 @@ class _LayerBucket:
     width: float
     pen_id: Optional[int] = None
     spec: Optional[JobSpec] = None
+    tool_block: Optional[ToolOptionBlock] = None
 
     @property
     def job_keys(self) -> tuple[str, ...]:
@@ -1036,6 +1113,7 @@ def _bh_buckets(
     layer_specs: Optional[Mapping[str, JobSpec]],
     job_config: Optional[JobConfig],
     per_owner: Optional[Mapping[str, str]] = None,
+    plate_tool_options: Optional[ToolOptionBlock] = None,
 ) -> List[_LayerBucket]:
     """Group one plate's structural strokes into files by TOOL, not by job.
 
@@ -1053,6 +1131,9 @@ def _bh_buckets(
             sheet, so a file's job list names only real contributors. Empty for
             a plate one job owns outright (its whole sheet is that job's work,
             so nothing is filtered - and a single-job run has no owner at all).
+        plate_tool_options: The plate's tool-option block (its labels winning
+            over the plate's own declaration), which beats every member spec in
+            the header the files carry. ``None`` = the job baseline alone.
 
     Returns:
         One bucket per distinct (boundary/hole cutter, header block), in
@@ -1061,6 +1142,7 @@ def _bh_buckets(
         structural run per tool.
     """
     content_map = per_owner or {}
+    bh_block = _class_tool_block(plate_tool_options, "borders_holes")
     grouped: dict[
         tuple[float, float, Tuple[str, ...]],
         tuple[float, float, Optional[JobSpec], List[str]],
@@ -1075,14 +1157,25 @@ def _bh_buckets(
             and not _has_pen(content_map.get(owner, ""), (LAYER_BOUNDARY, LAYER_HOLES))
         ):
             continue
-        key = (cutter, width, _tool_option_signature(spec, job_config, "borders_holes"))
+        key = (
+            cutter,
+            width,
+            _tool_option_signature(spec, job_config, "borders_holes", plate_tool_options),
+        )
         entry = grouped.get(key)
         if entry is None:
             grouped[key] = (cutter, width, spec, [owner])
         else:
             entry[3].append(owner)
     return [
-        _LayerBucket(kind="bh", owners=tuple(bucket_owners), cutter=cutter, width=width, spec=spec)
+        _LayerBucket(
+            kind="bh",
+            owners=tuple(bucket_owners),
+            cutter=cutter,
+            width=width,
+            spec=spec,
+            tool_block=bh_block,
+        )
         for cutter, width, spec, bucket_owners in grouped.values()
     ]
 
@@ -1096,6 +1189,7 @@ def _text_buckets(
     layer_specs: Optional[Mapping[str, JobSpec]],
     job_config: Optional[JobConfig],
     per_owner: Optional[Mapping[str, str]] = None,
+    plate_tool_options: Optional[ToolOptionBlock] = None,
 ) -> List[_LayerBucket]:
     """Group one plate's text strokes into files by (pen, header block).
 
@@ -1119,18 +1213,22 @@ def _text_buckets(
             plate one job owns outright (its whole sheet is that job's work, so
             nothing is filtered - and a single-job run has no owner at all), the
             same contract :func:`_bh_buckets` reads.
+        plate_tool_options: The plate's tool-option block (its labels winning
+            over the plate's own declaration), which beats every member spec in
+            the header the files carry. ``None`` = the job baseline alone.
 
     Returns:
         One bucket per (pen, header block), in ascending pen order.
     """
     content_map = per_owner or {}
+    text_block = _class_tool_block(plate_tool_options, "text")
     grouped: dict[tuple[int, Tuple[str, ...]], tuple[Optional[JobSpec], List[str]]] = {}
     for pen_id in sorted(layer_by_pen):
         for owner in owners:
             if owner and content_map and not _has_pen(content_map.get(owner, ""), (pen_id,)):
                 continue
             spec = _segment_spec(owner, job_spec, layer_specs)
-            key = (pen_id, _tool_option_signature(spec, job_config, "text"))
+            key = (pen_id, _tool_option_signature(spec, job_config, "text", plate_tool_options))
             entry = grouped.get(key)
             if entry is None:
                 grouped[key] = (spec, [owner])
@@ -1147,6 +1245,7 @@ def _text_buckets(
                 cutter=cutter,
                 width=pen_widths.get(pen_id, cutter),
                 spec=spec,
+                tool_block=text_block,
             )
         )
     return buckets
@@ -1774,6 +1873,15 @@ def export_per_cutter_plts(
         owners = _plate_owners(plate, provenance)
         if provenance is not None:
             result.plate_jobs[plate_no] = owners
+        # The tool options this plate engraves with: its labels' overrides win
+        # over the plate's own declaration (the same precedence `material`
+        # follows). The packing gives one plate exactly one set of header
+        # commands, so the plate-level view is complete and is recorded per
+        # plate for the reports, like the material.
+        plate_tools = plate.tool_options
+        if plate_tools:
+            result.tool_options_by_plate[plate_no] = plate_tools
+            result.tool_notes_by_plate[plate_no] = format_tool_option_note(plate_tools, job_config)
         # Combined whole-plate assembly: in memory only, it drives the
         # per-plate preview, the report's combined view, and the per-job
         # proofs below.
@@ -1812,6 +1920,7 @@ def export_per_cutter_plts(
             layer_specs=layer_specs,
             job_config=job_config,
             per_owner=per_owner,
+            plate_tool_options=plate_tools,
         )
         text_buckets = _text_buckets(
             owners,
@@ -1821,6 +1930,7 @@ def export_per_cutter_plts(
             layer_specs=layer_specs,
             job_config=job_config,
             per_owner=per_owner,
+            plate_tool_options=plate_tools,
         )
         _warn_split_layers([*bh_buckets, *text_buckets], plate_str=plate_str, logger=logger)
         for bucket in bh_buckets:
@@ -1854,15 +1964,20 @@ def export_per_cutter_plts(
                         _report(bh_tag, optimization)
 
                 # Prepend tool option headers: every job in the bucket
-                # generates the identical block (that is the merge test).
-                if bucket.spec is not None and job_config is not None:
+                # generates the identical block (that is the merge test), and the
+                # plate's own overrides sit on top of every member's spec.
+                if (bucket.spec is not None or bucket.tool_block) and job_config is not None:
                     from plt_optimizer.generate.tool_options import prepend_tool_option_headers
 
                     bh_content = prepend_tool_option_headers(
-                        bh_content, bucket.spec, job_config, "borders_holes"
+                        bh_content, bucket.spec, job_config, "borders_holes", bucket.tool_block
                     )
 
                 structure_token = _bucket_job_id(bucket, job_id, provenance)
+                # The name stays plain: a plate carries exactly one set of header
+                # commands, so the plate number already identifies the block, and
+                # the reason a plate exists is in its proof title and the report -
+                # not in a name the plotter controller reads (39-character cap).
                 structure_path = (
                     plt_dir / f"{prefix}{_format_cutter(bucket.cutter)}_bh_{structure_token}.plt"
                 )
@@ -1873,6 +1988,11 @@ def export_per_cutter_plts(
                 _write_plt(structure_path, bh_content)
                 result.plt_paths.append(structure_path)
                 file_widths[structure_path] = bucket.width
+                if bucket.tool_block:
+                    result.file_tool_options[structure_path] = bucket.tool_block
+                    result.file_tool_notes[structure_path] = format_tool_option_note(
+                        bucket.tool_block, job_config
+                    )
                 job_keys = bucket.job_keys
                 if job_keys:
                     result.file_jobs[structure_path] = job_keys
@@ -1918,12 +2038,19 @@ def export_per_cutter_plts(
                         continue
                     written_content = text_content
 
-                # Prepend tool option headers (identical for every job here).
-                if text_bucket.spec is not None and job_config is not None:
+                # Prepend tool option headers (identical for every job here),
+                # with the plate's own overrides on top.
+                if (text_bucket.spec is not None or text_bucket.tool_block) and (
+                    job_config is not None
+                ):
                     from plt_optimizer.generate.tool_options import prepend_tool_option_headers
 
                     written_content = prepend_tool_option_headers(
-                        written_content, text_bucket.spec, job_config, "text"
+                        written_content,
+                        text_bucket.spec,
+                        job_config,
+                        "text",
+                        text_bucket.tool_block,
                     )
 
                 text_token = _bucket_job_id(text_bucket, job_id, provenance)
@@ -1934,6 +2061,11 @@ def export_per_cutter_plts(
                 result.plt_paths.append(text_path)
                 file_widths[text_path] = text_bucket.width
                 file_stroke_widths[text_path] = stroke_widths
+                if text_bucket.tool_block:
+                    result.file_tool_options[text_path] = text_bucket.tool_block
+                    result.file_tool_notes[text_path] = format_tool_option_note(
+                        text_bucket.tool_block, job_config
+                    )
                 if text_bucket.job_keys:
                     result.file_jobs[text_path] = text_bucket.job_keys
 
@@ -2279,7 +2411,12 @@ def _write_simple_plots(
         # is not.
         is_structural = _is_structural_stem(plt_path.stem)
         title = (
-            _build_plot_title(name, plt_path, text_height=text_height)
+            _build_plot_title(
+                name,
+                plt_path,
+                text_height=text_height,
+                tool_options_note=result.file_tool_notes.get(plt_path, ""),
+            )
             if name
             else "PLT Toolpath Visualization"
         )
@@ -2462,7 +2599,7 @@ def _write_simple_plots(
             plate_no,
             combined,
             pdf_dir / f"{_plate_prefix(plate_no)}all_{job_id}.pdf",
-            f"{name} (plate {plate_no})" if name else "PLT Toolpath Visualization",
+            _combined_title(name, plate_no, result.tool_notes_by_plate.get(plate_no, "")),
             overlays.get(plate_no, ()),
         )
         panels.append(
@@ -2522,11 +2659,36 @@ def _write_simple_plots(
                 plate_no,
                 content,
                 pdf_dir / f"{_plate_prefix(plate_no)}all_{member_id}.pdf",
-                f"{_display(owner)} (plate {plate_no}, sheet shared with {shared})",
+                _combined_title(
+                    _display(owner), plate_no, result.tool_notes_by_plate.get(plate_no, ""), shared
+                ),
                 (),
             )
 
     return pdf_paths
+
+
+def _combined_title(name: str, plate_no: int, tool_note: str = "", shared: str = "") -> str:
+    """Title of one whole-sheet (``all_*``) proof.
+
+    Args:
+        name: The job (or member) display name, possibly ``""``.
+        plate_no: The plate number in the title.
+        tool_note: The plate's tool-option note (see
+            :attr:`PerCutterExport.tool_notes_by_plate`), appended as
+            ``" -- tool options: ..."`` so the signed proof records that the
+            sheet is NOT engraved with the job defaults (optional).
+        shared: The comma-joined names of the jobs sharing the sheet, for a
+            jobset per-job proof on a shared plate (optional).
+
+    Returns:
+        The title, keeping the historical ``"PLT Toolpath Visualization"``
+        fallback when no job name is configured.
+    """
+    base = name or "PLT Toolpath Visualization"
+    suffix = f", sheet shared with {shared}" if shared else ""
+    tool_suffix = f" -- tool options: {tool_note}" if tool_note else ""
+    return f"{base} (plate {plate_no}{suffix}){tool_suffix}"
 
 
 def write_default_plots(
@@ -2577,7 +2739,12 @@ def write_default_plots(
         document = parser.parse_file(plt_path)
         pdf_path = pdf_dir / f"{plt_path.stem}_default.pdf"
         title = (
-            _build_plot_title(name, plt_path, text_height=text_height)
+            _build_plot_title(
+                name,
+                plt_path,
+                text_height=text_height,
+                tool_options_note=result.file_tool_notes.get(plt_path, ""),
+            )
             if name
             else "PLT Toolpath Visualization"
         )
@@ -2600,7 +2767,7 @@ def write_default_plots(
                 result.material_by_plate.get(plate_no),
             )
             pdf_path = pdf_dir / f"{prefix}all_{job_id}_default.pdf"
-            title = f"{name} (plate {plate_no})" if name else "PLT Toolpath Visualization"
+            title = _combined_title(name, plate_no, result.tool_notes_by_plate.get(plate_no, ""))
             plot_plt_document(
                 document,
                 output_path=pdf_path,

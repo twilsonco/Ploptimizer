@@ -4585,22 +4585,42 @@ class TestStrictUnknownFields:
         with pytest.raises(ValidationError, match="content.0.tex_height"):
             parse_yaml(spec)
 
-    def test_tool_options_values_stay_free_form(self) -> None:
-        """``tool_options`` is a free-form dict field: arbitrary keys are data.
+    def test_tool_options_option_keys_stay_free_form(self) -> None:
+        """``tool_options`` option names are free-form: arbitrary keys are data.
 
-        Forbidding extra *model fields* must not restrict the contents of the
+        Forbidding extra *model fields* must not restrict the keys of the
         ``tool_options`` mapping (engraver header metadata keyed by option
-        name), whose shape is defined by ``job-config.json``, not the schema.
+        name), whose set is defined by ``job-config.json``, not the schema. The
+        per-option *value* is the validated part: a scalar (both cutter classes)
+        or a mapping keyed by cutter class.
         """
         job = JobSpec(
             name="J",
             width=2.0,
             height=1.0,
-            content=[TextLine(text="X")],
-            tool_options={"cutting_velocity": {"command": "FS", "type": "float"}},
+            content=[ContentEntry(text="X")],
+            tool_options={
+                "cutting_velocity": 1.25,
+                "shop_custom_option": {"text": 3},
+            },
         )
         assert job.tool_options is not None
-        assert job.tool_options["cutting_velocity"]["command"] == "FS"
+        assert job.tool_options["cutting_velocity"] == 1.25
+        assert job.tool_options["shop_custom_option"] == {"text": 3}
+
+    def test_tool_options_rejects_an_unknown_cutter_class(self) -> None:
+        """A per-cutter-class override's keys name a cutter class, not anything."""
+        with pytest.raises(
+            ValidationError,
+            match=r"tool_options\.cutting_velocity: unknown cutter class",
+        ):
+            JobSpec(
+                name="J",
+                width=2.0,
+                height=1.0,
+                content=[ContentEntry(text="X")],
+                tool_options={"cutting_velocity": {"command": "FS", "type": "float"}},
+            )
 
     def test_model_copy_updates_still_validate(self) -> None:
         """Known-field updates through model_copy keep working (no friction)."""

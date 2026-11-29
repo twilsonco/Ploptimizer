@@ -1534,22 +1534,25 @@ def _build_layer_rates(
     job_spec: Any,
     job_config: Any,
     plt_type: str,
+    overrides: Optional[Mapping[str, Any]] = None,
 ) -> Optional[_LayerRates]:
     """Resolve the run-time rates of one layer from the tool options.
 
     Values come from :func:`~plt_optimizer.generate.tool_options.resolve_tool_option_values`,
-    i.e. the job-spec override -> the config's dual default for ``plt_type``
-    -> unset, with the configured ``min``/``max`` clamps - exactly what the
-    export wrote into that layer's PLT headers. The rapid velocity is the one
-    term the registry cannot supply (it has no HPGL command of its own), so it
-    comes from the ``rapid_velocity`` job-config field and falls back to the
-    layer's cutting velocity.
+    i.e. a plate's declared block -> the job-spec override -> the config's dual
+    default for ``plt_type`` -> unset, with the configured ``min``/``max``
+    clamps - exactly what the export wrote into that layer's PLT headers. The
+    rapid velocity is the one term the registry cannot supply (it has no HPGL
+    command of its own), so it comes from the ``rapid_velocity`` job-config
+    field and falls back to the layer's cutting velocity.
 
     Args:
         job_spec: The resolved job spec (its ``tool_options`` are the override
             tier), or ``None``.
         job_config: The loaded job config, or ``None``.
         plt_type: ``"text"`` or ``"borders_holes"``.
+        overrides: The plate's declared block, layered above the job spec - the
+            same ``overrides`` tier the export emits its headers with - or ``None``.
 
     Returns:
         The layer's rates, or ``None`` when no cutting velocity is configured
@@ -1558,7 +1561,7 @@ def _build_layer_rates(
     """
     if job_spec is None or job_config is None:
         return None
-    values = resolve_tool_option_values(job_spec, job_config, plt_type)
+    values = resolve_tool_option_values(job_spec, job_config, plt_type, overrides=overrides)
     cutting_velocity = _positive(values.get(CUTTING_VELOCITY_KEY))
     if cutting_velocity is None:
         logger.debug(
@@ -1590,6 +1593,7 @@ def _build_layer_rates(
             CUTTING_VELOCITY_KEY: cutting_velocity,
             "rapid_velocity": rapid_velocity,
             "rapid_velocity_source": rapid_source,
+            "tool_options_source": "plate" if overrides else "job",
             PLUNGE_VELOCITY_KEY: plunge_velocity,
             Z_CLEARANCE_KEY: z_clearance,
             Z_UP_VELOCITY_KEY: z_up_ms,
@@ -2499,6 +2503,7 @@ def _distance_usage(
     material_by_plate: Mapping[int, Optional[str]],
     label_meta: Mapping[str, Tuple[str, int, Optional[str]]],
     rates_by_layer: Optional[Mapping[str, _LayerRates]],
+    rates_by_plate: Optional[Mapping[Tuple[int, str], _LayerRates]] = None,
     job_of_label: Optional[Mapping[str, str]] = None,
     plate_owner_of: Optional[Mapping[int, str]] = None,
     file_jobs: Optional[Mapping[Path, Sequence[str]]] = None,
@@ -2514,6 +2519,11 @@ def _distance_usage(
         label_meta: Placement id to ``(spec id, plate number, material)``.
         rates_by_layer: Run-time rates per ``tool_options`` layer, or ``None``
             when no cutting velocity is configured (time is then not measured).
+        rates_by_plate: Run-time rates of a plate that declares its own
+            ``tool_options`` block, keyed by ``(1-based plate number, layer)``.
+            A file whose plate is listed here is measured at that plate's rates
+            (the block its own headers were written with); every other file
+            falls back to :attr:`rates_by_layer`.
         job_of_label: Placement id to owning jobset member. Set only by a
             jobset run, which is what adds ``by_job`` to the report; a
             placement missing here is charged to :data:`UNATTRIBUTED_JOB`.
@@ -2575,7 +2585,12 @@ def _distance_usage(
         measured += 1
         file_totals = _DistanceTotals()
         layer = PLT_TYPE_BY_KIND.get(stem.kind or "")
-        rates = rates_by_layer.get(layer) if rates_by_layer is not None and layer else None
+        rates = None
+        if layer:
+            if rates_by_plate is not None and plate_number is not None:
+                rates = rates_by_plate.get((plate_number, layer))
+            if rates is None and rates_by_layer is not None:
+                rates = rates_by_layer.get(layer)
         file_totals.rates = rates
         # The per-file pass is where placements get charged, so the jobset's
         # owner map has to be visible there too - `merge` then folds the
@@ -2629,6 +2644,7 @@ def _time_rows(
     label_meta: Mapping[str, Tuple[str, int, Optional[str]]],
     rates_by_layer: Optional[Mapping[str, _LayerRates]],
     file_count: Mapping[str, int],
+    rates_by_plate: Optional[Mapping[Tuple[int, str], _LayerRates]] = None,
 ) -> Dict[str, Any]:
     """Render the run-time estimate as the report's ``usage.time`` block.
 
@@ -2639,6 +2655,9 @@ def _time_rows(
         rates_by_layer: The rates the measurement used, per layer, reported
             verbatim in ``model`` so the estimate is auditable.
         file_count: ``{"measured": n, "written": m}`` from the measurement pass.
+        rates_by_plate: The rates used for the plates that declare their own
+            ``tool_options`` block, keyed by ``(1-based plate number, layer)``.
+            Reported in ``model_by_plate`` beside the job-level ``model``.
 
     Returns:
         The time block in seconds. ``available`` is false - with an explanatory
@@ -2737,11 +2756,18 @@ def _time_rows(
         key=lambda key: (-sum(spec_ops[key]), _sort_token(key)),
     )
 
+    # The parameters of a plate that declared its own block, per plate, so a
+    # plate billed at a declared override can be read back from the report.
+    model_by_plate: Dict[str, Dict[str, Any]] = {}
+    for (plate_number, layer), rates in sorted((rates_by_plate or {}).items()):
+        model_by_plate.setdefault(str(plate_number), {})[layer] = rates.params
+
     return {
         "available": True,
         "note": "",
         "units": "seconds",
         "model": {layer: rates.params for layer, rates in sorted(rates_by_layer.items())},
+        **({"model_by_plate": model_by_plate} if model_by_plate else {}),
         "total": {
             **_ops_dict(ops),
             "total": _round(total_s),
@@ -2849,6 +2875,7 @@ def build_usage_stats(
     material_by_plate: Mapping[int, Optional[str]],
     job_spec: Any = None,
     job_config: Any = None,
+    plate_tool_options: Optional[Mapping[int, Optional[Mapping[str, Any]]]] = None,
     job_of_label: Optional[Mapping[str, str]] = None,
     plate_owner_of: Optional[Mapping[int, str]] = None,
     file_jobs: Optional[Mapping[Path, Sequence[str]]] = None,
@@ -2889,6 +2916,12 @@ def build_usage_stats(
             of the weight estimate; ``None`` there omits the ``weight`` numbers.
         job_config: The loaded job config (the ``tool_options`` registry plus
             the ``rapid_velocity`` estimate field).
+        plate_tool_options: The declared ``tool_options`` block per 1-based plate
+            number, from :attr:`~plt_optimizer.generate.vectorize.PerCutterExport.tool_options_by_plate`.
+            A plate carrying a block is measured with the rates that block resolves
+            to - the same ``overrides`` tier the export wrote into its headers - so
+            a plate engraved slower is billed slower. ``None`` (or a plate missing
+            from it) uses the job-level block, as before.
         job_of_label: Placement id to owning jobset member (the composite-id
             side table of :func:`plt_optimizer.generate.jobset.build_jobset_plan`
             applied to the packing). Set by a jobset run only: it adds the
@@ -2949,6 +2982,17 @@ def build_usage_stats(
         rates = _build_layer_rates(job_spec, job_config, plt_type)
         if rates is not None:
             rates_by_layer[plt_type] = rates
+    # A plate that declares `tool_options` engraves (and is therefore billed) at
+    # its own block, so a split plate's estimate comes from the same rates its
+    # own headers were written with - never from the job default.
+    rates_by_plate_layer: Dict[Tuple[int, str], _LayerRates] = {}
+    for plate_number, plate_block in sorted((plate_tool_options or {}).items()):
+        if not plate_block:
+            continue
+        for plt_type in ("text", "borders_holes"):
+            rates = _build_layer_rates(job_spec, job_config, plt_type, overrides=plate_block)
+            if rates is not None:
+                rates_by_plate_layer[(int(plate_number), plt_type)] = rates
     label_meta = _label_meta(attr_plates, material_by_plate)
     totals, file_count = _distance_usage(
         plt_files=plt_files,
@@ -2956,6 +3000,7 @@ def build_usage_stats(
         material_by_plate=material_by_plate,
         label_meta=label_meta,
         rates_by_layer=rates_by_layer or None,
+        rates_by_plate=rates_by_plate_layer or None,
         job_of_label=job_of_label,
         plate_owner_of=plate_owner_of,
         file_jobs=file_jobs,
@@ -2969,7 +3014,14 @@ def build_usage_stats(
         "layout": _layout_usage(packed_plates, counts_materials),
         "weight": _weight_usage(packed_plates, counts_materials, job_spec),
         "distance": _distance_rows(totals, frames, label_meta),
-        "time": _time_rows(totals, frames, label_meta, rates_by_layer or None, file_count),
+        "time": _time_rows(
+            totals,
+            frames,
+            label_meta,
+            rates_by_layer or None,
+            file_count,
+            rates_by_plate=rates_by_plate_layer or None,
+        ),
     }
 
 

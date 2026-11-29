@@ -104,6 +104,21 @@ are capped at 39 characters including the extension -
 the plotter controller rejects longer names, so a long job name is shortened
 from the right.
 
+Engraver settings (`tool_options`: velocity, spindle, dwell, Z clearance, …) are
+declared at the **job**, on a **plate**, or on a **label**, and each value can
+target one **cutter class**: a scalar applies to both the text and the
+borders/holes layer, a mapping (`cutting_velocity: { borders_holes: 0.5 }`) to one
+of them, so a job can engrave its borders slowly and its text at the shop default.
+Per option and class the priority is label → plate → job → the `job-config.json`
+default.
+
+Because the plotter applies a header command to a whole file, a plate
+carries exactly one set of commands, so labels whose declared options differ pack
+onto separate plates - the rule that keeps materials apart - and their file names
+carry plain plate numbers (`p01`, `p02`): the reason a plate exists is written on
+its proof title (`… [wk_uv] · VS 0.5 (borders/holes)`), which wraps to the width of
+the plot it labels.
+
 A cutter engraves **wider** than its nominal diameter: a V-bit with roughly
 45-degree flanks cuts a groove whose width grows with the cut depth. The
 `cutter_buffer_text` and `cutter_buffer_routing` fields (job-spec cascade

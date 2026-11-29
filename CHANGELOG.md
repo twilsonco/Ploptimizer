@@ -70,6 +70,53 @@
 
 ### Features
 
+* **generate:** `tool_options` can be **targeted at one cutter class** and **declared per plate
+  and per label**. The job the shop keeps asking for — "run the borders and holes slower, leave the
+  text alone" — is one line, on one plate, with no file juggling:
+
+  ```yaml
+  job:
+    tool_options:
+      cutting_velocity: { borders_holes: 0.5 }   # text keeps the job-config default 1.5
+  ```
+
+  - **Per class, everywhere**: a value is a scalar (both classes, as today) or a mapping of
+    `text` and/or `borders_holes` to a value, mirroring the dual `default` in `job-config.json`.
+    A class the mapping omits keeps cascading, so partial mappings are the normal case. Any other
+    key inside the mapping, and any list or nested mapping, is a hard validation error naming the
+    key and the valid set — a header command that silently misses its class is a plate engraved at
+    the wrong speed
+  - **Three declaration sites** — `job.tool_options`, `plates[].tool_options`, and a label's —
+    with per option and class the priority **label → plate → job → job-config `default[class]` →
+    omit**. Options resolve independently: overriding `cutting_velocity` on a label inherits
+    `dwell_time` from the job, which inherits it from the config
+  - **Differing options split plates**, the rule that already keeps materials apart, because the
+    plotter applies a header command to a whole file: labels whose declared options differ pack
+    onto separate plates, a plate that declares nothing is claimable by any option group of its
+    material, and a label pinned to a plate with conflicting options is a `LayoutFitError` naming
+    the plate, the option and both spellings. Restating a default is not a declaration — a label
+    that writes the value the config already uses shares plates with labels that say nothing, and
+    `0.8` and `{borders_holes: 0.8}` against a `borders_holes`-only default are the same block
+  - **Filenames keep plain plate numbers** (`p01`, `p02`); the reason a plate exists is on the
+    proof plot's title — `My Job borders and holes (0.015 cutter) [wk_uv] · VS 0.5 (borders/holes)`
+    — where **titles now wrap** to the axes width at every plot, proof and diagnostic preview, at
+    any `figure_size` (`diagnostics/plotter.py:wrap_title`), so a title is never wider than the plot
+  - **Jobsets**: a batch packs labels of the same material **and** tool options onto shared sheets;
+    each member's own block stays authoritative for the segments it owns alone, and a shared layer
+    whose parameters disagree per owner keeps splitting per owner with the existing warning
+  - **Usage accounting follows the plate**: `usage.time` estimates each plate from the rates its own
+    headers were written with (a slower plate is billed slower) and the parameters used are echoed
+    per cutter class in the block's `model` map
+  - A job with job-level scalar `tool_options`, or with none, writes **byte-identical** PLTs, and
+    every job that packs today packs identically (all labels share one empty signature)
+  - Pins: `tests/test_tool_options.py` (shape validation, the class cascade, `tool_options_key`
+    equality, `format_tool_option_note`, the name-hint width rule),
+    `tests/test_tool_options_grouping.py` (label/plate/job merge, the packing split, the
+    pinned-plate conflict, plain filenames, the header bytes of a split pair, jobset and relief
+    inheritance, the report and usage plumbing), `tests/test_plotter.py` (`wrap_title`),
+    `tests/test_schema.py::TestStrictUnknownFields`, and the regenerated
+    `JOB_SPEC.md` / `job_spec.schema.json` / `tool-options` skill
+
 * **generate:** a `content` entry can now **import an existing PLT as a label line** —
   `- toolpath: "art/logo.plt"` with optional `scale` (≥ 0.01, default 1.0) and `rotation`
   (degrees in (-360, 360), **clockwise positive as viewed**, default 0.0). Authored artwork — a logo,

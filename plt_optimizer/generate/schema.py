@@ -37,6 +37,7 @@ from plt_optimizer.generate.font_registry import (
     DEFAULT_FONT_NAME,
     normalize_font_name,
 )
+from plt_optimizer.generate.tool_options import validate_tool_options_shape
 
 logger = logging.getLogger(__name__)
 
@@ -1599,6 +1600,22 @@ class LabelAttributes(TextAttributes):
             "case; unset (`null`) labels pack with the job-level material."
         ),
     )
+    tool_options: Optional[dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "Engraver tool options (header commands) for this label; cascades "
+            "job -> label. Keys are underscored header names (e.g. "
+            "`cutting_velocity`) registered in job-config.json `tool_options`; "
+            "each value is a scalar, which applies to both cutter classes, or a "
+            "mapping of cutter class (`text` and/or `borders_holes`) to value, "
+            "mirroring the config's dual `default`. Per option and class the "
+            "priority is label -> plate -> job -> job-config `default` -> omit, "
+            "and out-of-range values are clamped with a WARNING. Labels whose "
+            "declared options differ pack onto separate plates -- the rule that "
+            "keeps materials apart -- because a plate engraves with exactly one "
+            "set of header commands."
+        ),
+    )
     order: Optional[int] = Field(
         default=None,
         description=(
@@ -1787,6 +1804,23 @@ class LabelAttributes(TextAttributes):
             ValueError: If the value is whitespace-only.
         """
         return normalize_material(value)
+
+    @field_validator("tool_options", mode="before")
+    @classmethod
+    def _validate_tool_options(cls, value: Any) -> Any:
+        """Validate the cascading `tool_options` field shape.
+
+        Args:
+            value: The declared mapping, or `None` (unset).
+
+        Returns:
+            The mapping unchanged; range clamping happens at resolution.
+
+        Raises:
+            ValueError: A value is neither a scalar nor a cutter-class mapping,
+                or a cutter-class mapping names an unknown class.
+        """
+        return validate_tool_options_shape(value, source="tool_options")
 
     @field_validator("holes", mode="after")
     @classmethod
@@ -2925,6 +2959,19 @@ class PlateSpec(BaseModel):
             "Comparison trims whitespace and ignores case."
         ),
     )
+    tool_options: Optional[dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "Engraver tool options (header commands) engraved on this plate; "
+            "cascades job -> plate (an explicit plate value wins). Same keys "
+            "and cutter-class shape as the label-level `tool_options`. A plate "
+            "carries exactly one set of header commands: labels whose declared "
+            "options match pack onto it and no other set shares it, and a plate "
+            "that omits `tool_options` is claimable by any option group of its "
+            "`material`. A label pinned to this plate with conflicting options "
+            "is a layout error."
+        ),
+    )
     material_weight_per_square_inch: Optional[float] = Field(
         default=None,
         ge=0.0,
@@ -3165,6 +3212,23 @@ class PlateSpec(BaseModel):
         """
         return normalize_material(value)
 
+    @field_validator("tool_options", mode="before")
+    @classmethod
+    def _validate_tool_options(cls, value: Any) -> Any:
+        """Validate the plate `tool_options` field shape.
+
+        Args:
+            value: The declared mapping, or `None` (unset).
+
+        Returns:
+            The mapping unchanged; range clamping happens at resolution.
+
+        Raises:
+            ValueError: A value is neither a scalar nor a cutter-class mapping,
+                or a cutter-class mapping names an unknown class.
+        """
+        return validate_tool_options_shape(value, source="plates[].tool_options")
+
     @model_validator(mode="before")
     @classmethod
     def _drop_null_clearances(cls, data: Any) -> Any:
@@ -3400,13 +3464,20 @@ class JobSpec(LabelAttributes):
     tool_options: Optional[dict[str, Any]] = Field(
         default=None,
         description=(
-            "Optional engraver tool options (header commands). Keys are underscored "
+            "Optional engraver tool options (header commands) for the whole "
+            "job. Keys are underscored "
             "header names (e.g., `cutting_velocity`, `dwell_time`, `spindle_speed`). "
             "Values override job-config.json defaults for those parameters. "
             "Supported options and their ranges are defined in job-config.json "
             "`tool_options` metadata, which includes `command`, `type`, `units`, "
             "`default` (with dual text/borders_holes values), and for numeric types "
-            "`min`/`max` bounds. Omitted options use job-config defaults or are "
+            "`min`/`max` bounds. A value may be a scalar, which applies to both "
+            "cutter classes, or a mapping of cutter class (`text` and/or "
+            "`borders_holes`) to value, so a job can slow down only its borders "
+            "and holes; a class the mapping omits keeps cascading to the "
+            "job-config `default`. The same field is accepted per `plates` and "
+            "per label, where it also decides which plate a label packs onto. "
+            "Omitted options use job-config defaults or are "
             "omitted from the PLT if the default is `null`. Out-of-bounds values are "
             "clamped to the configured range with a WARNING logged."
         ),

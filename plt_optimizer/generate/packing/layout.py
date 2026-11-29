@@ -23,6 +23,7 @@ Example:
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import math
 import re
@@ -58,6 +59,13 @@ from plt_optimizer.generate.schema import (
     RotationPreference,
     is_simple_layout,
     material_key,
+)
+from plt_optimizer.generate.tool_options import (
+    ToolOptionBlock,
+    ToolOptionKey,
+    merge_tool_option_blocks,
+    normalize_tool_options,
+    tool_options_key,
 )
 
 logger = logging.getLogger(__name__)
@@ -131,6 +139,14 @@ class PackedPlate:
             material at packing time, so a plate carries at most one
             material (``None`` = unset/material-agnostic). Defaults to
             ``None``.
+        tool_options: Tool options (HPGL header commands) engraved on this
+            plate, normalized to per-cutter-class form (see
+            :attr:`PlateSpec.tool_options` and
+            :attr:`ResolvedLabel.tool_options`). Labels are partitioned by
+            their declared block the same way they are by material, so a
+            plate carries exactly one set of header commands (``None`` /
+            ``{}`` = the job baseline, no per-plate deviation). Defaults to
+            ``None``.
         labels: List of labels placed on this plate.
     """
 
@@ -140,6 +156,7 @@ class PackedPlate:
     left_clearance: float = 0.0
     top_clearance: float = 0.0
     material: Optional[str] = None
+    tool_options: Optional[ToolOptionBlock] = None
     labels: list[PackedLabel] = field(default_factory=list)
 
 
@@ -378,6 +395,8 @@ def _extract_packed_plates(
     clearances: Optional[Mapping[str, tuple[float, float]]] = None,
     material: Optional[str] = None,
     materials: Optional[Mapping[str, Optional[str]]] = None,
+    tool_options: Optional[ToolOptionBlock] = None,
+    tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
 ) -> list[PackedPlate]:
     """Translate ``rectpack`` results into typed ``PackedPlate`` objects.
 
@@ -405,6 +424,16 @@ def _extract_packed_plates(
             plate keeps its own spelling (a `wk(uv)` plate carrying
             `WK(UV)` labels reports `wk(uv)`); bins missing from the
             mapping fall back to ``material``.
+        tool_options: Tool-option block stamped onto every produced plate
+            (see :attr:`PackedPlate.tool_options`). The packing passes run
+            per tool-option group, so all plates of one pass share the
+            group's block. ``None`` (the default) leaves plates on the job
+            baseline.
+        tool_options_map: Optional mapping of bin id to the plate's own
+            effective block (the plate's declaration merged under the
+            group's label block). Constrained-mode passes use it so a plate
+            that declares its own options keeps them; bins missing from the
+            mapping fall back to ``tool_options``.
 
     When ``transpose`` is set, each plate's instance ids are re-assigned
     onto the packed slots in text-oriented reading order before returning
@@ -418,6 +447,7 @@ def _extract_packed_plates(
     """
     clearance_map: Mapping[str, tuple[float, float]] = clearances or {}
     material_map: Mapping[str, Optional[str]] = materials or {}
+    tool_options_by_bin: Mapping[str, Optional[ToolOptionBlock]] = tool_options_map or {}
     final_plates: list[PackedPlate] = []
     # Global pre-pack content-order index per instance id (4th rid element),
     # consumed by the reader-order reassignment in the transposed frame.
@@ -430,6 +460,7 @@ def _extract_packed_plates(
 
         left_clearance, top_clearance = clearance_map.get(bin_obj.bid, (0.0, 0.0))
         bin_material = material_map.get(bin_obj.bid, material)
+        bin_tool_options = tool_options_by_bin.get(bin_obj.bid, tool_options)
         if transpose:
             # The packer's bin was offered as (height, width); report the
             # real plate dimensions.
@@ -440,6 +471,7 @@ def _extract_packed_plates(
                 left_clearance=left_clearance,
                 top_clearance=top_clearance,
                 material=bin_material,
+                tool_options=bin_tool_options,
             )
         else:
             plate = PackedPlate(
@@ -449,6 +481,7 @@ def _extract_packed_plates(
                 left_clearance=left_clearance,
                 top_clearance=top_clearance,
                 material=bin_material,
+                tool_options=bin_tool_options,
             )
 
         for rect in bin_obj:
@@ -872,6 +905,8 @@ def _rectpack_plates(
     clearances: Optional[Mapping[str, tuple[float, float]]],
     material: Optional[str],
     materials: Optional[Mapping[str, Optional[str]]],
+    tool_options: Optional[ToolOptionBlock] = None,
+    tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
     rotation_preference: RotationPreference,
     plate_fill: PlateFill,
 ) -> list[PackedPlate]:
@@ -889,6 +924,9 @@ def _rectpack_plates(
         clearances: Optional bin-id to ``(left, top)`` clearance mapping.
         material: Stock material stamped onto every produced plate.
         materials: Optional bin-id to declared-material-spelling mapping.
+        tool_options: Tool-option block stamped onto every produced plate.
+        tool_options_map: Optional bin-id to plate block mapping (falls back to
+            ``tool_options``).
         rotation_preference: Ranking preference for rotation counts.
         plate_fill: Ranking policy for plate saturation.
 
@@ -912,6 +950,8 @@ def _rectpack_plates(
         clearances=clearances,
         material=material,
         materials=materials,
+        tool_options=tool_options,
+        tool_options_map=tool_options_map,
     )
 
 
@@ -923,6 +963,8 @@ def _pack_group(
     clearances: Optional[Mapping[str, tuple[float, float]]] = None,
     material: Optional[str] = None,
     materials: Optional[Mapping[str, Optional[str]]] = None,
+    tool_options: Optional[ToolOptionBlock] = None,
+    tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
     rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
     plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
 ) -> list[PackedPlate]:
@@ -953,6 +995,12 @@ def _pack_group(
         materials: Optional bin-id to declared-material-spelling mapping
             (falls back to ``material``); lets constrained-mode passes
             keep each plate's own spelling.
+        tool_options: Tool-option block stamped onto every produced plate (see
+            :attr:`PackedPlate.tool_options`). ``None`` (the default) keeps
+            plates on the job baseline.
+        tool_options_map: Optional bin-id to plate block mapping (falls back to
+            ``tool_options``); lets constrained-mode passes keep each plate's
+            own merged block.
         rotation_preference: Ranking preference forwarded to
             :func:`_pack_best` (ignored by the simple grid modes, which never
             rotate).
@@ -980,6 +1028,8 @@ def _pack_group(
             clearances=clearances,
             material=material,
             materials=materials,
+            tool_options=tool_options,
+            tool_options_map=tool_options_map,
         )
 
     packer = _pack_best(
@@ -996,6 +1046,8 @@ def _pack_group(
         clearances=clearances,
         material=material,
         materials=materials,
+        tool_options=tool_options,
+        tool_options_map=tool_options_map,
     )
 
     grid_plates: list[PackedPlate] = []
@@ -1019,6 +1071,8 @@ def _pack_group(
             clearances=clearances,
             material=material,
             materials=materials,
+            tool_options=tool_options,
+            tool_options_map=tool_options_map,
         )
 
         # The grid is strict about content order: the first label that no longer
@@ -1041,6 +1095,8 @@ def _pack_group(
                 clearances=clearances,
                 material=material,
                 materials=materials,
+                tool_options=tool_options,
+                tool_options_map=tool_options_map,
                 rotation_preference=rotation_preference,
                 plate_fill=plate_fill,
             )
@@ -1202,30 +1258,107 @@ def _split_pinned_entries(
     return pinned
 
 
+#: Identity of one packing group: ``(material key, tool-option signature)``.
+#: One packing pass runs per key, so a plate carries exactly one material and
+#: engraves with exactly one set of tool-option header commands.
+_GroupKey = Tuple[Optional[str], ToolOptionKey]
+
+
+def _entry_group_key(entry: _RectEntry) -> _GroupKey:
+    """Return the packing-group key of one rectangle entry.
+
+    Args:
+        entry: A ``(pack_width, pack_height, rid)`` tuple, whose ``rid[1]`` is
+            the source :class:`ResolvedLabel`.
+
+    Returns:
+        The ``(material key, tool-option signature)`` pair of the label.
+    """
+    label = entry[2][1]
+    return (material_key(label.material), tool_options_key(label.tool_options))
+
+
+def _plate_tool_block(plate: PlateSpec) -> Optional[ToolOptionBlock]:
+    """Return a declared plate's normalized tool-option block.
+
+    Values are normalized without the job-config registry (the layout does not
+    load it), which matches the unclamped label blocks they are matched
+    against; the header resolver clamps at emission.
+
+    Args:
+        plate: A declared plate specification.
+
+    Returns:
+        The plate's per-cutter-class block, or ``None`` when it declares none.
+    """
+    return normalize_tool_options(plate.tool_options, source="plates[].tool_options") or None
+
+
+def _plate_group_key(plate: PlateSpec) -> _GroupKey:
+    """Return the packing-group key a declared plate claims.
+
+    Args:
+        plate: A declared plate specification.
+
+    Returns:
+        The ``(material key, tool-option signature)`` pair the plate declares;
+        ``(None, ())`` for a plate that declares neither (claimable by any
+        group).
+    """
+    return (material_key(plate.material), tool_options_key(_plate_tool_block(plate)))
+
+
+def _describe_tool_block(block: Optional[ToolOptionBlock]) -> str:
+    """Render a tool-option block for a layout error message.
+
+    The layout has no job-config registry, so options are named by their key
+    (the header resolver is what maps a key to a device command).
+
+    Args:
+        block: A normalized block; ``None`` / empty read as the job baseline.
+
+    Returns:
+        A stable description, e.g. ``cutting_velocity borders_holes=0.5``.
+    """
+    key = tool_options_key(block)
+    if not key:
+        return "the job baseline (no tool_options)"
+    parts: list[str] = []
+    for option_key, cutter_class, value in key:
+        rendered = f"{value:g}" if isinstance(value, float) else str(value)
+        parts.append(f"{option_key} {cutter_class}={rendered}")
+    return "; ".join(parts)
+
+
 def _split_material_entries(
     entries: list[_RectEntry],
-) -> dict[Optional[str], list[_RectEntry]]:
-    """Group rectangle entries by their label's resolved material.
+) -> dict[_GroupKey, list[_RectEntry]]:
+    """Group rectangle entries by material **and** declared tool options.
 
     Labels declare a stock material via ``ResolvedLabel.material`` (the
-    ``material`` cascade, label -> job). Labels sharing a material pack
-    together and a plate never mixes materials, so the packing passes run
-    one pass per material group. Keys are the case-insensitive
-    :func:`~plt_optimizer.generate.schema.material_key` of the material
-    (``None`` = unset); insertion order preserves content order, which
-    also fixes the claim order for material-less plates.
+    ``material`` cascade, label -> job) and per-cutter-class tool options via
+    ``ResolvedLabel.tool_options``. Labels sharing both pack together, and a
+    plate never mixes materials or header commands, so the packing passes run
+    one pass per group. Keys are ``(material_key, tool_options_key)`` (see
+    :func:`~plt_optimizer.generate.schema.material_key` and
+    :func:`~plt_optimizer.generate.tool_options.tool_options_key`; ``None``
+    material and an empty signature mean unset); insertion order preserves
+    content order, which also fixes the claim order for generic plates.
+
+    A job whose labels declare no tool options produces exactly one signature
+    per material -- the empty one -- so its groups, and every packing result,
+    are bit-identical to a material-only job.
 
     Args:
         entries: Real-space ``(pack_width, pack_height, rid)`` tuples.
 
     Returns:
-        Mapping of material key to that group's entries, in first-
-        declaration order (empty input yields an empty mapping).
+        Mapping of group key to that group's entries, in first-declaration
+        order (empty input yields an empty mapping).
     """
-    groups: dict[Optional[str], list[_RectEntry]] = {}
+    groups: dict[_GroupKey, list[_RectEntry]] = {}
     for entry in entries:
-        key = material_key(entry[2][1].material)
-        groups.setdefault(key, []).append(entry)
+        groups.setdefault(_entry_group_key(entry), []).append(entry)
     return groups
 
 
@@ -1249,25 +1382,76 @@ def _group_display_material(entries: Sequence[_RectEntry]) -> Optional[str]:
     return None
 
 
-def _material_bin_prefix(material: Optional[str]) -> str:
-    """Build the unbounded auto-bin id prefix for one material group.
+def _group_display_tool_options(
+    entries: Sequence[_RectEntry],
+) -> Optional[ToolOptionBlock]:
+    """Return the first-declared tool-option block of a packing group.
 
-    Each material group runs its own unbounded pass over a fresh pool of
-    auto-allocated bins; prefixing the ids with the sanitized material
-    keeps them unique across groups and identifiable in reports.
-    Material-less groups keep the historical ``default_plate_{i}`` naming
-    (empty prefix).
+    A group's labels share one signature by construction, so the first
+    non-empty block in content order is the block the group's plates engrave
+    with (``None`` when the group declares nothing and rides the job baseline).
+
+    Args:
+        entries: The group's ``(pack_width, pack_height, rid)`` tuples.
+
+    Returns:
+        The first declared block, or ``None`` for a baseline group.
+    """
+    for entry in entries:
+        if entry[2][1].tool_options:
+            return entry[2][1].tool_options
+    return None
+
+
+def _tool_bin_token(block: Optional[ToolOptionBlock]) -> str:
+    """Build a compact deterministic token for a group's tool-option block.
+
+    Auto-allocated bin ids must stay unique across tool-split groups and
+    identical between runs, so the token is a short digest of the canonical
+    signature -- never :func:`hash`, which is salted per process. The digest is
+    an identity fingerprint for naming, not a security primitive.
+
+    Args:
+        block: The group's block; ``None`` / empty yield ``""``.
+
+    Returns:
+        A token like ``"opt3f9a1c"``, or ``""`` for the job baseline.
+    """
+    key = tool_options_key(block)
+    if not key:
+        return ""
+    digest = hashlib.sha256(repr(key).encode("utf-8")).hexdigest()[:6]
+    return f"opt{digest}"
+
+
+def _material_bin_prefix(
+    material: Optional[str],
+    tool_options: Optional[ToolOptionBlock] = None,
+) -> str:
+    """Build the unbounded auto-bin id prefix for one packing group.
+
+    Each group runs its own unbounded pass over a fresh pool of auto-allocated
+    bins; prefixing the ids with the sanitized material and a tool-option token
+    keeps them unique across groups and identifiable in reports. Groups with
+    neither a material nor declared options keep the historical
+    ``default_plate_{i}`` naming (empty prefix).
 
     Args:
         material: The group's display material, or ``None`` (unset).
+        tool_options: The group's declared block, or ``None`` (baseline).
 
     Returns:
-        Prefix ending in an underscore (e.g. ``"wkuv_"``), or ``""``.
+        Prefix ending in an underscore (e.g. ``"wkuv_opt3f9a1c_"``), or ``""``.
     """
-    if material is None:
+    parts: list[str] = []
+    if material is not None:
+        parts.append(re.sub(r"[^0-9a-zA-Z]", "", material) or "x")
+    token = _tool_bin_token(tool_options)
+    if token:
+        parts.append(token)
+    if not parts:
         return ""
-    sanitized = re.sub(r"[^0-9a-zA-Z]", "", material) or "x"
-    return f"{sanitized}_"
+    return "_".join(parts) + "_"
 
 
 def _group_rotation_preference(
@@ -1299,48 +1483,65 @@ def _group_rotation_preference(
 
 def _claim_plates_by_material(
     plates: Sequence[PlateSpec],
-    material_groups: Mapping[Optional[str], list[_RectEntry]],
-) -> dict[Optional[str], list[PlateSpec]]:
-    """Partition a pool of unpinned plates into per-material pools.
+    material_groups: Mapping[_GroupKey, list[_RectEntry]],
+) -> dict[_GroupKey, list[PlateSpec]]:
+    """Partition a pool of unpinned plates into per-group pools.
 
-    A plate declaring ``material`` joins exactly that group's pool; a
-    plate whose declared material matches no label group stays unused
-    (WARNING). Material-less plates are distributed across the groups
-    that have entries, each plate joining the group with the fewest
-    plates claimed so far (content order breaks ties): a plate carries
-    exactly one material, so a claimed plate accepts no other group, and
-    spreading the pool keeps every material group from starving. A single
-    group therefore claims the entire pool, exactly like the historical
-    no-material behavior.
+    A plate declaring ``material`` and/or ``tool_options`` joins exactly the
+    group whose key matches on every tier it declares; a plate whose
+    declaration matches no label group stays unused (WARNING). A plate that
+    declares neither -- like a material-less plate in a material-less job -- is
+    distributed across the groups that have entries, each plate joining the
+    group with the fewest plates claimed so far (declaration order breaks
+    ties): a plate carries exactly one material and engraves with exactly one
+    set of header commands, so a claimed plate accepts no other group, and
+    spreading the pool keeps every group from starving. A single group
+    therefore claims the entire pool, exactly like the historical no-material
+    behavior.
 
     Args:
         plates: Unpinned plates in declaration order.
-        material_groups: Content-ordered material-key to entries mapping
-            from :func:`_split_material_entries`.
+        material_groups: Content-ordered group-key to entries mapping from
+            :func:`_split_material_entries`.
 
     Returns:
-        Mapping of material key to the plates claimed by that group
-        (declaration order preserved within each pool).
+        Mapping of group key to the plates claimed by that group (declaration
+        order preserved within each pool).
     """
-    claimed: dict[Optional[str], list[PlateSpec]] = {key: [] for key in material_groups}
-    unclaimed: list[PlateSpec] = []
+    claimed: dict[_GroupKey, list[PlateSpec]] = {key: [] for key in material_groups}
+    # Plates that fit more than one group are placed after the exact matches so
+    # the "fewest plates claimed" rule sees the declared plates first.
+    deferred: list[tuple[PlateSpec, list[_GroupKey]]] = []
     for plate in plates:
-        key = material_key(plate.material)
-        if key is None:
-            unclaimed.append(plate)
-        elif key in claimed:
-            claimed[key].append(plate)
-        else:
+        declared_material, declared_tool = _plate_group_key(plate)
+        if declared_material is None and not declared_tool:
+            deferred.append((plate, list(material_groups)))
+            continue
+        candidates = [
+            key
+            for key in material_groups
+            if (declared_material is None or key[0] == declared_material)
+            and (not declared_tool or key[1] == declared_tool)
+        ]
+        if not candidates:
             logger.warning(
-                "Plate '%s' declares material '%s' that no label uses; the plate stays unused.",
+                "Plate '%s' declares material '%s'%s that no label uses; the plate stays unused.",
                 plate.id,
                 plate.material,
+                f" and tool options ({_describe_tool_block(_plate_tool_block(plate))})"
+                if declared_tool
+                else "",
             )
-    for plate in unclaimed:
-        target = min(
-            (key for key, entries in material_groups.items() if entries),
-            key=lambda key: len(claimed[key]),
-        )
+            continue
+        if len(candidates) == 1:
+            claimed[candidates[0]].append(plate)
+        else:
+            deferred.append((plate, candidates))
+    for plate, candidates in deferred:
+        options = [key for key in candidates if material_groups[key]]
+        if not options:
+            continue
+        target = min(options, key=lambda key: len(claimed[key]))
         claimed[target].append(plate)
     return claimed
 
@@ -1401,14 +1602,14 @@ def _pack_pinned_entries(
         entries = pinned.get(plate.id)
         if not entries:
             continue
-        plate_key = material_key(plate.material)
-        if plate_key is not None:
+        plate_material_key, plate_tool_key = _plate_group_key(plate)
+        if plate_material_key is not None:
             conflicts = sorted(
                 {
                     label_material
                     for entry in entries
                     if (label_material := entry[2][1].material) is not None
-                    and material_key(label_material) != plate_key
+                    and material_key(label_material) != plate_material_key
                 }
             )
             if conflicts:
@@ -1419,6 +1620,34 @@ def _pack_pinned_entries(
                     "material: match the label materials to the plate or "
                     "remove the pinning."
                 )
+        if plate_tool_key:
+            # A plate engraves with exactly one set of header commands, so a
+            # pinned label may not deviate from the block its plate declares.
+            conflicts = sorted(
+                {
+                    _describe_tool_block(entry[2][1].tool_options)
+                    for entry in entries
+                    if entry[2][1].tool_options
+                    and tool_options_key(entry[2][1].tool_options) != plate_tool_key
+                }
+            )
+            if conflicts:
+                raise LayoutFitError(
+                    f"Labels pinned to plate '{plate.id}' (tool options "
+                    f"{_describe_tool_block(_plate_tool_block(plate))}) carry "
+                    f"conflicting tool options: {', '.join(conflicts)}. A plate "
+                    "engraves with exactly one set of header commands: match the "
+                    "label tool_options to the plate or remove the pinning."
+                )
+        # The plate's block: its own declaration, filled in per class by the
+        # pinned labels' declaration (labels win, then the plate).
+        pinned_tool_options = (
+            merge_tool_option_blocks(
+                _group_display_tool_options(entries),
+                _plate_tool_block(plate),
+            )
+            or None
+        )
         plates = _pack_group(
             entries,
             [(plate.width, plate.height, plate.id)],
@@ -1426,6 +1655,7 @@ def _pack_pinned_entries(
             plate.layout or layout,
             clearances,
             material=plate.material,
+            tool_options=pinned_tool_options,
             rotation_preference=plate.rotation_preference or rotation_preference,
             plate_fill=plate.plate_fill or plate_fill,
         )
@@ -1653,6 +1883,16 @@ def _pack_rect_entries_with_pinners(
             pool = pools[key]
             if not pool:
                 display = _group_display_material(entries)
+                group_options = _group_display_tool_options(entries)
+                if group_options:
+                    raise LayoutFitError(
+                        f"{len(entries)} label(s) with material '{display}' and "
+                        f"tool options ({_describe_tool_block(group_options)}) "
+                        "have no plate to pack onto: every declared plate "
+                        "belongs to another material or tool-option group "
+                        "(neither ever shares a plate). Declare an additional "
+                        "plate for this group."
+                    )
                 raise LayoutFitError(
                     f"{len(entries)} label(s) with material '{display}' have "
                     "no plate to pack onto: every declared plate belongs to "
@@ -1664,8 +1904,17 @@ def _pack_rect_entries_with_pinners(
             # that omitted it (claimed material-less) report the group's
             # first-declared spelling.
             group_display = _group_display_material(entries)
+            group_tool_options = _group_display_tool_options(entries)
             pool_materials: dict[str, Optional[str]] = {
                 plate.id: (plate.material if plate.material is not None else group_display)
+                for plate in pool
+            }
+            # A plate's block: what its labels declare, filled per class by the
+            # plate's own declaration (labels win, then the plate).
+            pool_tool_options: dict[str, Optional[ToolOptionBlock]] = {
+                plate.id: (
+                    merge_tool_option_blocks(group_tool_options, _plate_tool_block(plate)) or None
+                )
                 for plate in pool
             }
             plates, group_leftover = _pack_groups(
@@ -1675,6 +1924,8 @@ def _pack_rect_entries_with_pinners(
                 clearances=all_clearances,
                 material=group_display,
                 materials=pool_materials,
+                tool_options=group_tool_options,
+                tool_options_map=pool_tool_options,
                 rotation_preference=_group_rotation_preference(pool, rotation_preference),
                 plate_fill=_group_plate_fill(pool, plate_fill),
             )
@@ -1698,12 +1949,13 @@ def _pack_rect_entries_with_pinners(
         material_groups = _split_material_entries(unpinned_entries)
         for _key, entries in material_groups.items():
             display = _group_display_material(entries)
+            group_tool_options = _group_display_tool_options(entries)
             groups = _resolve_plate_groups(
                 None,
                 layout,
                 len(entries),
                 default_plate_size=default_plate_size,
-                bin_id_prefix=_material_bin_prefix(display),
+                bin_id_prefix=_material_bin_prefix(display, group_tool_options),
             )
             clearances = _default_clearance_map(groups, default_plate_clearance)
             plates, group_leftover = _pack_groups(
@@ -1712,6 +1964,7 @@ def _pack_rect_entries_with_pinners(
                 allow_rotation=allow_rotation,
                 clearances=clearances,
                 material=display,
+                tool_options=group_tool_options,
                 rotation_preference=rotation_preference,
                 plate_fill=plate_fill,
             )
@@ -2137,6 +2390,7 @@ def _pack_round_entries_on_plate(
     clearance: float,
     mode: ScrapDirectionValue,
     occupancy: Sequence[tuple[float, float, float, float]],
+    tool_options: Optional[ToolOptionBlock] = None,
 ) -> tuple[PackedPlate, list[_RectEntry]]:
     """Pack round entries onto one plate through the ellipse packer.
 
@@ -2160,6 +2414,8 @@ def _pack_round_entries_on_plate(
         mode: Scrap direction (from the plate's fill-order mode).
         occupancy: ``(x_min, y_min, x_max, y_max)`` rectangles (usable-area
             frame, y-up) already occupied by rectangular labels.
+        tool_options: Tool-option block stamped on the plate (``None`` = the job
+            baseline; see :attr:`PackedPlate.tool_options`).
 
     Returns:
         ``(plate, leftover)`` where ``plate`` carries the placements (empty
@@ -2188,6 +2444,7 @@ def _pack_round_entries_on_plate(
         left_clearance=left_clearance,
         top_clearance=top_clearance,
         material=material,
+        tool_options=tool_options,
     )
     for placed in result.placed:
         entry = entry_by_id[placed.item_id]
@@ -2272,11 +2529,11 @@ def _pack_round_entries_with_pinners(
 
     Mirrors :func:`_pack_rect_entries_with_pinners` for the round cohort
     only: pinned round labels pack first onto their declaring plate, then
-    the unpinned remainder packs per material group (materials never share
-    a plate). Each plate runs the ellipse packer once; leftover entries
-    cascade to the next plate in declaration order. Rectangular placements
-    (from the occupancy mapping) seed every plate's collision union, so an
-    ellipse never overlaps a rectangle.
+    the unpinned remainder packs per packing group (material **and** declared
+    tool options -- neither ever shares a plate). Each plate runs the ellipse
+    packer once; leftover entries cascade to the next plate in declaration
+    order. Rectangular placements (from the occupancy mapping) seed every
+    plate's collision union, so an ellipse never overlaps a rectangle.
 
     Args:
         round_entries: The round ``(pack_width, pack_height, rid)`` tuples.
@@ -2332,6 +2589,13 @@ def _pack_round_entries_with_pinners(
             clearance,
             mode,
             occupancy.get(plate_id, ()),
+            tool_options=(
+                merge_tool_option_blocks(
+                    _group_display_tool_options(pinned),
+                    _plate_tool_block(plate),
+                )
+                or None
+            ),
         )
         if pinned_leftover:
             raise LayoutFitError(
@@ -2360,7 +2624,16 @@ def _pack_round_entries_with_pinners(
         for key, entries in material_groups.items():
             pool = pools[key]
             display = _group_display_material(entries)
+            group_options = _group_display_tool_options(entries)
             if not pool:
+                if group_options:
+                    raise LayoutFitError(
+                        f"{len(entries)} round label(s) with material "
+                        f"'{display}' and tool options "
+                        f"({_describe_tool_block(group_options)}) have no plate "
+                        "to pack onto. Materials and tool options never share "
+                        "a plate."
+                    )
                 raise LayoutFitError(
                     f"{len(entries)} round label(s) with material "
                     f"'{display}' have no plate to pack onto."
@@ -2381,6 +2654,9 @@ def _pack_round_entries_with_pinners(
                     clearance,
                     mode,
                     occupancy.get(plate.id, ()),
+                    tool_options=(
+                        merge_tool_option_blocks(group_options, _plate_tool_block(plate)) or None
+                    ),
                 )
                 if packed.labels:
                     packed_plates.append(packed)
@@ -2394,12 +2670,13 @@ def _pack_round_entries_with_pinners(
     else:
         for _key, entries in material_groups.items():
             display = _group_display_material(entries)
+            group_options = _group_display_tool_options(entries)
             width, height = default_plate_size or (
                 DEFAULT_PLATE_WIDTH,
                 DEFAULT_PLATE_HEIGHT,
             )
             left, top = default_plate_clearance or (0.0, 0.0)
-            prefix = _material_bin_prefix(display)
+            prefix = _material_bin_prefix(display, group_options)
             remaining = list(entries)
             sheet = 0
             while remaining:
@@ -2415,6 +2692,7 @@ def _pack_round_entries_with_pinners(
                     clearance,
                     mode,
                     (),
+                    tool_options=group_options,
                 )
                 if not packed.labels:
                     # Nothing fit an empty plate: the label exceeds the plate.
@@ -2434,6 +2712,8 @@ def _pack_groups(
     clearances: Optional[Mapping[str, tuple[float, float]]] = None,
     material: Optional[str] = None,
     materials: Optional[Mapping[str, Optional[str]]] = None,
+    tool_options: Optional[ToolOptionBlock] = None,
+    tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
     rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
     plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
 ) -> tuple[list[PackedPlate], list[_RectEntry]]:
@@ -2457,6 +2737,10 @@ def _pack_groups(
             plates material-agnostic.
         materials: Optional bin-id to declared-material-spelling mapping
             forwarded to :func:`_pack_group`.
+        tool_options: Tool-option block stamped onto every produced plate,
+            forwarded to :func:`_pack_group`.
+        tool_options_map: Optional bin-id to plate block mapping forwarded to
+            :func:`_pack_group`.
         rotation_preference: Ranking preference forwarded to every group's
             :func:`_pack_group` call.
 
@@ -2479,6 +2763,8 @@ def _pack_groups(
             clearances,
             material,
             materials,
+            tool_options,
+            tool_options_map,
             rotation_preference=rotation_preference,
             plate_fill=plate_fill,
         )

@@ -29,16 +29,29 @@ from plt_optimizer.generate.job_config import (
     JobDefaults,
     load_job_config,
 )
-from plt_optimizer.generate.schema import ContentEntry, JobSpec, parse_yaml
+from plt_optimizer.generate.resolution import resolve_job_spec
+from plt_optimizer.generate.schema import (
+    ContentEntry,
+    JobSpec,
+    LabelSpec,
+    PlateSpec,
+    parse_yaml,
+)
 from plt_optimizer.generate.tool_options import (
+    CUTTER_CLASSES,
     _clamp_float,
     _clamp_int,
     _format_bool_header,
     _format_float_header,
     _format_int_header,
+    format_tool_option_note,
     generate_tool_option_headers,
+    merge_tool_option_blocks,
+    normalize_tool_options,
     prepend_tool_option_headers,
     resolve_tool_option_values,
+    tool_options_key,
+    validate_tool_options_shape,
 )
 
 _REPO_CONFIG_PATH = Path("job-config.json")
@@ -501,6 +514,400 @@ class TestToolOptionsEdgeCases:
         # Default value for an unspecified option should also be present
         dwell_default: Optional[Any] = _default(repo_config, "dwell_time")
         assert _expected(repo_config, "dwell_time", dwell_default) in header_strs
+
+
+def _command(config: JobConfig, key: str) -> str:
+    """The device command the shipped config gives one option (``VS``)."""
+    return str(_meta(config, key)["command"])
+
+
+class TestNormalizeToolOptions:
+    """A plate/label declaration becomes per-cutter-class form."""
+
+    def test_a_scalar_fills_both_cutter_classes(self) -> None:
+        """The shape specs have always used applies to text AND borders/holes."""
+        assert normalize_tool_options({"cutting_velocity": 0.5}) == {
+            "cutting_velocity": {"text": 0.5, "borders_holes": 0.5}
+        }
+
+    def test_a_class_keyed_mapping_fills_only_the_classes_it_names(self) -> None:
+        """The shop's case: a slower speed for borders/holes only."""
+        assert normalize_tool_options({"cutting_velocity": {"borders_holes": 0.5}}) == {
+            "cutting_velocity": {"borders_holes": 0.5}
+        }
+
+    def test_classes_are_emitted_in_canonical_order(self) -> None:
+        """Declaration order never reaches the block, so keys stay comparable."""
+        block = normalize_tool_options({"z_clearance": {"borders_holes": 0.4, "text": 0.2}})
+        assert list(block["z_clearance"]) == list(CUTTER_CLASSES)
+
+    def test_options_are_emitted_in_sorted_order(self) -> None:
+        """A block's keys are sorted, never in the YAML's order."""
+        block = normalize_tool_options({"z_clearance": 0.2, "cutting_velocity": 0.5})
+        assert list(block) == ["cutting_velocity", "z_clearance"]
+
+    def test_nothing_declared_is_empty(self) -> None:
+        """``None`` and ``{}`` are both the job baseline."""
+        assert normalize_tool_options(None) == {}
+        assert normalize_tool_options({}) == {}
+
+    def test_an_unknown_cutter_class_is_rejected(self) -> None:
+        """A per-class value's keys name a cutter class, and nothing else."""
+        with pytest.raises(ValueError, match="unknown cutter class"):
+            normalize_tool_options({"z_clearance": {"holes": 0.4}})
+
+    def test_the_declaration_source_is_quoted_in_the_error(self) -> None:
+        """The operator is told WHICH tier declared the bad shape."""
+        with pytest.raises(ValueError, match=r"plates\[\]\"?\.tool_options"):
+            normalize_tool_options({"z_clearance": {"holes": 0.4}}, source="plates[].tool_options")
+
+    def test_a_header_metadata_block_is_not_a_declaration(self) -> None:
+        """``{command: ..., type: ...}`` (the config's shape) is not a value."""
+        with pytest.raises(ValueError, match="unknown cutter class"):
+            normalize_tool_options({"z_clearance": {"command": "ZU", "type": "float"}})
+
+    def test_a_registration_block_is_rejected_too(self) -> None:
+        """Nested mappings are never a tool-option value."""
+        with pytest.raises(ValueError, match="tool_options"):
+            validate_tool_options_shape({"z_clearance": {"text": {"value": 0.2}}})
+
+    def test_a_registered_number_is_clamped_to_the_configured_range(
+        self, repo_config: JobConfig
+    ) -> None:
+        """Normalization is config-aware, so a plate signature is comparable."""
+        meta = _meta(repo_config, "cutting_velocity")
+        block = normalize_tool_options(
+            {"cutting_velocity": meta["max"] * 10}, metadata=_options(repo_config)
+        )
+        assert block["cutting_velocity"] == {
+            "text": meta["max"],
+            "borders_holes": meta["max"],
+        }
+
+    def test_an_unregistered_option_passes_through_unclamped(self) -> None:
+        """A shop option the config does not register is data, not an error."""
+        assert normalize_tool_options({"shop_custom_speed": 99}) == {
+            "shop_custom_speed": {"text": 99, "borders_holes": 99}
+        }
+
+    def test_a_value_of_the_wrong_type_is_dropped_with_one_error(
+        self, repo_config: JobConfig, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """A bad value is reported and ignored; the run keeps its other options."""
+        with caplog.at_level(logging.ERROR):
+            block = normalize_tool_options(
+                {"dwell_time": {"text": "fast"}, "cutting_velocity": 0.5},
+                metadata=_options(repo_config),
+            )
+        assert block == {"cutting_velocity": {"text": 0.5, "borders_holes": 0.5}}
+        assert "dwell_time.text" in caplog.text
+
+    def test_a_scalar_of_the_wrong_type_quotes_the_option_not_a_class(
+        self, repo_config: JobConfig, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """The path in the report matches the shape the operator declared."""
+        with caplog.at_level(logging.ERROR):
+            block = normalize_tool_options({"dwell_time": "fast"}, metadata=_options(repo_config))
+        assert block == {}
+        assert "dwell_time: value" in caplog.text
+
+
+class TestToolOptionKey:
+    """The hashable signature that partitions plates the way material does."""
+
+    def test_the_key_is_independent_of_declaration_order(self) -> None:
+        left = normalize_tool_options({"z_clearance": 0.2, "cutting_velocity": 0.5})
+        right = normalize_tool_options({"cutting_velocity": 0.5, "z_clearance": 0.2})
+        assert tool_options_key(left) == tool_options_key(right)
+
+    def test_one_and_one_zero_are_one_value(self) -> None:
+        """A ``1`` and a ``1.0`` spelling of the same speed share a plate."""
+        assert tool_options_key(
+            normalize_tool_options({"cutting_velocity": 1})
+        ) == tool_options_key(normalize_tool_options({"cutting_velocity": 1.0}))
+
+    def test_a_class_the_declaration_omits_has_no_entry(self) -> None:
+        """A borders/holes-only override is NOT the same plate as both classes."""
+        partial = tool_options_key(
+            normalize_tool_options({"cutting_velocity": {"borders_holes": 1}})
+        )
+        full = tool_options_key(normalize_tool_options({"cutting_velocity": 1}))
+        assert partial == (("cutting_velocity", "borders_holes", 1.0),)
+        assert partial != full
+
+    def test_nothing_declared_is_the_empty_signature(self) -> None:
+        assert tool_options_key(None) == ()
+        assert tool_options_key(normalize_tool_options({})) == ()
+
+
+class TestMergeToolOptionBlocks:
+    """Labels win over the plate, per option AND per cutter class."""
+
+    def test_the_earlier_block_wins(self) -> None:
+        label = normalize_tool_options({"cutting_velocity": {"borders_holes": 0.4}})
+        plate = normalize_tool_options({"cutting_velocity": {"borders_holes": 0.9}})
+        assert merge_tool_option_blocks(label, plate) == {
+            "cutting_velocity": {"borders_holes": 0.4}
+        }
+
+    def test_a_partial_declaration_leaves_the_other_class_to_the_plate(self) -> None:
+        """A label that slows text only does not silence the plate's borders."""
+        label = normalize_tool_options({"cutting_velocity": {"text": 1.25}})
+        plate = normalize_tool_options({"cutting_velocity": {"borders_holes": 0.5}})
+        assert merge_tool_option_blocks(label, plate) == {
+            "cutting_velocity": {"text": 1.25, "borders_holes": 0.5}
+        }
+
+    def test_the_inputs_are_not_mutated(self) -> None:
+        label = normalize_tool_options({"cutting_velocity": {"text": 1.25}})
+        plate = normalize_tool_options({"cutting_velocity": {"borders_holes": 0.5}})
+        merge_tool_option_blocks(label, plate)
+        assert label == {"cutting_velocity": {"text": 1.25}}
+        assert plate == {"cutting_velocity": {"borders_holes": 0.5}}
+
+    def test_nothing_declared_merges_to_empty(self) -> None:
+        assert merge_tool_option_blocks(None, {}, None) == {}
+
+
+class TestFormatToolOptionNote:
+    """The operator-facing line in a proof-plot title."""
+
+    def test_one_class_override_names_the_class(self, repo_config: JobConfig) -> None:
+        block = normalize_tool_options({"cutting_velocity": {"borders_holes": 0.5}})
+        assert format_tool_option_note(block, repo_config) == (
+            f"{_command(repo_config, 'cutting_velocity')} 0.5 (borders/holes)"
+        )
+
+    def test_both_classes_sharing_a_value_are_not_repeated(self, repo_config: JobConfig) -> None:
+        block = normalize_tool_options({"cutting_velocity": 0.5})
+        assert format_tool_option_note(block, repo_config) == (
+            f"{_command(repo_config, 'cutting_velocity')} 0.5"
+        )
+
+    def test_two_values_are_shown_per_class(self, repo_config: JobConfig) -> None:
+        block = normalize_tool_options({"cutting_velocity": {"text": 1.5, "borders_holes": 0.5}})
+        assert format_tool_option_note(block, repo_config) == (
+            f"{_command(repo_config, 'cutting_velocity')} 1.5 text / 0.5 borders/holes"
+        )
+
+    def test_a_bool_renders_on_or_off(self, repo_config: JobConfig) -> None:
+        block = normalize_tool_options({"vacuum": {"borders_holes": False}})
+        assert format_tool_option_note(block, repo_config).endswith("(borders/holes)")
+        assert " off " in f" {format_tool_option_note(block, repo_config)} "
+
+    def test_nothing_declared_has_no_note(self, repo_config: JobConfig) -> None:
+        assert format_tool_option_note(None, repo_config) == ""
+
+    def test_an_unregistered_option_is_named_by_its_key(self) -> None:
+        assert format_tool_option_note(normalize_tool_options({"shop_custom": 7}), None) == (
+            "shop_custom 7"
+        )
+
+
+class TestResolveWithPlateAndLabelOverrides:
+    """The cascade a plate engraves with: plate/label, job, config, omit."""
+
+    def test_an_override_beats_the_job_spec(self, repo_config: JobConfig) -> None:
+        job = _job(cutting_velocity=1.5)
+        values = resolve_tool_option_values(
+            job, repo_config, "borders_holes", {"cutting_velocity": 0.5}
+        )
+        assert values["cutting_velocity"] == 0.5
+
+    def test_the_other_cutter_class_keeps_cascading(self, repo_config: JobConfig) -> None:
+        """The whole point of a class-keyed override: text is untouched."""
+        overrides = {"cutting_velocity": {"borders_holes": 0.5}}
+        job = _job()
+        assert (
+            resolve_tool_option_values(job, repo_config, "borders_holes", overrides)[
+                "cutting_velocity"
+            ]
+            == 0.5
+        )
+        assert resolve_tool_option_values(job, repo_config, "text", overrides)[
+            "cutting_velocity"
+        ] == _default(repo_config, "cutting_velocity", "text")
+
+    def test_the_job_spec_sits_between_the_override_and_the_default(
+        self, repo_config: JobConfig
+    ) -> None:
+        """An override naming only text leaves borders/holes on the config default."""
+        overrides = {"cutting_velocity": {"text": 1.25}}
+        job = _job()
+        assert (
+            resolve_tool_option_values(job, repo_config, "text", overrides)["cutting_velocity"]
+            == 1.25
+        )
+        assert resolve_tool_option_values(job, repo_config, "borders_holes", overrides)[
+            "cutting_velocity"
+        ] == _default(repo_config, "cutting_velocity", "borders_holes")
+
+    def test_an_override_without_a_job_spec_still_reaches_the_defaults(
+        self, repo_config: JobConfig
+    ) -> None:
+        """A plate-only batch (jobset members) engraves with the plate's block."""
+        values = resolve_tool_option_values(
+            None, repo_config, "borders_holes", {"z_clearance": 0.4}
+        )
+        assert values["z_clearance"] == 0.4
+        assert values["spindle_speed"] == _default(repo_config, "spindle_speed", "borders_holes")
+
+    def test_an_out_of_range_override_warns_once(
+        self, repo_config: JobConfig, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """A scalar fills both classes, so it is clamped (and logged) once."""
+        meta = _meta(repo_config, "cutting_velocity")
+        caplog.clear()
+        with caplog.at_level(logging.WARNING):
+            values = resolve_tool_option_values(
+                _job(), repo_config, "text", {"cutting_velocity": meta["max"] * 10}
+            )
+        assert values["cutting_velocity"] == meta["max"]
+        warnings = [r for r in caplog.records if "clamping" in r.getMessage()]
+        assert len(warnings) == 1
+
+    def test_a_class_keyed_override_warns_once_per_class(
+        self, repo_config: JobConfig, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Two bad class values are two declarations, so two warnings."""
+        meta = _meta(repo_config, "cutting_velocity")
+        caplog.clear()
+        with caplog.at_level(logging.WARNING):
+            normalize_tool_options(
+                {"cutting_velocity": {"text": meta["max"] * 10, "borders_holes": 0}},
+                metadata=_options(repo_config),
+            )
+        assert len([r for r in caplog.records if "clamping" in r.getMessage()]) == 2
+
+
+class TestHeadersWithPlateAndLabelOverrides:
+    """The override reaches the HPGL the machine reads."""
+
+    def test_the_override_replaces_the_job_value_in_one_class(self, repo_config: JobConfig) -> None:
+        job = _job(cutting_velocity=1.5)
+        overrides = {"cutting_velocity": {"borders_holes": 0.5}}
+        bh = "\n".join(generate_tool_option_headers(job, repo_config, "borders_holes", overrides))
+        text = "\n".join(generate_tool_option_headers(job, repo_config, "text", overrides))
+        assert _expected(repo_config, "cutting_velocity", 0.5) in bh
+        assert _expected(repo_config, "cutting_velocity", 1.5) in text
+
+    def test_a_plate_only_run_emits_the_defaults_plus_the_override(
+        self, repo_config: JobConfig
+    ) -> None:
+        headers = generate_tool_option_headers(None, repo_config, "text", {"dwell_time": 40})
+        joined = "\n".join(headers)
+        assert _expected(repo_config, "dwell_time", 40) in joined
+        assert _expected(repo_config, "spindle_speed", _default(repo_config, "spindle_speed")) in (
+            joined
+        )
+
+    def test_prepending_needs_no_job_spec(self, repo_config: JobConfig) -> None:
+        """A jobset member's file carries the PLATE's block on top of its own."""
+        content = "IN;PA;SP1;PU0,0;PD10,10;\n"
+        result = prepend_tool_option_headers(
+            content, None, repo_config, "borders_holes", {"cutting_velocity": 0.5}
+        )
+        # The headers go between IN; and PA;, the geometry is untouched.
+        assert _expected(repo_config, "cutting_velocity", 0.5) in result
+        assert result.endswith("PA;SP1;PU0,0;PD10,10;\n")
+        assert result.startswith("IN;")
+
+    def test_no_override_is_the_baseline_header(self, repo_config: JobConfig) -> None:
+        """The no-declaration path is byte-identical to passing nothing at all."""
+        job = _job(cutting_velocity=1.5)
+        assert generate_tool_option_headers(job, repo_config, "text", {}) == (
+            generate_tool_option_headers(job, repo_config, "text")
+        )
+
+
+class TestDeclarationsInSpecs:
+    """Plates and labels declare tool options the way jobs do."""
+
+    def test_a_plate_declares_its_block(self) -> None:
+        plate = PlateSpec(id="p1", width=6.0, height=4.0, tool_options={"cutting_velocity": 0.5})
+        assert plate.tool_options == {"cutting_velocity": 0.5}
+
+    def test_a_label_declares_its_block(self) -> None:
+        label = LabelSpec(
+            id="lbl",
+            width=2.0,
+            height=1.0,
+            content=[ContentEntry(text="X")],
+            tool_options={"cutting_velocity": {"borders_holes": 0.5}},
+        )
+        assert label.tool_options == {"cutting_velocity": {"borders_holes": 0.5}}
+
+    def test_a_plate_rejects_a_non_declaration(self) -> None:
+        with pytest.raises(Exception, match="unknown cutter class"):
+            PlateSpec(id="p1", width=6.0, height=4.0, tool_options={"cutting_velocity": {"all": 1}})
+
+    def test_a_plate_rejects_an_unknown_field(self) -> None:
+        """The plate tier forbids typos, like every other plate key."""
+        with pytest.raises(Exception, match="tool_option"):
+            PlateSpec.model_validate(
+                {"id": "p1", "width": 6.0, "height": 4.0, "tool_option": {"cutting_velocity": 0.5}}
+            )
+
+    def test_resolution_normalizes_the_label_block(self) -> None:
+        """A label's declaration is per-class form by the time it packs."""
+        job = JobSpec(
+            name="J",
+            width=6.0,
+            height=4.0,
+            labels=[
+                LabelSpec(
+                    id="lbl",
+                    width=2.0,
+                    height=1.0,
+                    content=[ContentEntry(text="X")],
+                    tool_options={"cutting_velocity": {"borders_holes": 0.5}},
+                )
+            ],
+        )
+        resolved = resolve_job_spec(job)
+        assert resolved[0].tool_options == {"cutting_velocity": {"borders_holes": 0.5}}
+
+    def test_the_job_tier_is_not_stamped_on_labels(self) -> None:
+        """The job's block reaches files through the header resolver, not labels.
+
+        Stamping it on every label would make a label's signature non-empty and
+        split every plate on a single job-wide override.
+        """
+        job = JobSpec(
+            name="J",
+            width=6.0,
+            height=4.0,
+            tool_options={"cutting_velocity": 1.0},
+            labels=[
+                LabelSpec(id="lbl", width=2.0, height=1.0, content=[ContentEntry(text="X")]),
+            ],
+        )
+        assert resolve_job_spec(job)[0].tool_options is None
+
+    def test_a_plate_declaration_survives_yaml(self, tmp_path: Path) -> None:
+        """The whole cascade is declarable in a job spec file."""
+        spec = tmp_path / "spec.yaml"
+        spec.write_text(
+            "job:\n"
+            "  name: Plate Tools\n"
+            "  plates:\n"
+            "    - id: p1\n"
+            "      width: 6.0\n"
+            "      height: 4.0\n"
+            "      tool_options:\n"
+            "        cutting_velocity:\n"
+            "          borders_holes: 0.5\n"
+            "  labels:\n"
+            "    - id: lbl\n"
+            "      width: 2.0\n"
+            "      height: 1.0\n"
+            "      content:\n"
+            "        - text: X\n",
+            encoding="utf-8",
+        )
+        job = parse_yaml(spec)
+        assert job.plates is not None
+        assert job.plates[0].tool_options == {"cutting_velocity": {"borders_holes": 0.5}}
 
 
 if __name__ == "__main__":

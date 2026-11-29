@@ -58,6 +58,10 @@ from plt_optimizer.generate.schema import (
     TextLine,
     ToolpathOverflowPolicy,
 )
+from plt_optimizer.generate.tool_options import (
+    ToolOptionBlock,
+    normalize_tool_options,
+)
 from plt_optimizer.generate.toolpath import (
     DEFAULT_TOOLPATH_ROTATION,
     DEFAULT_TOOLPATH_SCALE,
@@ -2631,6 +2635,19 @@ class ResolvedLabel:
             `None` (the default) means unset: the label groups with the
             job-level material, and a job without materials packs exactly
             like a single material group.
+        tool_options: Tool options (HPGL header commands) this label declares,
+            normalized to per-cutter-class form: `{option: {class: value}}`
+            with class in `text` / `borders_holes` (from the label's own
+            `tool_options`; unlike `material` the job tier is deliberately NOT
+            merged in, because the job block is a header default the resolver
+            already applies to every plate, while this block is the *deviation*
+            from that baseline). Labels whose declared blocks differ pack onto
+            separate plates for the same reason materials do: a plate engraves
+            with exactly one set of header commands. `None` / `{}` (the
+            default) declares nothing and packs with the job baseline. Values
+            are not range-clamped here (resolution runs without the job-config
+            registry); the header resolver clamps, so an out-of-range
+            declaration only ever splits a plate by its raw spelling.
         use_baseline_spacing: Stack this label's text lines by
             baseline-to-baseline pitch (`nominal_text_height +
             line_spacing`) instead of by rendered ink box (from the
@@ -2737,6 +2754,7 @@ class ResolvedLabel:
     plate_id: Optional[str] = None
     order: Optional[int] = None
     material: Optional[str] = None
+    tool_options: Optional[ToolOptionBlock] = None
     use_baseline_spacing: bool = DEFAULT_USE_BASELINE_SPACING
     v_center_by_content: bool = DEFAULT_V_CENTER_BY_CONTENT
     auto_descending_character_adjustment: bool = DEFAULT_AUTO_DESCENDING_CHARACTER_ADJUSTMENT
@@ -6459,6 +6477,17 @@ def _resolve_label(
         label_input.material if label_input.material is not None else job.material
     )
 
+    # Tool options (header commands) this label declares. Normalized to
+    # per-cutter-class form, and NOT cascaded with the job block on purpose:
+    # `job.tool_options` reaches every plate through the header resolver, so
+    # merging it in here would give every label the same block, defeat the
+    # plate split, and make every plate title report the job-wide setting.
+    # No job-config registry is available at resolution, so values are
+    # unclamped here; `resolve_tool_option_values` clamps at emission.
+    label_tool_options: Optional[ToolOptionBlock] = (
+        normalize_tool_options(label_input.tool_options, source="label.tool_options") or None
+    )
+
     # Baseline-to-baseline line spacing (cascades label -> job; the plate tier
     # is schema parity only, see schema.PlateSpec). Resolved at the LABEL level
     # because spacing governs the stacked block, never one line -- an
@@ -6717,6 +6746,7 @@ def _resolve_label(
         plate_id=label_plate_id,
         order=label_order,
         material=label_material,
+        tool_options=label_tool_options,
         use_baseline_spacing=label_use_baseline_spacing,
         v_center_by_content=label_v_center_by_content,
         auto_descending_character_adjustment=label_descender_adjustment,

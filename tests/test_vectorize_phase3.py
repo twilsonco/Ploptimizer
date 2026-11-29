@@ -1,5 +1,11 @@
 """Tests for Phase 3 PLT assembly and export functions."""
 
+# PEP 563 annotations: this suite declares PEP 585 builtins (``dict[str, ...]``)
+# in helper signatures, which would raise TypeError at definition time on the
+# Python 3.8 the plotter PC runs (pyrightconfig pythonVersion). Same convention
+# as the rest of the suite (tests/test_usage_stats.py, tests/test_schema.py).
+from __future__ import annotations
+
 import logging
 import re
 from pathlib import Path
@@ -637,7 +643,7 @@ class TestExportStructuralLayerSkip:
         assert all("SP1;" in content for content in result.combined_by_plate.values())
 
 
-def _cutting_segments(content: str) -> list[tuple[str, object]]:
+def _cutting_segments(content: str) -> list[tuple[object, ...]]:
     """Extract a multiset of cutting geometry from HPGL content.
 
     Pen-down line segments are normalized to unordered endpoint pairs (so
@@ -649,8 +655,10 @@ def _cutting_segments(content: str) -> list[tuple[str, object]]:
 
     Returns:
         Sorted list of ``("L", (p, q))`` / ``("A", center, sweep)`` entries.
+        Variable-length because a line entry is a 2-tuple and an arc entry a
+        3-tuple, so the honest annotation is an open-ended tuple.
     """
-    segments: list[tuple[str, object]] = []
+    segments: list[tuple[object, ...]] = []
     current: Optional[tuple[int, int]] = None
     for token in content.split(";"):
         token = token.strip()

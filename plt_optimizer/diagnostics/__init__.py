@@ -10,30 +10,38 @@ try:
 
     from plt_optimizer.diagnostics.plotter import (
         DEFAULT_FIGURE_SIZE,
+        TITLE_CHAR_WIDTH_RATIO,
         PhysicalFillLayer,
         PhysicalStrokeLayer,
         PlotterError,
         close_figure,
         create_path_diagram,
         figure_to_image,
+        max_title_chars,
         plot_physical_strokes,
         plot_plt_document,
         plot_stroke_path,
         save_figure,
+        set_title_fitted,
+        wrap_title,
     )
 
     __all__ = [
         "DEFAULT_FIGURE_SIZE",
+        "TITLE_CHAR_WIDTH_RATIO",
         "PhysicalFillLayer",
         "PhysicalStrokeLayer",
         "PlotterError",
         "close_figure",
         "create_path_diagram",
         "figure_to_image",
+        "max_title_chars",
         "plot_physical_strokes",
         "plot_plt_document",
         "plot_stroke_path",
         "save_figure",
+        "set_title_fitted",
+        "wrap_title",
     ]
 except ImportError:
     # Matplotlib not available - diagnostics plotting features unavailable

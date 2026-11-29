@@ -741,6 +741,7 @@ def _run_generate(args: argparse.Namespace) -> int:
                 combined_by_plate=export_result.combined_by_plate,
                 plt_files=export_result.plt_paths,
                 material_by_plate=export_result.material_by_plate,
+                plate_tool_options=export_result.tool_options_by_plate,
                 job_spec=job,
                 job_config=job_config,
             )
@@ -1016,6 +1017,7 @@ def _run_generate_jobset(args: argparse.Namespace) -> int:
                 combined_by_plate=export_result.combined_by_plate,
                 plt_files=export_result.plt_paths,
                 material_by_plate=export_result.material_by_plate,
+                plate_tool_options=export_result.tool_options_by_plate,
                 job_spec=batch_spec,
                 job_config=job_config,
                 job_of_label=job_of_placement(export_result, plan),

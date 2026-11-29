@@ -42,6 +42,7 @@ from plt_optimizer.generate.packing.layout import (
     _RectEntry,
 )
 from plt_optimizer.generate.schema import LayoutMode
+from plt_optimizer.generate.tool_options import ToolOptionBlock
 
 # Float-noise tolerance for fit comparisons, inches. Placements accumulate
 # cursor offsets, so an exact stack of e.g. 16 x 1.0in labels can sum to
@@ -116,6 +117,8 @@ def pack_simple_grid(
     clearances: Optional[Mapping[str, tuple[float, float]]] = None,
     material: Optional[str] = None,
     materials: Optional[Mapping[str, Optional[str]]] = None,
+    tool_options: Optional[ToolOptionBlock] = None,
+    tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
 ) -> list[PackedPlate]:
     """Grid-fill entries onto plates in strict content order.
 
@@ -143,6 +146,10 @@ def pack_simple_grid(
         material: Stock material stamped onto every produced plate.
         materials: Optional bin-id to declared-material-spelling mapping
             (falls back to ``material``).
+        tool_options: Tool-option block stamped onto every produced plate (see
+            :attr:`~plt_optimizer.generate.packing.layout.PackedPlate.tool_options`).
+        tool_options_map: Optional bin-id to plate block mapping (falls back to
+            ``tool_options``).
 
     Returns:
         The non-empty ``PackedPlate`` objects, in bin declaration order,
@@ -158,6 +165,7 @@ def pack_simple_grid(
 
     clearance_map: Mapping[str, tuple[float, float]] = clearances or {}
     material_map: Mapping[str, Optional[str]] = materials or {}
+    tool_options_by_bin: Mapping[str, Optional[ToolOptionBlock]] = tool_options_map or {}
     # Content order is the fill order, with declared ranks jumping the queue.
     remaining: list[_RectEntry] = sorted(entries, key=_placement_rank)
     plates: list[PackedPlate] = []
@@ -173,6 +181,7 @@ def pack_simple_grid(
             left_clearance=left_clearance,
             top_clearance=top_clearance,
             material=material_map.get(bin_id, material),
+            tool_options=tool_options_by_bin.get(bin_id, tool_options),
         )
 
         # `main` is the cross-axis start of the current band (column x for
