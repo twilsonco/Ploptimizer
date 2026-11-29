@@ -19,7 +19,11 @@ from plt_optimizer.generate.resolution import resolve_job_spec
 from plt_optimizer.generate.schema import parse_yaml
 from plt_optimizer.generate.tool_options import normalize_tool_options
 from plt_optimizer.generate.usage_stats import build_usage_stats
-from plt_optimizer.generate.vectorize import PerCutterExport, export_per_cutter_plts
+from plt_optimizer.generate.vectorize import (
+    PerCutterExport,
+    _parse_plt_stem,
+    export_per_cutter_plts,
+)
 
 _REPO_CONFIG_PATH = Path("job-config.json")
 _CUTTING_VELOCITY = "cutting_velocity"
@@ -300,3 +304,146 @@ class TestUsageFollowsThePlate:
         )
 
         assert "model_by_plate" not in usage["time"]
+
+
+def _text_slow(config: JobConfig) -> float:
+    """A text speed that differs from both shipped defaults (so it splits)."""
+    text_default = float(_default(config, _CUTTING_VELOCITY, "text"))
+    borders_default = float(_default(config, _CUTTING_VELOCITY, "borders_holes"))
+    value = text_default - 0.3
+    assert value != text_default and value != borders_default
+    bounds = _registry(config)[_CUTTING_VELOCITY]
+    assert float(bounds["min"]) <= value <= float(bounds["max"])
+    return value
+
+
+def _line_spec(slow: float, *, declared: bool = True) -> str:
+    """One label, two lines; the second declares its own text speed.
+
+    The scalar shorthand is the line-level spelling: a content line's strokes
+    always engrave on a text pen, so there is no cutter class to name.
+    """
+    declaration = (
+        f"          tool_options:\n            {_CUTTING_VELOCITY}: {slow}\n" if declared else ""
+    )
+    return f"""job:
+  name: Line Split
+  plates:
+    - id: one
+      width: 24.0
+      height: 12.0
+  labels:
+    - id: tag
+      count: 1
+      width: 6.0
+      height: 2.0
+      content:
+        - text: FAST
+          text_height: 0.5
+        - text: SLOW
+          text_height: 0.5
+{declaration}"""
+
+
+class TestLineLevelSplits:
+    """A content line's own tool options engrave on a pen and a PLT of their own."""
+
+    @staticmethod
+    def _txt(export: PerCutterExport) -> List[Path]:
+        """Every text file of the run (the spec has a single, material-less plate,
+        whose name carries no ``p01_`` token)."""
+        return [path for path in export.plt_paths if "_txt_" in path.name]
+
+    def test_the_slow_line_gets_its_own_text_file(
+        self, tmp_path: Path, repo_config: JobConfig
+    ) -> None:
+        """One plate, one label, two text speeds: two text files."""
+        slow = _text_slow(repo_config)
+        text_default = float(_default(repo_config, _CUTTING_VELOCITY, "text"))
+
+        export = _export(tmp_path, _line_spec(slow), repo_config)
+
+        files = self._txt(export)
+        assert len(files) == 2, [path.name for path in export.plt_paths]
+        assert sorted(str(_header_value(path)) for path in files) == sorted(
+            [f"{text_default:.2f}", f"{slow:.2f}"]
+        )
+
+    def test_the_split_file_takes_the_next_ordinal(
+        self, tmp_path: Path, repo_config: JobConfig
+    ) -> None:
+        """The second file of a cutter is ``..._txt_2_...``, not a tool token."""
+        export = _export(tmp_path, _line_spec(_text_slow(repo_config)), repo_config)
+
+        names = sorted(path.name for path in self._txt(export))
+        assert len(names) == 2
+        split = [name for name in names if "_txt_2_" in name]
+        assert split == [name for name in names if "_2" in name], names
+        assert len(split) == 1, names
+
+    def test_the_baseline_line_keeps_the_run_speed(
+        self, tmp_path: Path, repo_config: JobConfig
+    ) -> None:
+        """The declaration is per line: the untouched line keeps the cascade."""
+        text_default = float(_default(repo_config, _CUTTING_VELOCITY, "text"))
+
+        export = _export(tmp_path, _line_spec(_text_slow(repo_config)), repo_config)
+
+        baseline = [p for p in self._txt(export) if _header_value(p) == f"{text_default:.2f}"]
+        assert baseline
+        content = baseline[0].read_text(encoding="ascii", errors="replace")
+        assert "FAST" not in content  # the file is ink, not glyphs
+        # Only the declaring line's strokes left for the other file.
+        slow_file = [p for p in self._txt(export) if p not in baseline][0]
+        baseline_strokes = content.count("PU")
+        slow_strokes = slow_file.read_text(encoding="ascii", errors="replace").count("PU")
+        assert baseline_strokes > 0 and slow_strokes > 0
+
+    def test_a_line_that_restates_the_default_does_not_split(
+        self, tmp_path: Path, repo_config: JobConfig
+    ) -> None:
+        """A declaration equal to the run's value adds no pen, no file."""
+        text_default = float(_default(repo_config, _CUTTING_VELOCITY, "text"))
+
+        export = _export(tmp_path, _line_spec(text_default), repo_config)
+
+        files = self._txt(export)
+        assert len(files) == 1, [path.name for path in export.plt_paths]
+        assert _header_value(files[0]) == f"{text_default:.2f}"
+
+    def test_a_line_with_no_declaration_leaves_one_file(
+        self, tmp_path: Path, repo_config: JobConfig
+    ) -> None:
+        """No declaration anywhere: the legacy single text file per cutter."""
+        text_default = float(_default(repo_config, _CUTTING_VELOCITY, "text"))
+
+        export = _export(tmp_path, _line_spec(0.5, declared=False), repo_config)
+
+        files = self._txt(export)
+        assert len(files) == 1
+        assert _header_value(files[0]) == f"{text_default:.2f}"
+
+    def test_each_file_knows_the_block_it_engraved_with(
+        self, tmp_path: Path, repo_config: JobConfig
+    ) -> None:
+        """The per-file maps report the line's block, not the plate's."""
+        slow = _text_slow(repo_config)
+
+        export = _export(tmp_path, _line_spec(slow), repo_config)
+
+        slow_file = [p for p in self._txt(export) if _header_value(p) == f"{slow:.2f}"][0]
+        assert export.file_tool_options[slow_file] == normalize_tool_options(
+            {_CUTTING_VELOCITY: {"text": slow}}
+        )
+        assert f"{slow:g}" in export.file_tool_notes[slow_file]
+
+    def test_the_split_name_still_reads_its_cutter(
+        self, tmp_path: Path, repo_config: JobConfig
+    ) -> None:
+        """The ordinal sits after the kind, so the stem parser keeps the tool."""
+
+        export = _export(tmp_path, _line_spec(_text_slow(repo_config)), repo_config)
+
+        split = [p for p in self._txt(export) if "_txt_2_" in p.name][0]
+        assert _parse_plt_stem(split.stem).cutter == "60"
+        assert _parse_plt_stem(split.stem).kind == "txt"

@@ -70,6 +70,42 @@
 
 ### Features
 
+* **generate:** `tool_options` can be declared on a **single content line**, and the strokes it
+  changes engrave in **a file of their own**. The job that used to need a second spec: one label
+  carries a 0.25in engraving run that must cut slower than the text around it — same cutter, same
+  plate, same setup, one line slower.
+
+  ```yaml
+  labels:
+    - id: back
+      content:
+        - text: "FOREMAN:"                                  # 1.5 in/sec, the text default
+        - toolpath: filled-rect-4.75x1-0.250.plt
+          cutter_size: 0.25
+          tool_options:
+            cutting_velocity: 0.8                           # this line only
+  ```
+
+  - **Four declaration sites** — `job`, `plates[]`, a label, and now a line of its `content` — with
+    the priority **line → label → plate → job → job-config `default[text]`**. The scalar shorthand is
+    the normal line spelling: a line's strokes always engrave on a text pen, so
+    `{cutting_velocity: 0.8}` means the same as `{cutting_velocity: {text: 0.8}}`, and naming
+    `borders_holes` on a line is a validation error that says which level to put it on (borders and
+    holes are label, plate, or job level)
+  - **A line that changes the resolved commands takes its own pen and its own PLT**, because header
+    commands are written once per file: the two 0.25in lines above leave the shop with
+    `25_txt.plt` (`VS1.50`) and `25_txt_2.plt` (`VS0.80`). The second file of a cutter takes the
+    ordinal — the speed is on the proof plot's title and in the report, not in a filename — and the
+    operator runs both with the same cutter, in either order
+  - **Restating a default is not a declaration**, the rule already used for plates: a line that
+    writes the value its run already uses keeps the shared pen, so it adds no file. A job with no
+    line-level declaration writes byte-identical PLTs, on identical pens
+  - **Layout is unaffected** — a tool option changes no cutter and no glyph size, so the line's box
+    is measured exactly as before and labels carrying different line options share plates freely
+  - Pins: `tests/test_tool_options_export.py::TestLineLevelSplits` (the split, the ordinal, the ink
+    that follows the pen, restated defaults, the per-file block), plus the line-level schema and
+    cascade cases in `tests/test_tool_options.py`
+
 * **generate:** `tool_options` can be **targeted at one cutter class** and **declared per plate
   and per label**. The job the shop keeps asking for — "run the borders and holes slower, leave the
   text alone" — is one line, on one plate, with no file juggling:

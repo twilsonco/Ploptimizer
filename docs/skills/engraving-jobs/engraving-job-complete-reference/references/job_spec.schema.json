@@ -751,6 +751,20 @@
           "title": "New Line",
           "type": "boolean"
         },
+        "tool_options": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Engraver header commands for THIS LINE's strokes, e.g. `{cutting_velocity: 0.8}` or the equivalent `{cutting_velocity: {text: 0.8}}`. Cascade: the line overrides the label, the plate, the job, then the `job-config.json` default of the same option, and the option's `min`/`max` range clamps an out-of-range value with a warning. A line's strokes always engrave on a text pen, so the per-cutter-class form may name only `text`; `borders_holes` is rejected (borders and holes are set at the label, plate, or job level). Strokes whose resolved commands differ from the rest of their cutter's text engrave on their own pen and export to their own PLT file (`25_txt.plt`, `25_txt_2.plt`) so the operator can run that file with the slower setup. Layout is unaffected: the option changes no cutter and no glyph size, and labels with different line options may share a plate.",
+          "title": "Tool Options"
+        },
         "itemize": {
           "anyOf": [
             {
@@ -5579,6 +5593,20 @@
           "description": "Force this line to begin on its own line. When `True`, the line starts a new `optimize_line_content` reflow group: the lines that follow it reflow with it rather than with the lines above it, so the group's words fill the lines from this one downward. The flag has no effect unless this line also enables `optimize_line_content`. Line-level only: it is not inherited from the label or the job, and `job-config.json` has no counterpart.",
           "title": "New Line",
           "type": "boolean"
+        },
+        "tool_options": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Engraver header commands for THIS LINE's strokes, e.g. `{cutting_velocity: 0.8}` or the equivalent `{cutting_velocity: {text: 0.8}}`. Cascade: the line overrides the label, the plate, the job, then the `job-config.json` default of the same option, and the option's `min`/`max` range clamps an out-of-range value with a warning. A line's strokes always engrave on a text pen, so the per-cutter-class form may name only `text`; `borders_holes` is rejected (borders and holes are set at the label, plate, or job level). Strokes whose resolved commands differ from the rest of their cutter's text engrave on their own pen and export to their own PLT file (`25_txt.plt`, `25_txt_2.plt`) so the operator can run that file with the slower setup. Layout is unaffected: the option changes no cutter and no glyph size, and labels with different line options may share a plate.",
+          "title": "Tool Options"
         }
       },
       "required": [

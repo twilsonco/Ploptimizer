@@ -81,6 +81,7 @@ from plt_optimizer.generate.resolution import (
     DEFAULT_BOUNDARY_HOLE_CUTTER,
     ResolvedLabel,
     build_cutter_pen_map,
+    build_tool_option_pens,
 )
 from plt_optimizer.generate.schema import (
     DEFAULT_LAYOUT_MODE,
@@ -92,7 +93,11 @@ from plt_optimizer.generate.schema import (
     material_key,
 )
 from plt_optimizer.generate.tool_options import (
+    TEXT_CLASS,
+    ToolSignature,
     format_tool_option_note,
+    merge_tool_option_blocks,
+    resolve_tool_option_values,
 )
 from plt_optimizer.utils.logging import TextLogger
 from plt_optimizer.utils.stage_timing import StageTimings, stage_timer
@@ -1190,6 +1195,7 @@ def _text_buckets(
     job_config: Optional[JobConfig],
     per_owner: Optional[Mapping[str, str]] = None,
     plate_tool_options: Optional[ToolOptionBlock] = None,
+    tool_deltas: Optional[Mapping[int, ToolSignature]] = None,
 ) -> List[_LayerBucket]:
     """Group one plate's text strokes into files by (pen, header block).
 
@@ -1216,12 +1222,19 @@ def _text_buckets(
         plate_tool_options: The plate's tool-option block (its labels winning
             over the plate's own declaration), which beats every member spec in
             the header the files carry. ``None`` = the job baseline alone.
+        tool_deltas: ``pen ->`` the header commands a content line declared for
+            the strokes on that pen (see
+            :func:`plt_optimizer.generate.resolution.build_tool_option_pens`).
+            A tool pen's file carries the plate's text block with these values
+            on top, which is the line's cascade in full; the base pens carry the
+            plate's block alone. ``None``/empty = no line declared anything.
 
     Returns:
         One bucket per (pen, header block), in ascending pen order.
     """
     content_map = per_owner or {}
     text_block = _class_tool_block(plate_tool_options, "text")
+    deltas = tool_deltas or {}
     grouped: dict[tuple[int, Tuple[str, ...]], tuple[Optional[JobSpec], List[str]]] = {}
     for pen_id in sorted(layer_by_pen):
         for owner in owners:
@@ -1237,6 +1250,14 @@ def _text_buckets(
     buckets: List[_LayerBucket] = []
     for (pen_id, _signature), (spec, bucket_owners) in grouped.items():
         cutter, _color = layer_by_pen[pen_id]
+        pen_deltas = deltas.get(pen_id)
+        pen_block = text_block
+        if pen_deltas:
+            # The line's own values win over the plate's for the options it
+            # names; every other option keeps the plate's (or the job's) value.
+            pen_block = merge_tool_option_blocks(
+                {name: {TEXT_CLASS: value} for name, value in pen_deltas}, text_block
+            )
         buckets.append(
             _LayerBucket(
                 kind="txt",
@@ -1245,7 +1266,7 @@ def _text_buckets(
                 cutter=cutter,
                 width=pen_widths.get(pen_id, cutter),
                 spec=spec,
-                tool_block=text_block,
+                tool_block=pen_block,
             )
         )
     return buckets
@@ -1665,6 +1686,29 @@ def export_per_cutter_plts(
     )
     layer_by_pen = {pen: layer for layer, pen in pen_map.items()}
 
+    # A content line that declares its own ``tool_options`` engraves on a pen of
+    # its own, because a PLT file carries its header commands once: the strokes
+    # that need a different speed cannot share a file with the ones that do not.
+    # The baseline a line is measured against is its label's cascade (label ->
+    # job -> job-config), the value the run would engrave without the line; a
+    # line that restates it keeps the shared pen. The plate's own block is
+    # applied UNDER the line's when the file is written, so a plate that later
+    # agrees with a line costs at most one extra file -- never a wrong speed.
+    tool_pens, tool_deltas_by_pen = build_tool_option_pens(
+        resolved_labels,
+        pen_map,
+        {
+            label.id: resolve_tool_option_values(job_spec, job_config, "text", label.tool_options)
+            for label in resolved_labels
+        },
+    )
+    if tool_pens:
+        for tool_key, tool_pen in tool_pens.items():
+            # ``tool_key[2]`` is the (cutter, color) layer the line draws on: the
+            # tool pen is a second pen for that layer, so its stroke width and
+            # proof color come from the same place as the base pen's.
+            layer_by_pen[tool_pen] = tool_key[2]
+
     # Job-level boundary/hole cutter (all labels share the job-resolved
     # value; fall back to the default for content-less jobs).
     hole_cutter = max(
@@ -1713,6 +1757,7 @@ def export_per_cutter_plts(
             resolved_labels,
             provided_plates,
             pen_map=pen_map,
+            tool_pens=tool_pens or None,
             allow_rotation=allow_rotation,
             layout=layout,
             default_plate_size=default_plate_size,
@@ -1931,7 +1976,16 @@ def export_per_cutter_plts(
             job_config=job_config,
             per_owner=per_owner,
             plate_tool_options=plate_tools,
+            tool_deltas=tool_deltas_by_pen,
         )
+        # Two text files of the same (cutter, color) layer collide -- a
+        # tool-option split does exactly that -- and the later one then takes an
+        # ordinal after the layer kind: ``60_txt_job.plt``, ``60_txt_2_job.plt``.
+        # Placed after the kind (where the stem parser reads the job id) it
+        # leaves every file's cutter and kind parsable, and a name that does not
+        # collide -- a cutter's own color layer, a jobset's per-job token --
+        # keeps its historical spelling exactly.
+        used_text_stems: set[str] = set()
         _warn_split_layers([*bh_buckets, *text_buckets], plate_str=plate_str, logger=logger)
         for bucket in bh_buckets:
             # A bucket covering the whole plate reuses the assembly above (no
@@ -2008,7 +2062,18 @@ def export_per_cutter_plts(
                     continue
                 cutter, text_color = layer_by_pen[pen_id]
                 layer_tag = _format_text_layer(cutter, text_color)
-                text_tag = _bucket_tag(text_bucket.owners, plate_str, f"text {layer_tag}")
+                text_token = _bucket_job_id(text_bucket, job_id, provenance)
+                stem = f"{prefix}{layer_tag}_txt_{text_token}"
+                ordinal = 1
+                while stem in used_text_stems:
+                    ordinal += 1
+                    stem = f"{prefix}{layer_tag}_txt_{ordinal}_{text_token}"
+                used_text_stems.add(stem)
+                text_tag = _bucket_tag(
+                    text_bucket.owners,
+                    plate_str,
+                    f"text {layer_tag}" + ("" if ordinal == 1 else f" #{ordinal}"),
+                )
                 written_content: Optional[str] = None
                 if optimize and strategy_factory is not None:
                     with stage_timer("optimize_layer", _LOG, timings=stage_timings):
@@ -2053,8 +2118,7 @@ def export_per_cutter_plts(
                         text_bucket.tool_block,
                     )
 
-                text_token = _bucket_job_id(text_bucket, job_id, provenance)
-                text_path = plt_dir / f"{prefix}{layer_tag}_txt_{text_token}.plt"
+                text_path = plt_dir / f"{stem}.plt"
                 # Plotter-controller cap (see the structural write above).
                 text_path = ensure_plot_filename_length(text_path, _LOG)
                 _write_plt(text_path, written_content)

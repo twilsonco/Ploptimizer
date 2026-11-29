@@ -63,6 +63,7 @@ from plt_optimizer.generate.schema import (
 from plt_optimizer.generate.tool_options import (
     ToolOptionBlock,
     ToolOptionKey,
+    ToolPenKey,
     merge_tool_option_blocks,
     normalize_tool_options,
     tool_options_key,
@@ -221,6 +222,7 @@ PACK_CONFIGS_COLUMNS: Tuple[Tuple[type[Any], Callable[..., Any]], ...] = (
 def _render_labels_cache(
     resolved_labels: list[ResolvedLabel],
     pen_map: Optional[dict[tuple[float, str], int]] = None,
+    tool_pens: Optional[Mapping[ToolPenKey, int]] = None,
 ) -> dict[str, RenderedLabel]:
     """Render all unique labels and cache by ID.
 
@@ -234,6 +236,10 @@ def _render_labels_cache(
             :func:`plt_optimizer.generate.resolution.build_cutter_pen_map`).
             Passed through to :func:`render_label_to_plt`; ``None`` keeps
             all text on the historical single text pen.
+        tool_pens: Optional per-line tool-option pen overrides (see
+            :func:`plt_optimizer.generate.resolution.build_tool_option_pens`),
+            passed through to :func:`render_label_to_plt` so a content line
+            that declares its own ``tool_options`` renders on its own pen.
 
     Returns:
         Dictionary mapping label ID to RenderedLabel.
@@ -241,7 +247,9 @@ def _render_labels_cache(
     rendered_cache: dict[str, RenderedLabel] = {}
     for label in resolved_labels:
         if label.id not in rendered_cache:
-            rendered_cache[label.id] = render_label_to_plt(label, pen_map=pen_map)
+            rendered_cache[label.id] = render_label_to_plt(
+                label, pen_map=pen_map, tool_pens=tool_pens
+            )
     return rendered_cache
 
 
@@ -2895,6 +2903,7 @@ def generate_layout_with_bounds(
     default_plate_clearance: Optional[tuple[float, float]] = None,
     rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
     plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    tool_pens: Optional[Mapping[ToolPenKey, int]] = None,
 ) -> tuple[list[PackedPlate], dict[str, RenderedLabel]]:
     """Pack resolved labels onto plates using rendered dimensions.
 
@@ -2957,7 +2966,7 @@ def generate_layout_with_bounds(
             collisions avoidance repaired proceed with a WARNING.
     """
     # Phase 2a: Render all unique labels and cache by ID
-    rendered_labels = _render_labels_cache(resolved_labels, pen_map=pen_map)
+    rendered_labels = _render_labels_cache(resolved_labels, pen_map=pen_map, tool_pens=tool_pens)
 
     # Job-level gate: unavoidable text-hole collisions are unacceptable.
     # Repaired collisions only log WARNING at render time and proceed.

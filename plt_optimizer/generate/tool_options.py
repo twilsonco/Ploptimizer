@@ -19,7 +19,17 @@ from __future__ import annotations
 
 import logging
 import math
-from typing import TYPE_CHECKING, Any, Dict, List, Literal, Mapping, Optional, Tuple
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Dict,
+    List,
+    Literal,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 from plt_optimizer.core.units import Z_UNITS_PER_INCH
 
@@ -33,7 +43,23 @@ logger = logging.getLogger(__name__)
 #: the ``job-config.json`` dual ``default`` block uses
 #: (``{"text": ..., "borders_holes": ...}``), so a job-spec override spells a
 #: class exactly the way the shop-level default does.
-CUTTER_CLASSES: Tuple[str, ...] = ("text", "borders_holes")
+#: The text-pen class: every ``(cutter diameter, text color)`` text layer
+#: engraves with the ``text`` value of each option.
+TEXT_CLASS = "text"
+#: The structural class: the label's borders and drill holes (one layer per
+#: cutter diameter) engrave with the ``borders_holes`` value of each option.
+BORDERS_HOLES_CLASS = "borders_holes"
+CUTTER_CLASSES: Tuple[str, ...] = (TEXT_CLASS, BORDERS_HOLES_CLASS)
+
+#: A tool-option difference as sorted ``(option name, value)`` pairs: hashable,
+#: stable, and readable, so it can key a pen allocation and a file name.
+ToolSignature = Tuple[Tuple[str, Any], ...]
+
+#: Which strokes a tool-option split owns: ``(label id, content index,
+#: (cutter diameter, text color))`` to the pen those strokes must use. The
+#: renderer looks a line's strokes up by this key, so a line's tool options
+#: travel to the pen without any of the renderer's cascade machinery.
+ToolPenKey = Tuple[str, int, Tuple[float, str]]
 
 CutterClass = Literal["text", "borders_holes"]
 
@@ -63,7 +89,12 @@ def _registry_of(job_config: Optional[JobConfig]) -> Dict[str, Any]:
     return job_config.defaults.tool_options
 
 
-def validate_tool_options_shape(value: Any, *, source: str = "tool_options") -> Any:
+def validate_tool_options_shape(
+    value: Any,
+    *,
+    source: str = "tool_options",
+    classes: Sequence[str] = CUTTER_CLASSES,
+) -> Any:
     """Validate the shape of a declared ``tool_options`` mapping.
 
     Accepted per option key: a scalar (``int`` / ``float`` / ``bool``) that
@@ -76,6 +107,10 @@ def validate_tool_options_shape(value: Any, *, source: str = "tool_options") -> 
         value: The raw mapping from a job, plate, or label (``None`` and empty
             mappings pass through).
         source: Field name quoted in the raised message.
+        classes: Cutter classes the mapping may name. Job, plate and label
+            blocks accept every class; a content line's strokes always engrave
+            on a text pen, so a line block passes ``("text",)`` and naming
+            ``borders_holes`` is rejected as a silent no-op.
 
     Returns:
         The mapping unchanged, for Pydantic to keep validating.
@@ -89,19 +124,27 @@ def validate_tool_options_shape(value: Any, *, source: str = "tool_options") -> 
     if not isinstance(value, Mapping):
         raise ValueError(f"{source} must be a mapping of option name to value")
 
-    classes = ", ".join(CUTTER_CLASSES)
+    allowed = ", ".join(classes)
+    line_only = len(classes) == 1
     for option_key, raw in value.items():
         if isinstance(raw, Mapping):
             if not raw:
                 raise ValueError(
                     f"{source}.{option_key}: a per-cutter-class mapping needs at "
-                    f"least one of {classes}"
+                    f"least one of {allowed}"
                 )
-            unknown = sorted(str(key) for key in raw if key not in CUTTER_CLASSES)
+            unknown = sorted(str(key) for key in raw if key not in classes)
             if unknown:
+                detail = (
+                    " - a content line's strokes engrave on a text pen, so a line "
+                    "can only set the text speed of its own cutter; borders and "
+                    "holes are set at the label, plate, or job level"
+                    if line_only
+                    else ""
+                )
                 raise ValueError(
                     f"{source}.{option_key}: unknown cutter class(es) "
-                    f"{', '.join(unknown)}; expected any of {classes}"
+                    f"{', '.join(unknown)}; expected any of {allowed}{detail}"
                 )
             for cutter_class, class_value in raw.items():
                 if isinstance(class_value, (Mapping, list, tuple, set)):
@@ -110,9 +153,70 @@ def validate_tool_options_shape(value: Any, *, source: str = "tool_options") -> 
                     )
         elif isinstance(raw, (list, tuple, set)):
             raise ValueError(
-                f"{source}.{option_key}: expected a number, a boolean, or a mapping of {classes}"
+                f"{source}.{option_key}: expected a number, a boolean, or a mapping of {allowed}"
             )
     return value
+
+
+def declared_class_values(
+    declared: Optional[Mapping[str, Any]], cutter_class: str
+) -> Dict[str, Any]:
+    """Read the values a declared block sets for one cutter class.
+
+    Args:
+        declared: A declared ``tool_options`` mapping (a scalar per option, a
+            class-keyed mapping, or ``None`` when nothing was declared).
+        cutter_class: ``"text"`` or ``"borders_holes"``.
+
+    Returns:
+        Option name to the value that block sets for this class, in the
+        declaration's own (unclamped, uncascaded) spelling. A class-keyed
+        mapping that names only the other class contributes nothing, and
+        neither does a mapping that omits an option — the cascade and the
+        job-config default stay in charge for it.
+    """
+    if not declared:
+        return {}
+    values: Dict[str, Any] = {}
+    for name, raw in declared.items():
+        stated, value = _class_value(raw, cutter_class)
+        if stated:
+            values[str(name)] = value
+    return values
+
+
+def tool_delta_signature(
+    declared: Mapping[str, Any],
+    base_values: Mapping[str, Any],
+) -> ToolSignature:
+    """The declared values that differ from the values the run would use anyway.
+
+    A line that restates its label's speed changes nothing, so it engraves on
+    the shared pen; a line that changes one engraves on its own. Comparison is
+    on the normalized value, so ``1`` and ``1.0`` are the same speed.
+
+    Args:
+        declared: The line's declared values for its class
+            (:func:`declared_class_values`).
+        base_values: The values the run resolves for that class without the
+            line's own declaration (label -> plate -> job -> job-config).
+
+    Returns:
+        Sorted ``(name, value)`` pairs of the declared options whose value
+        differs from ``base_values``. Empty when the declaration is a no-op.
+    """
+    delta: List[Tuple[str, Any]] = []
+    for name, value in declared.items():
+        base = base_values.get(name)
+        if isinstance(value, bool) or isinstance(base, bool):
+            differs = value is not base
+        elif isinstance(value, (int, float)) and isinstance(base, (int, float)):
+            differs = not math.isclose(float(value), float(base), rel_tol=1e-9, abs_tol=1e-12)
+        else:
+            differs = value != base
+        if differs:
+            delta.append((name, value))
+    return tuple(sorted(delta))
 
 
 def _class_value(raw: Any, cutter_class: str) -> Tuple[bool, Any]:

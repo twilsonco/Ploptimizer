@@ -146,6 +146,7 @@ from plt_optimizer.generate.text_geometry import (
     TextSegment,
     block_from_linecollection,
 )
+from plt_optimizer.generate.tool_options import ToolPenKey
 from plt_optimizer.generate.underline import runs_from_flags, underline_segments
 
 logger = logging.getLogger(__name__)
@@ -604,6 +605,7 @@ def render_label_to_plt(
     *,
     check_glyph_coverage: bool = True,
     collision_avoidance: bool = True,
+    tool_pens: Optional[Mapping[ToolPenKey, int]] = None,
 ) -> RenderedLabel:
     """Render a label independently to HPGL format and extract bounds.
 
@@ -748,6 +750,7 @@ def render_label_to_plt(
     rendered, line_entries = _render_label_once(
         label,
         pen_map=pen_map,
+        tool_pens=tool_pens,
         check_glyph_coverage=check_glyph_coverage,
         line_block_cache=line_block_cache,
     )
@@ -791,6 +794,7 @@ def render_label_to_plt(
         flushed_rendered, flushed_entries = _render_label_once(
             flushed_label,
             pen_map=pen_map,
+            tool_pens=tool_pens,
             check_glyph_coverage=check_glyph_coverage,
             line_block_cache=line_block_cache,
         )
@@ -855,6 +859,7 @@ def render_label_to_plt(
             spread_rendered, spread_entries = _render_label_once(
                 spread_label,
                 pen_map=pen_map,
+                tool_pens=tool_pens,
                 check_glyph_coverage=check_glyph_coverage,
                 line_block_cache=line_block_cache,
             )
@@ -876,6 +881,7 @@ def render_label_to_plt(
             resolved_rendered, resolved_entries = _render_label_once(
                 margin_label,
                 pen_map=pen_map,
+                tool_pens=tool_pens,
                 check_glyph_coverage=check_glyph_coverage,
                 line_block_cache=line_block_cache,
             )
@@ -926,6 +932,7 @@ def render_label_to_plt(
             shift_rendered, shift_entries = _render_label_once(
                 shift_label,
                 pen_map=pen_map,
+                tool_pens=tool_pens,
                 check_glyph_coverage=check_glyph_coverage,
                 line_block_cache=line_block_cache,
             )
@@ -961,6 +968,7 @@ def render_label_to_plt(
             packed_rendered, packed_entries = _render_label_once(
                 spacing_label,
                 pen_map=pen_map,
+                tool_pens=tool_pens,
                 check_glyph_coverage=check_glyph_coverage,
                 line_block_cache=line_block_cache,
             )
@@ -1008,6 +1016,7 @@ def render_label_to_plt(
             edge_rendered, edge_entries = _render_label_once(
                 edge_label,
                 pen_map=pen_map,
+                tool_pens=tool_pens,
                 check_glyph_coverage=check_glyph_coverage,
                 line_block_cache=line_block_cache,
             )
@@ -1043,6 +1052,7 @@ def render_label_to_plt(
             resolved_rendered, resolved_line_entries = _render_label_once(
                 compressed_label,
                 pen_map=pen_map,
+                tool_pens=tool_pens,
                 check_glyph_coverage=check_glyph_coverage,
                 line_block_cache=line_block_cache,
             )
@@ -1132,6 +1142,7 @@ def _render_label_once(
     *,
     check_glyph_coverage: bool = True,
     line_block_cache: Optional[_LineBlockCache] = None,
+    tool_pens: Optional[Mapping[ToolPenKey, int]] = None,
 ) -> Tuple[RenderedLabel, List[_LineEntry]]:
     """Render a single label to PLT without collision resolution.
 
@@ -1164,6 +1175,7 @@ def _render_label_once(
         descender_fixes=descender_fixes,
         band_center_offset=band_center_offset,
         line_block_cache=line_block_cache,
+        tool_pens=tool_pens,
     )
 
     # Render boundary as native HPGL to keep it as one continuous polyline
@@ -8081,6 +8093,7 @@ def _render_text_lines_by_pen(
     descender_fixes: Optional[List[DescenderFix]] = None,
     band_center_offset: Optional[List[float]] = None,
     line_block_cache: Optional[_LineBlockCache] = None,
+    tool_pens: Optional[Mapping[ToolPenKey, int]] = None,
 ) -> Tuple[dict[int, Tuple[TextBlock, ...]], List[_LineEntry], List[TextChunkRecord]]:
     """Render text lines grouped onto per-cutter pen layers.
 
@@ -8175,6 +8188,11 @@ def _render_text_lines_by_pen(
             pen = LAYER_TEXT
             if pen_map is not None and line_content is not None:
                 pen = pen_map.get(half_layer, LAYER_TEXT)
+            # A line that declares its own tool options engraves on the pen
+            # allocated for that delta (see build_tool_option_pens), so its
+            # strokes reach a PLT file whose header carries them.
+            if tool_pens is not None:
+                pen = tool_pens.get((label.id, line_index, half_layer), pen)
             pens.setdefault(pen, []).append(half_block)
 
             if half_words is not None:

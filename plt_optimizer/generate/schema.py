@@ -37,7 +37,7 @@ from plt_optimizer.generate.font_registry import (
     DEFAULT_FONT_NAME,
     normalize_font_name,
 )
-from plt_optimizer.generate.tool_options import validate_tool_options_shape
+from plt_optimizer.generate.tool_options import TEXT_CLASS, validate_tool_options_shape
 
 logger = logging.getLogger(__name__)
 
@@ -1871,6 +1871,47 @@ class TextLine(TextAttributes):
             "the label or the job, and `job-config.json` has no counterpart."
         ),
     )
+    tool_options: Optional[dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "Engraver header commands for THIS LINE's strokes, e.g. "
+            "`{cutting_velocity: 0.8}` or the equivalent "
+            "`{cutting_velocity: {text: 0.8}}`. Cascade: the line overrides "
+            "the label, the plate, the job, then the `job-config.json` default "
+            "of the same option, and the option's `min`/`max` range clamps an "
+            "out-of-range value with a warning. A line's strokes always "
+            "engrave on a text pen, so the per-cutter-class form may name only "
+            "`text`; `borders_holes` is rejected (borders and holes are set at "
+            "the label, plate, or job level). Strokes whose resolved commands "
+            "differ from the rest of their cutter's text engrave on their own "
+            "pen and export to their own PLT file (`25_txt.plt`, `25_txt_2.plt`) "
+            "so the operator can run that file with the slower setup. Layout is "
+            "unaffected: the option changes no cutter and no glyph size, and "
+            "labels with different line options may share a plate."
+        ),
+    )
+
+    @field_validator("tool_options", mode="before")
+    @classmethod
+    def _validate_tool_options(cls, value: Any) -> Any:
+        """Validate the shape of a line's ``tool_options`` block.
+
+        Args:
+            value: The raw declared mapping.
+
+        Returns:
+            The validated mapping, unchanged.
+
+        Raises:
+            ValueError: A key is not a configured option, a value is not a
+                scalar, or the mapping names `borders_holes`, which a line
+                cannot reach.
+        """
+        return validate_tool_options_shape(
+            value,
+            source="content line tool_options",
+            classes=(TEXT_CLASS,),
+        )
 
 
 class ListAttributes(TextAttributes):

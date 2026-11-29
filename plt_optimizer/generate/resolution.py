@@ -29,7 +29,18 @@ import uuid
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence, Tuple, TypeVar, Union
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    TypeVar,
+    Union,
+)
 
 from plt_optimizer.core.units import HPGL_UNITS_PER_INCH
 from plt_optimizer.generate.font_registry import (
@@ -59,8 +70,13 @@ from plt_optimizer.generate.schema import (
     ToolpathOverflowPolicy,
 )
 from plt_optimizer.generate.tool_options import (
+    TEXT_CLASS,
     ToolOptionBlock,
+    ToolPenKey,
+    ToolSignature,
+    declared_class_values,
     normalize_tool_options,
+    tool_delta_signature,
 )
 from plt_optimizer.generate.toolpath import (
     DEFAULT_TOOLPATH_ROTATION,
@@ -1620,6 +1636,20 @@ class ResolvedTextLine:
     list_item: bool = False
     indent_left: float = 0.0
     list_marker_gap_fraction: float = DEFAULT_LIST_MARKER_GAP_FRACTION
+    # ``compare=False`` is load-bearing: this dataclass is the key of the
+    # collision-sequence render cache (``_LineBlockCache``) and must stay
+    # hashable, and a dict is not. The cache stores the RAW glyph geometry,
+    # which the tool block cannot affect (the pen is chosen after the lookup),
+    # so two lines that differ only in their header commands correctly share
+    # one cached render -- they differ only in which pen draws it.
+    tool_options: Mapping[str, Any] = field(default_factory=dict, compare=False)
+    """This line's own declared ``tool_options``, for the text class only, in
+    the declaration's raw spelling (no clamping, no cascade). A line's strokes
+    engrave on a text pen, so this is the one class it can reach; the export
+    step compares it against the values the run would use anyway and gives the
+    line its own pen (and its own PLT file) when the two differ. Empty (the
+    default) engraves with the label's commands."""
+
     toolpath: Optional[ToolpathGeometry] = None
     """Imported geometry of a `toolpath` item (see
     :mod:`plt_optimizer.generate.toolpath`).
@@ -5233,6 +5263,7 @@ def _resolve_toolpath_line(
         align_group_id=-1,
         list_item=False,
         toolpath=geometry,
+        tool_options=declared_class_values(line.tool_options, TEXT_CLASS),
     )
 
 
@@ -6034,6 +6065,7 @@ def _resolve_content(
                 max_h_compress=line_max_h_compress,
                 text_h_alignment=line_text_h_alignment,
                 text_color=line_text_color,
+                tool_options=declared_class_values(line.tool_options, TEXT_CLASS),
                 font=line_font,
                 space_width_fraction=line_space_width_fraction,
                 min_glyph_width_fraction=line_min_glyph_width_fraction,
@@ -6849,6 +6881,69 @@ def build_cutter_pen_map(
         # (holes) are reserved for the structural layers.
         pen_map[layer] = 1 if index == 0 else index + 3
     return pen_map
+
+
+def build_tool_option_pens(
+    resolved_labels: Sequence[ResolvedLabel],
+    pen_map: Mapping[tuple[float, str], int],
+    base_values_by_label: Mapping[str, Mapping[str, Any]],
+) -> Tuple[Dict[ToolPenKey, int], Dict[int, ToolSignature]]:
+    """Give every tool-option split its own HPGL pen.
+
+    A content line that declares ``tool_options`` engraves its own strokes with
+    its own header commands. Header commands are written once per file, so those
+    strokes cannot share a pen (and a PLT) with the strokes that use the run's
+    values: each distinct ``(layer, delta)`` pair gets a spare pen number, and
+    the export step writes the file's header from the delta.
+
+    A line that restates a value the run would use anyway (its label, plate,
+    job, or job-config default) is not a split: the delta is empty, so it keeps
+    the shared pen and the shared file.
+
+    Args:
+        resolved_labels: Labels whose lines carry :attr:`ResolvedTextLine.tool_options`.
+        pen_map: The base :func:`build_cutter_pen_map` mapping; spare pens start
+            above its highest pen (``SP2``/``SP3`` stay reserved).
+        base_values_by_label: Label id to the resolved ``text``-class values that
+            label's lines engrave with WITHOUT their own declaration.
+
+    Returns:
+        ``(tool_pens, signature_by_pen)``: ``tool_pens`` maps a
+        :data:`ToolPenKey` (label id, content index, layer) to the pen that
+        line's strokes must use, and ``signature_by_pen`` maps every allocated
+        pen back to the ``(option, value)`` pairs its file header must carry.
+        Both are empty when no line declares anything.
+    """
+    per_key: Dict[ToolPenKey, Tuple[tuple[float, str], ToolSignature]] = {}
+    for label in resolved_labels:
+        base = base_values_by_label.get(label.id, {})
+        for index, line in enumerate(label.content):
+            if not line.tool_options:
+                continue
+            signature = tool_delta_signature(line.tool_options, base)
+            if not signature:
+                continue
+            for layer in line.used_layers:
+                per_key[(label.id, index, layer)] = (layer, signature)
+
+    signature_by_pen: Dict[int, ToolSignature] = {}
+    pen_by_pair: Dict[Tuple[tuple[float, str], ToolSignature], int] = {}
+    # Spare pens start above the highest pen in use AND above the reserved
+    # structural pens: a single-layer job's only text pen is SP1, and SP2
+    # (borders) / SP3 (holes) belong to the structural layers.
+    next_pen = max(max(pen_map.values(), default=1), 3) + 1
+    # Sorted by layer then by the option NAMES only: the values are typed `Any`
+    # and two signatures that share a name always share its type, so ordering
+    # never compares values of unlike kinds.
+    for layer, signature in sorted(
+        per_key.values(), key=lambda pair: (pair[0], tuple(n for n, _v in pair[1]))
+    ):
+        pen_by_pair[(layer, signature)] = next_pen
+        signature_by_pen[next_pen] = signature
+        next_pen += 1
+
+    tool_pens = {key: pen_by_pair[pair] for key, pair in per_key.items()}
+    return tool_pens, signature_by_pen
 
 
 def resolve_job_spec(

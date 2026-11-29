@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 import pytest
+from pydantic import ValidationError
 
 from plt_optimizer.core.units import Z_UNITS_PER_INCH
 from plt_optimizer.generate.job_config import (
@@ -39,17 +40,20 @@ from plt_optimizer.generate.schema import (
 )
 from plt_optimizer.generate.tool_options import (
     CUTTER_CLASSES,
+    TEXT_CLASS,
     _clamp_float,
     _clamp_int,
     _format_bool_header,
     _format_float_header,
     _format_int_header,
+    declared_class_values,
     format_tool_option_note,
     generate_tool_option_headers,
     merge_tool_option_blocks,
     normalize_tool_options,
     prepend_tool_option_headers,
     resolve_tool_option_values,
+    tool_delta_signature,
     tool_options_key,
     validate_tool_options_shape,
 )
@@ -912,3 +916,58 @@ class TestDeclarationsInSpecs:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestLineLevelToolOptions:
+    """The line-level block: its accepted shape, its class rule, its delta."""
+
+    _OPTION = "cutting_velocity"
+
+    def test_a_line_accepts_the_scalar_shorthand(self) -> None:
+        """The shorthand is the normal line spelling: no class nesting."""
+        entry = ContentEntry(text="SLOW", tool_options={self._OPTION: 0.8})
+
+        assert entry.tool_options == {self._OPTION: 0.8}
+
+    def test_the_text_class_spelling_is_equivalent(self) -> None:
+        """``{text: 0.8}`` is the same declaration as ``0.8`` on a line."""
+        entry = ContentEntry(text="SLOW", tool_options={self._OPTION: {TEXT_CLASS: 0.8}})
+
+        assert declared_class_values(entry.tool_options or {}, TEXT_CLASS) == {self._OPTION: 0.8}
+
+    def test_borders_holes_on_a_line_is_rejected(self) -> None:
+        """A line cannot reach a borders/holes pen, so the class is refused."""
+        with pytest.raises(ValidationError, match="borders_holes"):
+            ContentEntry(text="SLOW", tool_options={self._OPTION: {"borders_holes": 0.5}})
+
+    def test_an_unknown_cutter_class_on_a_line_is_rejected(self) -> None:
+        """The only class a line can name is ``text``, and the message says so."""
+        with pytest.raises(ValidationError, match="text"):
+            ContentEntry(text="SLOW", tool_options={self._OPTION: {"speed": 0.8}})
+
+    def test_a_restatement_of_the_base_value_is_not_a_split(self) -> None:
+        """A line that writes the run's own value keeps the shared pen."""
+        declared = declared_class_values({self._OPTION: 1.5}, TEXT_CLASS)
+
+        assert tool_delta_signature(declared, {self._OPTION: 1.5}) == ()
+
+    def test_a_different_value_is_a_split(self) -> None:
+        """A line that changes a command carries it into its own signature."""
+        declared = declared_class_values({self._OPTION: 0.8}, TEXT_CLASS)
+
+        assert tool_delta_signature(declared, {self._OPTION: 1.5}) == ((self._OPTION, 0.8),)
+
+    def test_both_spellings_of_one_value_split_the_same_way(self) -> None:
+        """The shorthand and the class form are the same block, not two pens."""
+        base = {self._OPTION: 1.5}
+        scalar = declared_class_values({self._OPTION: 0.8}, TEXT_CLASS)
+        classes = declared_class_values({self._OPTION: {TEXT_CLASS: 0.8}}, TEXT_CLASS)
+
+        assert tool_delta_signature(scalar, base) == tool_delta_signature(classes, base)
+
+    def test_an_int_option_compares_without_a_float_artifact(self) -> None:
+        """``1`` and ``1.0`` are one value; ``1`` and ``2`` are not."""
+        declared = declared_class_values({"dwell_time": 1}, TEXT_CLASS)
+
+        assert tool_delta_signature(declared, {"dwell_time": 1.0}) == ()
+        assert tool_delta_signature(declared, {"dwell_time": 2}) == (("dwell_time", 1),)

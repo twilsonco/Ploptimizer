@@ -152,4 +152,10 @@
   - The image file is expected to be a raster image format such as PNG, JPEG, or BMP.
   - The image will be transformed into a relief (filled) toolpath with one or more connected components. The image must therefore have edge-detection applied, and have a uniform background color to distinguish the foreground from the background.
   - This will be a large and potentially complex operation, as it involves image processing, edge detection, and conversion to a toolpath. Development will need to take place in multiple phases in order to ensure correctness and efficiency.
-- [ ] Add material to job proof title (in parentheses next to plate name)
+- [ ] Add material to job proof title (in parentheses next to plate name)- [ ] Bill a tool-option split file at ITS rate in `usage.time`. A content line that declares its own
+  `tool_options` engraves in its own text file (`25_txt_2.plt` at, say, VS0.8) while the rest of the plate's
+  text engraves at the plate rate, and `usage.time` currently times every text file of a plate at the
+  plate's text rate -- so the split file's minutes are computed at the wrong speed (the same applies to a
+  per-label block that splits a plate). `export_per_cutter_plts` already hands `usage_stats` a per-file
+  tool-option map (`file_tool_options`); thread it into the per-file rate lookup, next to the
+  `(plt_type, tool_options_key)` rate cache on `_PlateFrame`, so each file is timed at its own values.
