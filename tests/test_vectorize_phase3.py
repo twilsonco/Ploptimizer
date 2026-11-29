@@ -1,8 +1,9 @@
 """Tests for Phase 3 PLT assembly and export functions."""
 
+import logging
 import re
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import pytest
 
@@ -12,6 +13,7 @@ from plt_optimizer.generate.packing.layout import PackedLabel, PackedPlate
 from plt_optimizer.generate.resolution import ResolvedLabel, ResolvedTextLine
 from plt_optimizer.generate.schema import parse_yaml
 from plt_optimizer.generate.vectorize import (
+    PerCutterExport,
     assemble_plt_from_rendered_labels,
     export_per_cutter_plts,
     extract_pens_from_plt_text,
@@ -839,3 +841,182 @@ class TestPlateSpaceExport:
             content = path.read_text(encoding="utf-8")
             assert content.splitlines()[:2] == ["IN;", "PA;"]
             assert content.endswith("SP;\n")
+
+
+class TestPltDirectoryCleanup:
+    """A run's ``plt/`` is its own: the previous run's sheets are removed first.
+
+    The shop tunes a label, re-runs, and carries the sheets to the plotter.
+    A merged directory makes the superseded sheet reachable, so the default
+    wipes the directory; ``clean_plt_dir=False`` (the CLI's
+    ``--keep-old-plt-dir``) keeps the historical merge behavior, and the wipe
+    is scheduled late enough that a job which cannot produce output never
+    costs the operator the sheets they already have.
+    """
+
+    RELIEF_SPEC = """job:
+  name: Cleanup Job
+  relief_engraving: true
+  relief_engraving_cutters: [0.06, 0.005]
+  plates:
+    - id: p1
+      width: 24.0
+      height: 12.0
+      left_clearance: 0.25
+      top_clearance: 0.25
+  labels:
+    - id: l1
+      count: 1
+      width: 3.0
+      height: 1.0
+      content:
+        - text: HELLO
+          text_height: 0.5
+"""
+
+    SPEC = """job:
+  name: Cleanup Job
+  plates:
+    - id: p1
+      width: 24.0
+      height: 12.0
+      left_clearance: 0.25
+      top_clearance: 0.25
+  labels:
+    - id: l1
+      count: 1
+      width: 3.0
+      height: 1.0
+      content:
+        - text: HELLO
+          text_height: 0.5
+"""
+
+    def _export(self, tmp_path: Path, spec_text: str, **kwargs: Any) -> PerCutterExport:
+        """Run the export on a one-label job into ``tmp_path/out``."""
+        from plt_optimizer.generate.resolution import resolve_job_spec
+
+        spec_file = tmp_path / "spec.yaml"
+        spec_file.write_text(spec_text, encoding="utf-8")
+        job = parse_yaml(spec_file)
+        return export_per_cutter_plts(
+            resolve_job_spec(job),
+            job.plates,
+            output_dir=tmp_path / "out",
+            job_id="j",
+            optimize=False,
+            plots=False,
+            **kwargs,
+        )
+
+    def _seed_stale_output(self, tmp_path: Path) -> Path:
+        """Drop a previous run's artifacts beside the artifacts we must keep."""
+        out = tmp_path / "out"
+        (out / "plt" / "sub").mkdir(parents=True)
+        (out / "plt" / "stale.plt").write_text("IN;SP1;PU;SP;EA;\n", encoding="utf-8")
+        (out / "plt" / "sub" / "deep.plt").write_text("IN;SP1;PU;SP;EA;\n", encoding="utf-8")
+        (out / "pdf").mkdir()
+        (out / "pdf" / "stale.pdf").write_text("proof\n", encoding="utf-8")
+        (out / "generation_report").mkdir()
+        (out / "generation_report" / "notes.txt").write_text("kept\n", encoding="utf-8")
+        return out
+
+    def test_the_run_leaves_only_its_own_sheets(self, tmp_path: Path) -> None:
+        """``plt/`` ends up exactly the set this run wrote."""
+        result = self._export(tmp_path, self.SPEC)
+        assert result.plt_paths
+        out = self._seed_stale_output(tmp_path)
+
+        result = self._export(tmp_path, self.SPEC)
+
+        written = sorted(p.name for p in (out / "plt").iterdir())
+        assert written == sorted(p.name for p in result.plt_paths)
+        assert (out / "pdf" / "stale.pdf").exists()
+        assert (out / "generation_report" / "notes.txt").exists()
+
+    def test_keep_old_plt_dir_keeps_the_merge_behavior(self, tmp_path: Path) -> None:
+        """``clean_plt_dir=False`` overwrites by name and keeps the rest."""
+        out = self._seed_stale_output(tmp_path)
+
+        result = self._export(tmp_path, self.SPEC, clean_plt_dir=False)
+
+        names = {p.name for p in (out / "plt").iterdir()}
+        assert "stale.plt" in names
+        assert {p.name for p in result.plt_paths} <= names
+        assert (out / "plt" / "sub" / "deep.plt").exists()
+
+    def test_a_missing_plt_directory_is_created(self, tmp_path: Path) -> None:
+        """The first run has nothing to delete and still gets its directory."""
+        result = self._export(tmp_path, self.SPEC)
+        assert (tmp_path / "out" / "plt").is_dir()
+        assert result.plt_paths
+
+    def test_an_unremovable_directory_does_not_fail_the_run(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A locked plt/ warns; the job that would engrave fine still runs."""
+
+        def _refuse(path: object, *args: object, **kwargs: object) -> None:
+            raise PermissionError(13, "The process cannot access the file", str(path))
+
+        # Captured on the module logger itself, not with caplog: the
+        # integration-test script sets propagate=False on the package logger,
+        # and that leaks process-wide into whichever test file runs after it,
+        # so root-level capture is order-dependent.
+        messages: list[str] = []
+
+        class _Capture(logging.Handler):
+            def emit(self, record: logging.LogRecord) -> None:
+                messages.append(record.getMessage())
+
+        handler = _Capture(level=logging.WARNING)
+        module_logger = logging.getLogger("plt_optimizer.generate.output_dirs")
+        module_logger.addHandler(handler)
+        try:
+            monkeypatch.setattr("plt_optimizer.generate.output_dirs.shutil.rmtree", _refuse)
+            out = self._seed_stale_output(tmp_path)
+
+            result = self._export(tmp_path, self.SPEC)
+        finally:
+            module_logger.removeHandler(handler)
+
+        names = {p.name for p in (out / "plt").iterdir()}
+        assert {p.name for p in result.plt_paths} <= names
+        assert not (out / "plt" / "sub" / "deep.plt").exists()
+        assert any("Could not fully clear the PLT directory" in m for m in messages), messages
+
+    def test_the_wipe_waits_for_the_layout_stage(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A job that cannot pack keeps the sheets it already has."""
+        out = self._seed_stale_output(tmp_path)
+
+        def _refuse(*args: object, **kwargs: object) -> None:
+            raise RuntimeError("packing refused")
+
+        monkeypatch.setattr(
+            "plt_optimizer.generate.packing.layout.generate_layout_with_bounds", _refuse
+        )
+
+        with pytest.raises(RuntimeError, match="packing refused"):
+            self._export(tmp_path, self.SPEC)
+
+        assert (out / "plt" / "stale.plt").exists()
+        assert (out / "plt" / "sub" / "deep.plt").exists()
+
+    def test_the_wipe_waits_for_the_relief_stage(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A relief job that dies before assembly keeps the previous sheets."""
+        out = self._seed_stale_output(tmp_path)
+
+        def _refuse(*args: object, **kwargs: object) -> None:
+            raise RuntimeError("relief refused")
+
+        monkeypatch.setattr("plt_optimizer.generate.relief.export.apply_relief_to_plates", _refuse)
+
+        with pytest.raises(RuntimeError, match="relief refused"):
+            self._export(tmp_path, self.RELIEF_SPEC)
+
+        assert (out / "plt" / "stale.plt").exists()
+        assert (out / "plt" / "sub" / "deep.plt").exists()

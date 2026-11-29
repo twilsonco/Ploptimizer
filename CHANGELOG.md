@@ -4,6 +4,31 @@
 
 ### Breaking Changes
 
+* **generate:** every run now **recreates its `plt/` output directory** — the previous run's sheets are
+  removed once this run's render, packing and relief have succeeded, so what is in `plt/` is exactly
+  what this run engraved. A label revised and re-run leaves no superseded sheet behind for the operator
+  at the plotter to pick up by mistake, and a re-run that produces fewer files (a retired label, a
+  dropped cutter, a packing change) no longer leaves the old extras beside the new ones. Applies to
+  `plt-optimizer generate` (single spec and `--jobset`), to
+  `scripts/run_integration_test.py`, and to `export_per_cutter_plts` (new `clean_plt_dir: bool = True`).
+  - **`--keep-old-plt-dir`** (CLI + the integration runner) restores the old overwrite-by-name behavior
+    for `plt/`, and is the switch for re-running one label of a batch you have already partly engraved
+  - **`pdf/` and `generation_report/` are unchanged** — only same-named files are overwritten, so a
+    proof you renamed or a note you copied in beside them survives every run
+  - **A failed run never touches the directory**: clearing happens at the export, after the work that
+    can fail has succeeded, so the last good sheets stay exactly where they are
+  - **Clearing is best-effort**: a sheet the plotter controller still holds open (Windows
+    permission error, read-only share) is a logged WARNING that lands in `report.json` `warnings[]`
+    and the run continues, writing what it can over the old files
+  - Side effects of the same rule: a pre-existing **file** where a directory is wanted
+    (`--output out/plt` used as a file prefix, where `out/plt` is a file and `out/plt.pdf` is a proof)
+    is refused for BOTH trees — the path is planned up front, so the PLT is never written on top of the
+    file that forced the PDF to `out/plt.pdf`; and `--keep-old-plt-dir` on a run whose directory could
+    not be cleared is a hard error (the sheets at the plotter are not the run's)
+  - Pins: `tests/test_output_dirs.py` (the pure path plan, the wipe, the merge mode, the refusal),
+    `tests/test_cli.py` (the flag, the `--output out/plt` refusal before any work, end-to-end wipe and
+    merge on the real pipeline), `tests/test_run_integration_report.py` (the runner plumbing)
+
 * **generate:** the job spec's `job_name` is now **`name`** (`JobSpec.name`). The field is unchanged in
   every other respect — the human-readable job display name that flows into the reports, the logs, the
   plot titles and (sanitized by `_sanitize_job_id`) the `job_id` that names every generated file — and

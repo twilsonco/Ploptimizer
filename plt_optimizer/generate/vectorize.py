@@ -52,6 +52,7 @@ from plt_optimizer.generate.label_renderer import (
     RenderedLabel,
     extract_bounds_from_plt,
 )
+from plt_optimizer.generate.output_dirs import reset_plt_dir
 from plt_optimizer.generate.packing.layout import (
     PackedPlate,
     placement_content_shift,
@@ -1315,6 +1316,7 @@ def export_per_cutter_plts(
     stage_timings: Optional[StageTimings] = None,
     layer_specs: Optional[Mapping[str, JobSpec]] = None,
     provenance: Optional[JobProvenance] = None,
+    clean_plt_dir: bool = True,
 ) -> PerCutterExport:
     """Export plates as per-cutter PLT files (and optional simple PDFs).
 
@@ -1363,7 +1365,10 @@ def export_per_cutter_plts(
       tool, not one per job. See the ``provenance`` argument.
 
     PLT files are written under ``output_dir/plt/`` and PDFs under
-    ``output_dir/pdf/``. Cutter diameters are formatted as integer
+    ``output_dir/pdf/``. By default the ``plt/`` **directory** is removed and
+    recreated (see ``clean_plt_dir``), so a run's sheet set is exactly that
+    run's output; ``pdf/`` and every other artifact is only overwritten
+    file-by-file. Cutter diameters are formatted as integer
     thousandths of an inch, unpadded (see :func:`_format_cutter`). Every
     written PLT name is capped at 39 characters including the extension
     (the plotter controller rejects longer names; see
@@ -1473,6 +1478,17 @@ def export_per_cutter_plts(
             be proofed on its own. ``None`` (the default) is the single-job
             path and produces byte-identical output to a run without this
             parameter.
+        clean_plt_dir: If True (the default), the ``plt/`` **directory** is
+            removed (best effort - see :func:`~plt_optimizer.generate.output_dirs.reset_plt_dir`) and recreated
+            immediately before this run's sheets are written, so ``plt/``
+            holds exactly this run's PLTs and a superseded sheet from the
+            previous revision cannot be picked up at the plotter. The delete
+            happens **after** render, pack, relief and collision work, so a
+            job that cannot produce output leaves the previous run's sheets
+            untouched. ``False`` (``--keep-old-plt-dir`` on the CLI) keeps the
+            historical merge behavior: same-named files are overwritten,
+            everything else in the directory survives. ``pdf/`` and
+            ``generation_report/`` are never cleared by either mode.
 
     Returns:
         A :class:`PerCutterExport` with written PLT paths, PDF paths, and
@@ -1616,9 +1632,6 @@ def export_per_cutter_plts(
             ),
         )
 
-    plt_dir = output_dir / "plt"
-    plt_dir.mkdir(parents=True, exist_ok=True)
-
     # Relief engraving stage (after render/pack, before assembly + per-cutter
     # split): relief labels' ink becomes raised islands, the label is
     # raster-filled by a cutter ladder, and the label's render is replaced
@@ -1640,6 +1653,15 @@ def export_per_cutter_plts(
             )
     for pen, width in relief_pen_widths.items():
         pen_widths[pen] = max(pen_widths.get(pen, 0.0), width)
+
+    # The PLT directory is (re)created here, once render, pack, relief and
+    # collision work have all succeeded: a job that cannot produce output
+    # never costs the operator the previous run's sheets. Clearing it first is
+    # the default so a run's sheet set is exactly that run's output.
+    plt_dir = output_dir / "plt"
+    if clean_plt_dir:
+        reset_plt_dir(plt_dir, output_dir, logger)
+    plt_dir.mkdir(parents=True, exist_ok=True)
 
     result = PerCutterExport(
         output_dir=output_dir.resolve(),

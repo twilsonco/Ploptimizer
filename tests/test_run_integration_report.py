@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import importlib.abc
 import importlib.util
+import inspect
 import json
 import logging
 import sys
@@ -553,8 +554,9 @@ class TestJobsetModeArgs:
 
     @pytest.fixture(autouse=True)
     def _plots_on(self, script: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Keep the module's plot switch True unless a test drives it."""
+        """Keep the module's plot/plt-dir switches at their defaults per test."""
         monkeypatch.setattr(script, "WRITE_PLOTS", True, raising=False)
+        monkeypatch.setattr(script, "KEEP_OLD_PLT_DIR", False, raising=False)
 
     def test_jobset_file_runs_the_batch_runner(
         self, script: Any, set_files: Path, monkeypatch: pytest.MonkeyPatch
@@ -624,6 +626,55 @@ class TestJobsetModeArgs:
         assert seen == [REPO_ROOT / "tests_deps" / "test123_spec.yaml"]
         assert script.WRITE_PLOTS is False
 
+    def test_keep_old_plt_dir_is_a_recognized_option(
+        self, script: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The flag is parsed (not refused as unknown) and reaches the report."""
+        seen: list[Any] = []
+
+        def _record(path: Any, *args: Any, **kwargs: Any) -> int:
+            seen.append(path)
+            return 0
+
+        monkeypatch.setattr(script, "_run_single_spec", _record, raising=False)
+        assert script.main(["--keep-old-plt-dir", "tests_deps/test123_spec.yaml"]) == 0
+        assert script.KEEP_OLD_PLT_DIR is True
+        assert script._report_options()["keep_old_plt_dir"] is True
+
+    def test_the_plt_directory_is_wiped_by_default(
+        self, script: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A run without the flag reports (and passes) the default wipe."""
+
+        def _record(path: Any, *args: Any, **kwargs: Any) -> int:
+            return 0
+
+        monkeypatch.setattr(script, "_run_single_spec", _record, raising=False)
+        assert script.main(["tests_deps/test123_spec.yaml"]) == 0
+        assert script.KEEP_OLD_PLT_DIR is False
+        assert script._report_options()["keep_old_plt_dir"] is False
+
+    def test_keep_old_plt_dir_reaches_the_export(self, script: Any) -> None:
+        """The flag reaches the export: runner -> phase 3 -> ``export_per_cutter_plts``.
+
+        Text-pinned like the CLI checks in this module: executing the real
+        phase-3 body to observe one keyword would load the font library and
+        leave a closed ``sys.stdout`` wrapper behind for the rest of the pytest
+        process, which is a much worse price than a source assertion.
+        """
+        phase3 = inspect.getsource(script.phase_3_vectorization_and_export)
+        assert "clean_plt_dir=clean_plt_dir," in phase3, (
+            "phase 3 no longer forwards its switch to export_per_cutter_plts"
+        )
+        signature = inspect.signature(script.phase_3_vectorization_and_export)
+        assert signature.parameters["clean_plt_dir"].default is True
+
+        for runner in (script._run_single_spec, script._run_single_jobset):
+            source = inspect.getsource(runner)
+            assert "clean_plt_dir=not KEEP_OLD_PLT_DIR" in source, (
+                f"{runner.__name__} no longer translates --keep-old-plt-dir for phase 3"
+            )
+
     def test_no_plots_returns_no_phase_4_paths(
         self, script: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -647,3 +698,4 @@ class TestJobsetModeArgs:
         assert script.main(["--help"]) == 0
         out = capsys.readouterr().out
         assert "--jobset" in out and "--no-plots" in out
+        assert "--keep-old-plt-dir" in out

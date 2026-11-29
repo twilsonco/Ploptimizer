@@ -1201,6 +1201,18 @@ validator on `TextAttributes`).
 
 ### PLT emission, filenames & write-boundary reflow
 
+- **`plt/` is a recreated directory; every other output merges.** `export_per_cutter_plts`
+  takes `clean_plt_dir: bool = True`: the PLT directory (and every per-plate PLT directory)
+  is `rmtree`d and recreated *immediately before its first write*, i.e. after render, packing
+  and relief have succeeded, so a failed run leaves the previous sheets untouched and a
+  successful one leaves no superseded sheet at the plotter. `pdf/` and the report directory
+  are never cleared (overwrite by name only); the CLI's `--keep-old-plt-dir` clears the
+  switch (see `plt_optimizer/cli/AGENTS.md`). Clearing is **best-effort**: `OSError` (a sheet
+  the plotter controller still holds open, a read-only share) is a WARNING returned in
+  `ExportRun.warnings`, never a raised error, because the toolpaths are already computed.
+  Path decisions are separated from the filesystem: `_plan_output_dir` is pure (returns the
+  PLT/PDF roots, refusing a pre-existing **file** where a directory is wanted, so
+  `--output out/plt` is rejected for both trees), `_prepare_plt_dir` deletes and creates.
 - `export_per_cutter_plts` writes one text file per `(cutter, color)` pen; colored layers
   gain their 1-letter suffix (`40_m_txt_<job>.plt`), colorless jobs keep the plain
   cutter-first names, and the `bh` structural file is never tagged. The cutter token is the

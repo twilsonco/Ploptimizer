@@ -389,3 +389,25 @@ def isolate_logger_level() -> Any:
         logger.setLevel(saved_level)
         for handler, level in saved_handler_levels:
             handler.setLevel(level)
+
+
+@pytest.fixture(autouse=True)
+def isolate_global_logging_threshold() -> Any:
+    """Restore the process-wide ``logging.disable()`` threshold after each test.
+
+    :func:`logging.disable` is a threshold BELOW the whole logging system: a
+    disabled severity is dropped inside ``Logger.isEnabledFor``, so no handler
+    (including pytest's ``caplog``) ever sees the record. The packing-benchmark
+    CLI calls it (``quiet_logging()`` -> ``logging.disable(logging.ERROR)`` plus
+    a root level of ``ERROR``) to keep a measurement sweep readable, and its
+    tests drive that entry point in-process. Without a restore the threshold
+    leaks for the rest of the session and every later warning-capturing test
+    reads an empty log, whatever the order.
+    """
+    saved_disable = logging.root.manager.disable
+    saved_root_level = logging.root.level
+    try:
+        yield
+    finally:
+        logging.disable(saved_disable)
+        logging.root.setLevel(saved_root_level)

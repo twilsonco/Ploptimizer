@@ -34,7 +34,12 @@ Three-phase pipeline: `parse_yaml` → `expand_job_spec` → `resolve_job_spec` 
 per-cutter optimization + split by cutter). Flags: `-o/--output` (default: spec's
 parent dir; receives `plt/` and `pdf/`), `-v/--verbose`, `--no-plots` (skip
 simple-outline PDF previews), `--default-plots` (opt-in color-coded `*_default.pdf`
-rapid-travel plots), `--tools` (default `tools.json`; missing file → ideal
+rapid-travel plots), `--keep-old-plt-dir` (keep the previous run's sheets: by default the
+`plt/` directory is **removed and recreated** once this run's render, packing and relief have
+succeeded, so `plt/` holds exactly this run's output; the removal is best-effort - an
+`OSError` such as a sheet the plotter controller still holds open is a WARNING and the run
+continues. `pdf/` and `generation_report/` are never cleared by either mode, only overwritten
+by name), `--tools` (default `tools.json`; missing file → ideal
 cutters), `--job-config` (default `job-config.json`; top-layer job defaults and
 the required-when-unconfigured gate, see
 [`../generate/AGENTS.md`](../generate/AGENTS.md)), `--fast-mode` (plate-space
@@ -135,7 +140,9 @@ unchanged) and only the plate-level `all_<job_id>.pdf` proof is keyed by the
 run. Output: `plt/` + `pdf/` over `-o`, one full report pair per member under
 `OUT/<job_id>/generation_report/`, the batch's own `report.json`/`summary.txt`
 in `OUT/generation_report/`, and `OUT/generation_report/jobset.json` (the
-manifest: jobs, plates, files + sha256, gate findings). The run's summary line
+manifest: jobs, plates, files + sha256, gate findings). The one shared `plt/`
+directory follows the single-job rule: recreated once per batch run, unless
+`--keep-old-plt-dir`. The run's summary line
 reads `Generated jobset '<name>': N PLT file(s), M PDF(s) … (reports: …)`.
 Failures: `JobSetError` (the gate — every member's conflict listed at once),
 `JobPreparationError` with the member in the stage tag

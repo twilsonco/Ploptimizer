@@ -5,18 +5,20 @@
 ```bash
 plt-optimizer generate <spec.yaml> [-o OUT] [--job-config job-config.json]
                    [--tools tools.json] [--fast-mode] [--no-plots]
-                   [--default-plots] [-v]
+                   [--keep-old-plt-dir] [--default-plots] [-v]
 ```
 
 - `<spec.yaml>` — the job spec (positional, required).
 - `-o/--output` — output root (default: the spec's directory); creates `plt/`
-  and `pdf/` beneath it.
+  and `pdf/` beneath it (a `plt/` that exists is **recreated**, see Outputs).
 - `--job-config` — shop defaults JSON (default `job-config.json` in the CWD;
   missing file = silent code fallbacks + no required-field gate).
 - `--tools` — cutter inventory JSON (default `tools.json` in the CWD; missing
   = ideal cutters, no compression-driven downsize).
 - `--fast-mode` — single travel strategy (fast, longer rapid travel).
 - `--no-plots` — PLTs only, skip PDF previews.
+- `--keep-old-plt-dir` — keep the sheets already in `plt/` (by default the
+  directory is recreated, see Outputs).
 - `--default-plots` — also write the rapid-travel diagnostic PDFs.
 - `-v/--verbose` — DEBUG logging.
 
@@ -70,6 +72,17 @@ message. Match the class (or the message prefix) and apply the fix:
   label: plate + position + rotation, final cutter per line (incl.
   downsizes), compressions, descender relief, hole sweeps. Read it before
   blaming the geometry.
+
+**`plt/` is a recreated directory; every other output merges.** By default the
+`plt/` directory is removed and recreated once this run's render, packing and
+relief have succeeded, so the sheets in it are exactly this run's output: a label
+revised and re-run leaves no superseded sheet behind, and a run that fails leaves
+the last good sheets untouched. `pdf/` and `generation_report/` are never cleared
+— only same-named files are overwritten, so a proof you renamed beside them
+survives. `--keep-old-plt-dir` keeps the previous sheets too (overwrite by name
+only), which is the switch to reach for when re-running one label of a batch you
+have already partly engraved. Clearing is best-effort: a sheet the plotter
+controller still holds open is a WARNING and the run continues.
 
 ## Determinism
 

@@ -480,6 +480,7 @@ uv run plt-optimizer generate tests_deps/test123_spec.yaml
 - `-o`, `--output` (default: the spec's parent directory): Receives `plt/` and `pdf/` subdirectories
 - `-v`, `--verbose`: DEBUG output
 - `--no-plots`: Skip simple-outline PDF previews (PLT files only)
+- `--keep-old-plt-dir`: Keep the previous run's sheets in `plt/`. Without it (the default) the directory is removed and recreated each run, so `plt/` holds exactly this run's output; `pdf/` and `generation_report/` are never cleared by either mode, only overwritten by name
 - `--default-plots`: Also write color-coded `*_default.pdf` diagnostic plots (off by default; slow)
 - `--tools` (default: `tools.json`): Cutter inventory JSON; ideal cutters are used if the file is missing
 

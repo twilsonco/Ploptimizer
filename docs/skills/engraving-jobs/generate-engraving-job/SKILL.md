@@ -64,6 +64,7 @@ internally — you work only in inches.
    | `--tools` | cutter inventory JSON (`tools.json` in the CWD) |
    | `--fast-mode` | single travel strategy — faster, longer rapid travel |
    | `--no-plots` | skip PDF previews |
+   | `--keep-old-plt-dir` | keep the sheets already in `plt/` (default: the directory is recreated, so it holds exactly this run's output) |
    | `--default-plots` | also write rapid-travel diagnostic PDFs |
    | `-v`, `--verbose` | DEBUG logging |
 5. **Collect outputs** under the output directory:

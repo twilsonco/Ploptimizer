@@ -19,6 +19,15 @@ Output layout (under ``-o``, defaulting to the spec's parent directory)::
     <out>/generation_report/report.json  # the machine-readable job report
     <out>/generation_report/summary.txt  # the human-readable job summary
 
+**The ``plt/`` directory is recreated on every run**: the previous run's
+sheets are removed (after render, packing and relief have all succeeded) and
+the directory is made anew, so what is in ``plt/`` is exactly this run's
+output and a superseded sheet can never be picked up at the plotter. Pass
+``--keep-old-plt-dir`` to keep the directory and overwrite only the files this
+run writes. ``pdf/`` and ``generation_report/`` are never cleared by either
+mode - only same-named files are overwritten, so anything you copy in beside
+them survives.
+
 **Output contract.** The stdout of this command is deliberately minimal: a
 single summary line naming the report, and nothing else. All progress
 chatter, the written file listings and the per-label layout report live in
@@ -126,6 +135,17 @@ def setup_parser(parser: argparse.ArgumentParser) -> None:
         "--no-plots",
         action="store_true",
         help="Skip generating simple-outline PDF previews (PLT files only).",
+    )
+    parser.add_argument(
+        "--keep-old-plt-dir",
+        action="store_true",
+        help=(
+            "Keep the existing plt/ directory: overwrite only the files this "
+            "run writes. Without it (the default) the directory is removed "
+            "and recreated, so plt/ holds exactly this run's sheets and a "
+            "superseded sheet from the previous revision cannot be engraved "
+            "by mistake. pdf/ and generation_report/ are never cleared."
+        ),
     )
     parser.add_argument(
         "--default-plots",
@@ -537,8 +557,13 @@ def _run_generate(args: argparse.Namespace) -> int:
     job_id = _sanitize_job_id(name)
     plate_count = 0
     tools: Optional[Dict[str, Any]] = None
+    # Read defensively: library/script callers build their own namespaces and
+    # need not carry every generate flag (the same reason ``jobset`` is read
+    # with getattr below). A missing attribute means the default (clean plt/).
+    keep_old_plt_dir = bool(getattr(args, "keep_old_plt_dir", False))
     options: Dict[str, Any] = {
         "no_plots": bool(args.no_plots),
+        "keep_old_plt_dir": keep_old_plt_dir,
         "default_plots": bool(args.default_plots),
         "fast_mode": bool(args.fast_mode),
         "verbose": verbose,
@@ -674,6 +699,7 @@ def _run_generate(args: argparse.Namespace) -> int:
                 optimize=True,
                 plots=not args.no_plots,
                 default_plots=args.default_plots,
+                clean_plt_dir=not keep_old_plt_dir,
                 allow_rotation=job.allow_rotation,
                 fast_mode=args.fast_mode,
                 logger=text_logger,
@@ -828,8 +854,12 @@ def _run_generate_jobset(args: argparse.Namespace) -> int:
     name = jobset_path.stem
     job_id = _sanitize_job_id(name)
     tools: Optional[Dict[str, Any]] = None
+    # See the single-job path: a namespace without the flag means the default
+    # (the shared plt/ directory is recreated once per batch run).
+    keep_old_plt_dir = bool(getattr(args, "keep_old_plt_dir", False))
     options: Dict[str, Any] = {
         "no_plots": bool(args.no_plots),
+        "keep_old_plt_dir": keep_old_plt_dir,
         "default_plots": bool(args.default_plots),
         "fast_mode": bool(args.fast_mode),
         "verbose": bool(args.verbose),
@@ -947,6 +977,7 @@ def _run_generate_jobset(args: argparse.Namespace) -> int:
                 optimize=True,
                 plots=not args.no_plots,
                 default_plots=args.default_plots,
+                clean_plt_dir=not keep_old_plt_dir,
                 allow_rotation=plan.allow_rotation,
                 fast_mode=args.fast_mode,
                 logger=text_logger,

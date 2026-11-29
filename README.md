@@ -81,6 +81,15 @@ out/pdf/01_all_<job_id>.pdf          # combined preview per plate
 out/<job_id>_proof.jpeg              # every plate proof tiled into one sheet
 ```
 
+**`out/plt/` is recreated on every run.** The previous run's sheets are removed once this run's
+render, packing and relief have all succeeded (a failed run leaves the last good sheets where they
+are), so what is in `plt/` is exactly what this run engraved and a superseded revision of a label
+cannot be picked up at the plotter. `out/pdf/` and `out/generation_report/` keep the merge
+behavior - only same-named files are overwritten, so a proof you renamed or a note you copied in
+beside them survives. Pass `--keep-old-plt-dir` to keep the previous sheets as well (overwrite by
+name only). Clearing is best-effort: a sheet the plotter controller still holds open is reported
+as a warning and the run continues.
+
 File names read `[<material>_][p<plate>_]<cutter>[_<color>]_<kind>_<job_id>`:
 the sanitized material tag (e.g. `wk(uv)` -> `wk_uv`) leads, so all sheets of
 one stock sort together, and it appears only when the job declares a
@@ -167,7 +176,9 @@ The PLT names follow the single-job contract
 the **owning job** for a layer that carries one job's strokes - so those files
 are exactly what that job writes standalone - and the **batch** for a layer the
 jobs share, whose membership the reports record. The difference from separate
-runs is that the work lands on shared sheets, engraved one tool per pass.
+runs is that the work lands on shared sheets, engraved one tool per pass. The
+batch writes one shared `plt/` directory, and it follows the single-job rule:
+recreated for the run unless `--keep-old-plt-dir`.
 
 Every report carries its own `usage` accounting, so a job inside a batch bills
 exactly as it would have run alone. The batch report adds a `jobset` block (the

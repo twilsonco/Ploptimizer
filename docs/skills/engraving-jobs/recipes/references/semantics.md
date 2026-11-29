@@ -24,7 +24,9 @@ about **choosing** one and **adapting** it safely.
 ## Adapting rules
 
 1. **Copy the file, then change `name` first.** It seeds output naming
-   (`job_id`) — a new job should not overwrite an old run's files.
+   (`job_id`) — a new job should not overwrite an old run's files. (Each run
+   recreates its `plt/` directory, so re-running the same spec replaces its
+   sheets; the `name` is what keeps the `pdf/` proofs and reports separate.)
 2. **Keep label `id`s unique and filesystem-safe** (they become file stems).
 3. **Paths are relative to the YAML.** Each recipe's
    `replacement_text_file` data files ship beside it in `examples/` —

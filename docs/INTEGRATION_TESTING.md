@@ -78,6 +78,23 @@ around the ones documented below
 cross-job gate with per-member preparation, the pool packing that names which
 jobs share each sheet, and the batch report surface.
 
+### Output directories (`plt/` is recreated each run)
+
+Phase 3 removes and recreates the `plt/` directory (per spec under
+`test_output/integration_test/`, one shared directory in jobset mode) before
+writing, so it contains exactly the sheets this run produced - a superseded
+revision of a label cannot be picked up at the plotter. The wipe is deferred to
+the export, i.e. it happens only once this run's render, packing and relief have
+succeeded, so a spec that fails leaves the previous run's sheets untouched.
+`pdf/` and `generation_report/` are never cleared - only same-named files are
+overwritten, so a renamed proof or a note copied in beside them survives.
+
+`--keep-old-plt-dir` (also accepted by `plt-optimizer generate`) keeps the
+previous sheets and goes back to overwriting `plt/` by name only. Clearing is
+best-effort: an `OSError` (a sheet the plotter controller still holds open, a
+read-only share) is reported as a warning and the run continues, writing what it
+can over the old files.
+
 ### `--no-plots`
 
 `--no-plots` works in both modes and skips **every** PDF: the export's
