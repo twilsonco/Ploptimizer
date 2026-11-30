@@ -191,3 +191,26 @@
     the batch, so it takes per-file rates from the same map.
 - [ ] In the generation pipeline, I want all float parameters in the job schema to also accept math expressions (e.g. `5/16`, `sqrt(2)/2`, `sin(pi/4)`) instead of just literal floats.
 - [ ] Overwrite old pdf and generation report directories, and add new generation and `run_integration_test.py` cli args (to accompany `--keep-old-plt-dir`) in order to keep the old dirs.
+- [ ] When a `toolpath` content line is specified in a label, as a pre-pass we should do a "full" optimization of the imported toolpath (i.e. no chunks; optimize all strokes). Then the optimized toolpath can be used in the subsequent generation steps.
+    **Implemented (2026-11-30).** `optimize_toolpath` (label + content entry, default
+    `true`) runs a full stroke-level pre-pass — `plt_optimizer/generate/toolpath_optimize.py`,
+    applied in `resolution._flatten_content` before the item is scaled/rotated — in which every
+    stroke of the imported file is one routing node (no chunking, no entrance/exit candidates):
+    nearest-neighbour + 2-opt re-order the strokes and a direction sweep reverses them (arcs
+    negate, bulges flip), then tip-to-tail junctions stitch into one continuous cut. It reorders
+    and re-orients only: no point moves, no curve is flattened, the engraved bounds are
+    bit-for-bit unchanged — and a pass that cannot beat the file's own order is declined, so an
+    import never engraves a slower path than the one it authored. The `optimize()` core mode is
+    unchanged (it uses no junctions today; stitching those would have shifted existing optimize
+    output). A junction is stitched only when the plotter would travel less than the junction
+    tolerance at the tip speed of the cutter that engraves the item
+    (`junction_stitch_tolerance()`; 0.01in at the shipped 0.005in cutter and `fast_speed` 2.0
+    in/s), so it is a pure pen-up saving that cannot shift a cut list. Measured on the shipped
+    fixtures: `dino_word_sample.plt` 855.022in -> 58.884in of rapid travel (93.1%, 149 strokes ->
+    148) and `toolpath_logo.plt` 4.244in -> 2.857in (32.7%). Each pass logs one INFO line in the
+    `[Sweep phase]` shape and is recorded per item under
+    `generation_report/report.json -> labels[].toolpath_optimizations` (additive;
+    `REPORT_SCHEMA_VERSION` stays 1). Pinned by `tests/test_toolpath_optimize.py` (bounds
+    invariance, travel never regresses, geometry preserved within 1e-6in on real fixtures, a
+    degenerate zero-length stroke is routed and still engraved, a 100-stroke import stays under
+    1.0s, a second pass is a no-op, the 0.005in fixture pins 0.010in).

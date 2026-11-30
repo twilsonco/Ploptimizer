@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from plt_optimizer.generate.descender_adjust import DescenderFix
 from plt_optimizer.generate.generation_report import (
     REPORT_JSON_NAME,
     REPORT_SCHEMA_VERSION,
@@ -33,13 +34,14 @@ from plt_optimizer.generate.generation_report import (
     utc_now_iso,
     write_report,
 )
-from plt_optimizer.generate.label_renderer import DescenderFix, RenderedLabel
+from plt_optimizer.generate.label_renderer import RenderedLabel
 from plt_optimizer.generate.layout_report import LineFinding, collect_line_findings
 from plt_optimizer.generate.resolution import (
     ResolvedHoleSpec,
     ResolvedLabel,
     ResolvedTextLine,
 )
+from plt_optimizer.generate.toolpath_optimize import ToolpathOptimizationStats
 from plt_optimizer.utils.stage_timing import StageTimings
 
 
@@ -65,7 +67,7 @@ def _label(
     spacing: dict[int, float] | None = None,
     downsizes: dict[int, tuple[float, float]] | None = None,
     descenders: dict[int, tuple[DescenderFix, ...]] | None = None,
-    holes: list | None = None,
+    holes: list[ResolvedHoleSpec] | None = None,
     hole_adjust: bool = False,
     edge_margins: dict[int, float] | None = None,
     center_switched: set[int] | None = None,
@@ -200,6 +202,7 @@ class TestBuildReportShape:
             "warnings",
             "errors",
             "usage",
+            "toolpath_optimization",
         ]
         assert report["schema_version"] == REPORT_SCHEMA_VERSION
         assert report["job"]["status"] == "success"
@@ -211,7 +214,7 @@ class TestBuildReportShape:
     def test_a_usage_time_block_survives_into_the_report(self, tmp_path: Path) -> None:
         """``usage.time`` rides through ``build_report`` untouched (additive).
 
-        The run-time estimate lives INSIDE ``usage`` - the report keeps its nine
+        The run-time estimate lives INSIDE ``usage`` - the report keeps its ten
         top-level sections and ``REPORT_SCHEMA_VERSION`` stays 1.
         """
         resolved, rendered = _label("l1", [_line("A")])
@@ -247,11 +250,66 @@ class TestBuildReportShape:
             "warnings",
             "errors",
             "usage",
+            "toolpath_optimization",
         ]
         assert report["schema_version"] == REPORT_SCHEMA_VERSION
         assert report["usage"]["time"] == usage["time"]
         # The dict is serializable as written (no dataclass/Path leakage).
         assert json.loads(json.dumps(report))["usage"]["time"]["total"]["total"] == 1.25
+
+    def test_the_toolpath_pre_pass_block_is_built_from_the_labels(self, tmp_path: Path) -> None:
+        """A label's pre-pass record reaches ``report.json``; a text job has none.
+
+        The block is derived from :attr:`ResolvedLabel.toolpath_optimizations`,
+        so every caller of ``build_report`` (the CLI, a jobset member, a batch
+        roll-up) reports the pre-pass without wiring anything.
+        """
+        resolved, rendered = _label("l1", [_line("A")])
+        plain = build_report(
+            name="Job",
+            job_id="Job",
+            spec_path=tmp_path / "spec.yaml",
+            output_dir=tmp_path,
+            report_dir=report_dir_for(tmp_path),
+            resolved_labels=[resolved],
+            rendered_by_id={"l1": rendered},
+        )
+        # A job that imported no geometry carries no block at all.
+        assert plain["toolpath_optimization"] is None
+        assert "Toolpath pre-pass" not in format_summary(plain)
+
+        stats = ToolpathOptimizationStats(
+            file="art/logo.plt",
+            strokes_before=3,
+            strokes_after=2,
+            travel_before=4.0,
+            travel_after=1.0,
+            direction_flips=1,
+            junction_merges=1,
+        )
+        optimized = replace(resolved, toolpath_optimizations=(stats,))
+        report = build_report(
+            name="Job",
+            job_id="Job",
+            spec_path=tmp_path / "spec.yaml",
+            output_dir=tmp_path,
+            report_dir=report_dir_for(tmp_path),
+            resolved_labels=[optimized],
+            rendered_by_id={"l1": rendered},
+        )
+
+        block = report["toolpath_optimization"]
+        assert block["items"] == 1
+        assert block["strokes_before"] == 3
+        assert block["strokes_after"] == 2
+        assert block["distance_saved_inches"] == pytest.approx(3.0)
+        assert block["junction_merges"] == 1
+        assert block["items_detail"][0]["file"] == "art/logo.plt"
+        # Serializable as written, and the operator summary renders it.
+        assert json.loads(json.dumps(report))["toolpath_optimization"]["items"] == 1
+        summary = format_summary(report)
+        assert "Toolpath pre-pass" in summary
+        assert "art/logo.plt" in summary
 
     def test_report_dir_is_a_sibling_of_plt_and_pdf(self, tmp_path: Path) -> None:
         """The report directory sits next to the plt/ and pdf/ directories."""

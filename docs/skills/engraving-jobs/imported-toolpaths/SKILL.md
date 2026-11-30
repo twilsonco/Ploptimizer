@@ -1,6 +1,6 @@
 ---
 name: imported-toolpaths
-description: 'Engrave a pre-existing PLT file as one content item, scaled and rotated. Use when: including authored artwork (a logo, a symbol, a graphic) in a label; reusing a toolpath that is not text; sizing or rotating an imported graphic on a label; shifting an imported graphic off its line. Keywords: toolpath, import, plt, hpgl, artwork, logo, graphic, scale, rotation, translate, offset, pre-existing.'
+description: 'Engrave a pre-existing PLT file as one content item, scaled and rotated. Use when: including authored artwork (a logo, a symbol, a graphic) in a label; reusing a toolpath that is not text; sizing or rotating an imported graphic on a label; shifting an imported graphic off its line; cutting the rapid travel inside a many-contour imported graphic; engraving a file whose own stroke order is deliberate. Keywords: toolpath, import, plt, hpgl, artwork, logo, graphic, scale, rotation, translate, offset, pre-existing, optimize, optimization, reorder, stroke-order, rapid-travel, pre-pass, stitch.'
 version: 1.0.0
 metadata:
   hermes:
@@ -16,6 +16,8 @@ metadata:
 - reusing a toolpath that is not text
 - sizing or rotating an imported graphic on a label
 - shifting an imported graphic off its line
+- cutting the rapid travel inside a many-contour imported graphic
+- engraving a file whose own stroke order is deliberate
 
 ## Fields
 
@@ -27,6 +29,7 @@ metadata:
 | `rotation` | float \| null | null (unset) | >-360 <360 | content entry | Rotation of a `toolpath` item in degrees, clockwise positive as viewed, about the geometry's bounding-box center; the default when unset is `0.0` (no rotation) and the value must lie inside `(-360.0, 360.0)`. Accepted on a `toolpath` item only. The ROTATED bounding box is what stacks on the line and what the label's content area must contain, so turning a wide logo 90 degrees makes it a tall item. |
 | `translate_x` | float \| null | null (unset) | — | content entry | Horizontal offset of a `toolpath` item in inches: positive moves the engraved ink RIGHT, negative LEFT, the default when unset being `0.0` (no offset). Accepted on a `toolpath` item only. Applied AFTER `scale` and `rotation`, in the LABEL's axes (a rotated item still shifts right, not along its own axis), on top of the position `text_h_alignment` gives it. The magnitude must not exceed the job's largest plate dimension (the bound of a physical sheet); the shifted ink is what the fit gate measures and what the next line is spaced from. |
 | `translate_y` | float \| null | null (unset) | — | content entry | Vertical offset of a `toolpath` item in inches: positive moves the engraved ink DOWN the label, negative UP, the default when unset being `0.0` (no offset). Accepted on a `toolpath` item only. Applied AFTER `scale` and `rotation`, in the LABEL's axes, from the baseline the item is stacked on -- the item still owns its own line, so a downward offset spends room in the gap BELOW it and the next line is pushed down to keep the requested `line_spacing`. The magnitude must not exceed the job's largest plate dimension. |
+| `optimize_toolpath` | bool \| null | null (unset) | — | content entry | Run the full stroke-level optimization pre-pass on a `toolpath` item: every stroke of the imported file becomes one routing node (no chunking), the strokes are re-ordered and re-oriented to shorten the rapid travel between them, and tip-to-tail junctions are stitched into one continuous cut. The default when unset is `true`; set it to `false` to engrave the file's own stroke order verbatim — the escape hatch for artwork whose order is authored on purpose. Accepted on a `toolpath` item only. It reorders and reverses strokes and removes redundant pen-ups; it never breaks, fractures, merges overlapping ink, or moves a point, so the item's bounding box (and therefore its placement) is unchanged. The run log and `generation_report/report.json` report the rapid travel before and after. |
 
 ## Enums
 
@@ -74,6 +77,8 @@ job:
 - `rotation` turns the item clockwise as viewed about its own center, and the ROTATED bounding box is what stacks on the line and what the content area must contain — turning a 3.0 x 2.0 item 90 degrees makes it a 2.0 x 3.0 item. An item larger than the label's content area fails the job (reduce `scale`, rotate it, enlarge the label, or reduce its margins).
 - The item is its own line, stacked below the entry above it and aligned by `text_h_alignment`; its bottom edge sits on the line's baseline, so it behaves like a descender-free line. There is no `x`/`y` translation slot.
 - A relief-engraved label rejects a `toolpath` item, and every pen of the source file merges into the single cutter/color layer the item engraves with (the label's text cutter unless `cutter_size` says otherwise).
+- By default (`optimize_toolpath: true`) the imported strokes are optimized before the item is placed: every stroke becomes one routing node with no chunking, the nodes are re-ordered and re-oriented to shorten the rapid travel between them, and tip-to-tail junctions are stitched into one continuous cut. It reorders and re-orients only - no point moves, no curve is flattened, the engraved bounds are bit-for-bit unchanged - and a pass that cannot beat the file's own order is declined, so the import never engraves a slower path than the one it authored.
+- Set `optimize_toolpath: false` to engrave the file's stroke order verbatim. That is the escape hatch for artwork whose order is deliberate (an authored engraving sequence, a fill laid in a designed direction, a cut list a downstream process expects) and it is also what makes a many-stroke import cost nothing to pre-process. A label-level `optimize_toolpath` is the default for its items; an item-level value wins.
 
 ## Read next
 

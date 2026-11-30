@@ -61,7 +61,7 @@ import logging
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Iterable, Optional, Tuple
 
 from plt_optimizer.core.parser import PLTParser
 from plt_optimizer.core.units import HPGL_UNITS_PER_INCH
@@ -69,6 +69,11 @@ from plt_optimizer.generate.text_geometry import (
     ArcSeg,
     TextBlock,
     block_from_parser_paths,
+)
+from plt_optimizer.generate.toolpath_optimize import (
+    DEFAULT_STRATEGY_NAME,
+    ToolpathOptimizationStats,
+    optimize_toolpath_block,
 )
 
 logger = logging.getLogger(__name__)
@@ -83,6 +88,14 @@ DEFAULT_TOOLPATH_ROTATION: float = 0.0
 #: (no offset). An offset is additive and stated in inches, so zero means the
 #: item stays exactly where the alignment and the baseline ladder put it.
 DEFAULT_TOOLPATH_TRANSLATE: float = 0.0
+
+#: Code fallback for a ``toolpath`` item with no ``optimize_toolpath`` (run the
+#: full stroke-level pre-pass, the feature's whole point). The schema field is
+#: ``Optional[bool]`` defaulting to ``None`` -- "unset" and "explicitly true"
+#: must stay distinguishable, because a declared value on a text line is a
+#: schema error and a ``False`` default would make the gate reject every text
+#: entry that merely inherits the field.
+DEFAULT_TOOLPATH_OPTIMIZE: bool = True
 
 #: Slack allowed between an item's size and the label's content area. A file
 #: authored to the label's exact inner box lands on the boundary, and float
@@ -136,6 +149,7 @@ class ToolpathGeometry:
     stroke_count: int
     translate_x: float = 0.0
     translate_y: float = 0.0
+    optimization: Optional[ToolpathOptimizationStats] = None
 
     def as_block(self) -> TextBlock:
         """Return the geometry block positioned at the origin (bbox minimum)."""
@@ -194,6 +208,8 @@ def load_toolpath_geometry(
     base_dir: Optional[Path] = None,
     label_id: str = "",
     index: int = -1,
+    optimize: bool = True,
+    strategy: str = DEFAULT_STRATEGY_NAME,
 ) -> ToolpathGeometry:
     """Read, parse and transform one imported toolpath.
 
@@ -212,6 +228,13 @@ def load_toolpath_geometry(
         label_id: Label id, used to name the item in an error message.
         index: Index of the item in the label's ``content``, used to name it in
             an error message.
+        optimize: Run the full stroke-level pre-pass
+            (:mod:`plt_optimizer.generate.toolpath_optimize`) on the loaded
+            geometry: every stroke becomes one routing node, the tour is
+            ordered and oriented, and tip-to-tail junctions are stitched.
+            ``False`` (``optimize_toolpath: false``) keeps the file's order.
+        strategy: Routing strategy name for the pre-pass; the deterministic
+            ``nn2opt`` default.
 
     Returns:
         The geometry at its final engraved size.
@@ -226,7 +249,13 @@ def load_toolpath_geometry(
             _context(label_id, index, raw) + f" cannot be read: no such file (looked for {path})"
         )
     try:
-        block = _load_transformed(str(path), float(scale), float(rotation_degrees))
+        block, optimization = _load_transformed(
+            str(path),
+            float(scale),
+            float(rotation_degrees),
+            optimize,
+            strategy,
+        )
     except ToolpathError as exc:
         raise ToolpathError(_context(label_id, index, raw) + " " + str(exc)) from exc
     bounds = block.bounds()
@@ -243,6 +272,7 @@ def load_toolpath_geometry(
         stroke_count=stroke_count,
         translate_x=float(translate_x),
         translate_y=float(translate_y),
+        optimization=optimization,
     )
     logger.debug(
         "Loaded toolpath %s -> %s: %.4f x %.4f in, %d stroke(s)",
@@ -394,19 +424,33 @@ def _context(label_id: str, index: int, raw: str) -> str:
 
 
 @functools.lru_cache(maxsize=None)
-def _load_transformed(resolved: str, scale: float, rotation_degrees: float) -> TextBlock:
-    """Parse one file and apply mirror, scale, rotation and origin normalization.
+def _load_transformed(
+    resolved: str,
+    scale: float,
+    rotation_degrees: float,
+    optimize: bool = True,
+    strategy: str = DEFAULT_STRATEGY_NAME,
+) -> Tuple[TextBlock, ToolpathOptimizationStats]:
+    """Parse one file, optimize it, and apply mirror, scale, rotation, normalization.
 
-    Memoized on the resolved path and the two transform values (see the module
-    docstring): identical input always yields identical geometry.
+    Memoized on the resolved path, the two transform values, and the pre-pass
+    knobs (see the module docstring): identical input always yields identical
+    geometry, and every item sharing a file and a transform shares one cached
+    optimization. The pre-pass runs INSIDE the cached function, so the cache
+    stores post-optimization geometry -- a re-resolve (a cutter-downsize retry
+    runs the whole job again at 1.5x and 1.25x) and a second ``toolpath`` line
+    pointing at the same file both reuse the saved tour instead of re-routing.
 
     Args:
         resolved: Absolute path of the file to read.
         scale: Uniform size multiplier.
         rotation_degrees: Clockwise-positive rotation in degrees.
+        optimize: Run the stroke-level pre-pass on the fitted block.
+        strategy: Routing strategy name for the pre-pass.
 
     Returns:
-        The final block (inches, ``+y`` up, bbox minimum at the origin).
+        ``(block, stats)`` -- the final block (inches, ``+y`` up, bbox minimum
+        at the origin) and what the pre-pass did to it (zeros when declined).
 
     Raises:
         ToolpathError: The file cannot be parsed, or carries no engraveable
@@ -444,4 +488,31 @@ def _load_transformed(resolved: str, scale: float, rotation_degrees: float) -> T
         raise ToolpathError("contains no engraveable geometry (every stroke is a point)")
     # The item's bottom-left corner becomes the origin: its bottom edge sits on
     # the text baseline, like a descender-free line.
-    return block.translate(-x_min, -y_min)
+    block = block.translate(-x_min, -y_min)
+
+    # The full stroke-level pre-pass (docs/TODO.md:194). Deliberately last: the
+    # tour is over the geometry the item will actually engrave, and the block
+    # bounding box is invariant under it (reversal is direction-only,
+    # permutation moves whole strokes), so normalizing first costs nothing.
+    # Fail-open by contract -- a routing problem must never fail a job, so any
+    # escape from the optimizer degrades to the file's own stroke order.
+    try:
+        return optimize_toolpath_block(
+            block,
+            file=resolved,
+            enabled=optimize,
+            strategy=strategy,
+        )
+    except Exception as exc:  # noqa: BLE001 - a pre-pass failure is never a job failure
+        logger.warning(
+            "toolpath pre-pass: skipped for %s (%s); using the saved stroke order",
+            resolved,
+            exc,
+        )
+        return block, ToolpathOptimizationStats(
+            file=resolved,
+            enabled=False,
+            strokes_before=len(block.strokes),
+            strokes_after=len(block.strokes),
+            skipped=("prepass_failed",),
+        )

@@ -2190,6 +2190,24 @@ class ContentEntry(TextLine):
             "plate dimension."
         ),
     )
+    optimize_toolpath: Optional[bool] = Field(
+        default=None,
+        description=(
+            "Run the full stroke-level optimization pre-pass on a `toolpath` "
+            "item: every stroke of the imported file becomes one routing node "
+            "(no chunking), the strokes are re-ordered and re-oriented to "
+            "shorten the rapid travel between them, and tip-to-tail junctions "
+            "are stitched into one continuous cut. The default when unset is "
+            "`true`; set it to `false` to engrave the file's own stroke order "
+            "verbatim — the escape hatch for artwork whose order is authored "
+            "on purpose. Accepted on a `toolpath` item only. It reorders and "
+            "reverses strokes and removes redundant pen-ups; it never breaks, "
+            "fractures, merges overlapping ink, or moves a point, so the "
+            "item's bounding box (and therefore its placement) is unchanged. "
+            "The run log and `generation_report/report.json` report the rapid "
+            "travel before and after."
+        ),
+    )
 
     @field_validator("toolpath")
     @classmethod
@@ -2259,10 +2277,10 @@ class ContentEntry(TextLine):
         for the marker run and have no toolpath counterpart.
 
         Raises:
-            ValueError: If `scale`/`rotation`/`translate_x`/`translate_y` are
-                declared on an entry that is not a toolpath, or if a toolpath
-                entry declares a field that can only shape a rendered text
-                run.
+            ValueError: If `scale`/`rotation`/`translate_x`/`translate_y`/
+                `optimize_toolpath` are declared on an entry that is not a
+                toolpath, or if a toolpath entry declares a field that can
+                only shape a rendered text run.
 
         Returns:
             Self for method chaining.
@@ -2270,13 +2288,19 @@ class ContentEntry(TextLine):
         if self.toolpath is None:
             knobs = [
                 name
-                for name in ("scale", "rotation", "translate_x", "translate_y")
+                for name in (
+                    "scale",
+                    "rotation",
+                    "translate_x",
+                    "translate_y",
+                    "optimize_toolpath",
+                )
                 if getattr(self, name) is not None
             ]
             if knobs:
                 raise ValueError(
-                    "'scale', 'rotation', 'translate_x' and 'translate_y' apply to a "
-                    "'toolpath' content item only "
+                    "'scale', 'rotation', 'translate_x', 'translate_y' and "
+                    "'optimize_toolpath' apply to a 'toolpath' content item only "
                     f"(declared on {'a list block' if self._is_list_entry() else 'a text'} "
                     f"item: {', '.join(knobs)})"
                 )

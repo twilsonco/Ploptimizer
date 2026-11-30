@@ -315,6 +315,12 @@ _FALLBACK_NOTES: dict[str, str] = {
     "DEFAULT_TOOLPATH_TRANSLATE": "Offset applied to an imported `toolpath` item when it sets no "
     "`translate_x`/`translate_y` (0.0 = engraved exactly where the alignment and the baseline "
     "stack place it). An offset is inches in the label's axes: +x right, +y down.",
+    "DEFAULT_TOOLPATH_OPTIMIZE": "Whether an imported `toolpath` item's strokes are optimized "
+    "before the item is placed (true = every stroke becomes one routing node with no chunking, "
+    "the strokes are re-ordered and re-oriented to shorten the rapid travel between them, and "
+    "tip-to-tail junctions are stitched into one continuous cut). Reorders and re-orients only: "
+    "no point moves and the engraved bounds are unchanged, and a pass that cannot beat the "
+    "file's own order is declined. Set false to engrave the file's stroke order verbatim.",
     "DEFAULT_MARGIN": "Label margin when unset at label/job level.",
     "DEFAULT_LINE_SPACING": "Extra line spacing when unset at line/label/job level.",
     "DEFAULT_HOLE_MARGIN": "Hole margin when unset everywhere. Required from config-or-spec when "

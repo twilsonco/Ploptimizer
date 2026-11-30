@@ -869,6 +869,8 @@ THEMES: Tuple[Theme, ...] = (
             "reusing a toolpath that is not text",
             "sizing or rotating an imported graphic on a label",
             "shifting an imported graphic off its line",
+            "cutting the rapid travel inside a many-contour imported graphic",
+            "engraving a file whose own stroke order is deliberate",
         ),
         keywords=(
             "toolpath",
@@ -883,6 +885,13 @@ THEMES: Tuple[Theme, ...] = (
             "translate",
             "offset",
             "pre-existing",
+            "optimize",
+            "optimization",
+            "reorder",
+            "stroke-order",
+            "rapid-travel",
+            "pre-pass",
+            "stitch",
         ),
         fields=(
             "toolpath",
@@ -891,6 +900,7 @@ THEMES: Tuple[Theme, ...] = (
             "translate_x",
             "translate_y",
             "toolpath_overflow_policy",
+            "optimize_toolpath",
         ),
         enums=("ToolpathOverflowPolicy",),
         pitfalls=(
@@ -919,6 +929,20 @@ THEMES: Tuple[Theme, ...] = (
             "A relief-engraved label rejects a `toolpath` item, and every pen of the "
             "source file merges into the single cutter/color layer the item engraves "
             "with (the label's text cutter unless `cutter_size` says otherwise).",
+            "By default (`optimize_toolpath: true`) the imported strokes are optimized "
+            "before the item is placed: every stroke becomes one routing node with no "
+            "chunking, the nodes are re-ordered and re-oriented to shorten the rapid "
+            "travel between them, and tip-to-tail junctions are stitched into one "
+            "continuous cut. It reorders and re-orients only - no point moves, no curve "
+            "is flattened, the engraved bounds are bit-for-bit unchanged - and a pass "
+            "that cannot beat the file's own order is declined, so the import never "
+            "engraves a slower path than the one it authored.",
+            "Set `optimize_toolpath: false` to engrave the file's stroke order verbatim. "
+            "That is the escape hatch for artwork whose order is deliberate (an authored "
+            "engraving sequence, a fill laid in a designed direction, a cut list a "
+            "downstream process expects) and it is also what makes a many-stroke import "
+            "cost nothing to pre-process. A label-level `optimize_toolpath` is the "
+            "default for its items; an item-level value wins.",
         ),
         see_also=("line-stacking-and-reflow", "cutters", "job-forms"),
         fragments=(

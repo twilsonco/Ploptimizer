@@ -867,6 +867,19 @@
           "default": null,
           "description": "Vertical offset of a `toolpath` item in inches: positive moves the engraved ink DOWN the label, negative UP, the default when unset being `0.0` (no offset). Accepted on a `toolpath` item only. Applied AFTER `scale` and `rotation`, in the LABEL's axes, from the baseline the item is stacked on -- the item still owns its own line, so a downward offset spends room in the gap BELOW it and the next line is pushed down to keep the requested `line_spacing`. The magnitude must not exceed the job's largest plate dimension.",
           "title": "Translate Y"
+        },
+        "optimize_toolpath": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Run the full stroke-level optimization pre-pass on a `toolpath` item: every stroke of the imported file becomes one routing node (no chunking), the strokes are re-ordered and re-oriented to shorten the rapid travel between them, and tip-to-tail junctions are stitched into one continuous cut. The default when unset is `true`; set it to `false` to engrave the file's own stroke order verbatim \u2014 the escape hatch for artwork whose order is authored on purpose. Accepted on a `toolpath` item only. It reorders and reverses strokes and removes redundant pen-ups; it never breaks, fractures, merges overlapping ink, or moves a point, so the item's bounding box (and therefore its placement) is unchanged. The run log and `generation_report/report.json` report the rapid travel before and after.",
+          "title": "Optimize Toolpath"
         }
       },
       "title": "ContentEntry",

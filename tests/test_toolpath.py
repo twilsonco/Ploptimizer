@@ -182,7 +182,11 @@ class TestLoaderContract:
             for segment in stroke.segments
             for point in (segment.start, segment.end)
             if abs(segment.start.imag - segment.end.imag) < SIZE_TOL_INCHES
-            and abs(segment.start.real - 0.6) < SIZE_TOL_INCHES
+            # Direction-agnostic on purpose: the stroke-level pre-pass may cut
+            # this stroke either way, and a horizontal segment has both of its
+            # endpoints at the same y, so the mark is identified by the x of
+            # EITHER end. The assertion below measures the mark's height.
+            and min(abs(p.real - 0.6) for p in (segment.start, segment.end)) < SIZE_TOL_INCHES
         ]
         assert mark_ys, "the fixture's horizontal mark is missing"
         expected = NATURAL_SIZE[1] - MARK_DEPTH_FROM_TOP_INCHES

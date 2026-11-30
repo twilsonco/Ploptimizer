@@ -39,6 +39,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 from plt_optimizer.generate.layout_report import LineFinding, collect_line_findings
+from plt_optimizer.generate.toolpath_optimize import (
+    ToolpathOptimizationStats,
+    summarize_toolpath_optimizations,
+)
 from plt_optimizer.utils.stage_timing import STAGE_LINE_PATTERN, StageTimings
 
 if TYPE_CHECKING:
@@ -633,6 +637,7 @@ def build_report(
     stage_records: Sequence[logging.LogRecord] = (),
     timings: Optional[StageTimings] = None,
     usage: Optional[Dict[str, Any]] = None,
+    toolpath_optimization: Optional[Dict[str, Any]] = None,
     id_prefix: str = "",
     jobset: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
@@ -674,6 +679,13 @@ def build_report(
             :func:`plt_optimizer.generate.usage_stats.build_usage_stats`
             (labels / characters / holes / material / tool distance). A
             failure report omits it.
+        toolpath_optimization: Overrides the block built from
+            :attr:`ResolvedLabel.toolpath_optimizations` (see
+            :func:`plt_optimizer.generate.toolpath_optimize.optimize_toolpath_block`).
+            ``None`` builds it from the labels -- ``{}``/``None`` when no label
+            imported a toolpath, so a text-only report is unchanged. A caller
+            that measured the stats itself (a jobset batch aggregating its
+            members) passes the block here.
         id_prefix: Composite-id prefix to strip from the label ids the report
             prints (see :func:`_label_entries`). A jobset passes the owning
             member's ``"{job_key}::"`` to its per-job reports and ``""`` to
@@ -766,7 +778,32 @@ def build_report(
         "warnings": warnings,
         "errors": errors,
         "usage": usage,
+        "toolpath_optimization": (
+            toolpath_optimization
+            if toolpath_optimization is not None
+            else _toolpath_optimization_block(resolved_labels)
+        ),
     }
+
+
+def _toolpath_optimization_block(
+    resolved_labels: Sequence[ResolvedLabel],
+) -> Optional[Dict[str, Any]]:
+    """Collect every label's toolpath pre-pass record into the report's block.
+
+    Args:
+        resolved_labels: The labels the run resolved, in resolution order.
+
+    Returns:
+        The aggregate block, or ``None`` when the job imported no toolpath -- a
+        text-only run's report then carries no block at all.
+    """
+    records: List[ToolpathOptimizationStats] = [
+        stat for label in resolved_labels for stat in label.toolpath_optimizations
+    ]
+    if not records:
+        return None
+    return summarize_toolpath_optimizations(records)
 
 
 def _format_finding_line(label_id: str, line: Dict[str, Any]) -> str:
@@ -946,6 +983,15 @@ def format_summary(report: Dict[str, Any]) -> str:
     if usage:
         lines.append("")
         lines.extend(format_usage_lines(usage))
+
+    toolpath_block = report.get("toolpath_optimization")
+    if toolpath_block:
+        from plt_optimizer.generate.toolpath_optimize import (
+            format_toolpath_optimization_lines,
+        )
+
+        lines.append("")
+        lines.extend(format_toolpath_optimization_lines(toolpath_block))
 
     warnings = report.get("warnings", [])
     if warnings:

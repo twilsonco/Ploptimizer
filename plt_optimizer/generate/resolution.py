@@ -81,6 +81,7 @@ from plt_optimizer.generate.tool_options import (
     tool_delta_signature,
 )
 from plt_optimizer.generate.toolpath import (
+    DEFAULT_TOOLPATH_OPTIMIZE,
     DEFAULT_TOOLPATH_ROTATION,
     DEFAULT_TOOLPATH_SCALE,
     DEFAULT_TOOLPATH_TRANSLATE,
@@ -91,6 +92,7 @@ from plt_optimizer.generate.toolpath import (
     ink_reach_ratio,
     load_toolpath_geometry,
 )
+from plt_optimizer.generate.toolpath_optimize import ToolpathOptimizationStats
 
 logger = logging.getLogger(__name__)
 
@@ -2836,6 +2838,17 @@ class ResolvedLabel:
     the plate's proof, which always account for both layers. Read at export time
     by :func:`plt_optimizer.generate.vectorize.export_per_cutter_plts`.
     """
+    toolpath_optimizations: tuple[ToolpathOptimizationStats, ...] = ()
+    """What the `toolpath` pre-pass did to this label's imported items.
+
+    One entry per `toolpath` content item, in content order (see
+    :func:`plt_optimizer.generate.toolpath_optimize.optimize_toolpath_block`),
+    empty for a label with no imported geometry. Reporting-only: the geometry
+    itself is already optimized when the label resolves, and
+    :meth:`plt_optimizer.generate.toolpath.ToolpathGeometry.optimization` is the
+    per-line view of the same record. The generate CLI flattens these into
+    `generation_report/report.json`'s `toolpath_optimization` block.
+    """
 
     @property
     def effective_hole_cutter_diameter(self) -> float:
@@ -5128,6 +5141,11 @@ def _flatten_content(
                     base_dir=spec_dir,
                     label_id=label_id,
                     index=entry_index,
+                    optimize=(
+                        DEFAULT_TOOLPATH_OPTIMIZE
+                        if entry.optimize_toolpath is None
+                        else entry.optimize_toolpath
+                    ),
                 )
             flattened.append((entry, "", -1, False, DEFAULT_LIST_MARKER_GAP_FRACTION, geometry))
             continue
@@ -6800,6 +6818,11 @@ def _resolve_label(
         hole_margin=label_hole_margin,
         holes=resolved_holes,
         content=resolved_content,
+        toolpath_optimizations=tuple(
+            geometry.optimization
+            for _, geometry in toolpath_items
+            if geometry.optimization is not None
+        ),
         min_hole_margin=label_min_hole_margin,
         min_line_spacing=label_min_line_spacing,
         hole_text_collision_distance=label_collision_distance,
