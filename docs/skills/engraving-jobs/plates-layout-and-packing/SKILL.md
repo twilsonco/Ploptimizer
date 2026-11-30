@@ -125,7 +125,7 @@ Applied when unset at every tier (including `job-config.json`):
 
 | Constant | Value | Note |
 |---|---|---|
-| `DEFAULT_BORDERS_HOLES_OUTPUT` | `<BordersHolesOutput.COMBINED: 'combined'>` | — |
+| `DEFAULT_BORDERS_HOLES_OUTPUT` | `<BordersHolesOutput.COMBINED: 'combined'>` | `combined` = a label's border and drill holes engrave together in the one `<cutter>_bh_*` file (the shipped behavior). Set in `job-config.json` or at job/label level to split that run into `separate` borders/holes files, or to engrave one layer alone (`borders_only` / `holes_only`; the omitted layer logs a warning). |
 | `DEFAULT_PLATE_HEIGHT` | `16.0` | Auto-allocated (unbounded mode) default plate height when job-config `plate_height` is unset. Required from config when a job-config is in play and plates are undeclared. |
 | `DEFAULT_PLATE_WIDTH` | `24.0` | Auto-allocated (unbounded mode) default plate width when job-config `plate_width` is unset. Required from config when a job-config is in play and plates are undeclared. |
 

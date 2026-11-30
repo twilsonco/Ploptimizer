@@ -330,6 +330,10 @@ _FALLBACK_NOTES: dict[str, str] = {
     "play (the shop `job-config.json` currently sets 0.1).",
     "DEFAULT_BOUNDARY_HOLE_CUTTER": "Boundary/hole cutter diameter feeding the collision stroke "
     "floor; `tools.json` `boundary_hole_cutter_size` overrides it.",
+    "DEFAULT_BORDERS_HOLES_OUTPUT": "`combined` = a label's border and drill holes engrave "
+    "together in the one `<cutter>_bh_*` file (the shipped behavior). Set in `job-config.json` "
+    "or at job/label level to split that run into `separate` borders/holes files, or to engrave "
+    "one layer alone (`borders_only` / `holes_only`; the omitted layer logs a warning).",
     "DEFAULT_BALANCED_CENTERING": "`False` = a label with a lone `top` (or lone `bottom`) drill "
     "hole keeps the legacy centering: the hole-aware shift centers the text block between the lone "
     "hole and the OPPOSITE vertical margin, about a quarter of a hole diameter off true center. "
