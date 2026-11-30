@@ -194,23 +194,36 @@
 - [ ] When a `toolpath` content line is specified in a label, as a pre-pass we should do a "full" optimization of the imported toolpath (i.e. no chunks; optimize all strokes). Then the optimized toolpath can be used in the subsequent generation steps.
     **Implemented (2026-11-30).** `optimize_toolpath` (label + content entry, default
     `true`) runs a full stroke-level pre-pass — `plt_optimizer/generate/toolpath_optimize.py`,
-    applied in `resolution._flatten_content` before the item is scaled/rotated — in which every
-    stroke of the imported file is one routing node (no chunking, no entrance/exit candidates):
+    applied in `toolpath._load_transformed` as the LAST step (after the read, the mirror,
+    the scale, the rotation and the origin-normalize), so the tour is planned over the
+    geometry the item will actually engrave, and it is fail-open: any escape from the
+    router degrades to the file's own stroke order with a WARNING, never a job failure.
+    In the pre-pass every
+    stroke of the imported file is one routing node (no chunking, no entrance/exit
+    candidates):
     nearest-neighbour + 2-opt re-order the strokes and a direction sweep reverses them (arcs
     negate, bulges flip), then tip-to-tail junctions stitch into one continuous cut. It reorders
     and re-orients only: no point moves, no curve is flattened, the engraved bounds are
-    bit-for-bit unchanged — and a pass that cannot beat the file's own order is declined, so an
+    bit-for-bit unchanged (which is why normalizing before the pass costs nothing) — and a pass
+    that cannot beat the file's own order is declined, so an
     import never engraves a slower path than the one it authored. The `optimize()` core mode is
     unchanged (it uses no junctions today; stitching those would have shifted existing optimize
-    output). A junction is stitched only when the plotter would travel less than the junction
-    tolerance at the tip speed of the cutter that engraves the item
-    (`junction_stitch_tolerance()`; 0.01in at the shipped 0.005in cutter and `fast_speed` 2.0
-    in/s), so it is a pure pen-up saving that cannot shift a cut list. Measured on the shipped
+    output). A junction is stitched only when its gap falls inside
+    `TOOLPATH_MERGE_TOLERANCE_IN` — the writer's own PU-suppression tolerance
+    (`COORD_TOLERANCE` in plotter units, i.e. 1e-3/1016 in), so a stitch can only ever remove
+    a rapid the writer would not have emitted and the pass is a no-op on the points the
+    machine sees. (A round 1e-4in was rejected: 2.5 emission units, i.e. dragging a live
+    cutter across 0.0025in of material.)
+    Measured on the shipped
     fixtures: `dino_word_sample.plt` 855.022in -> 58.884in of rapid travel (93.1%, 149 strokes ->
     148) and `toolpath_logo.plt` 4.244in -> 2.857in (32.7%). Each pass logs one INFO line in the
-    `[Sweep phase]` shape and is recorded per item under
-    `generation_report/report.json -> labels[].toolpath_optimizations` (additive;
+    `[Sweep phase]` shape and the job's aggregate is the top-level `toolpath_optimization`
+    block of `generation_report/report.json` (totals + `items_detail`, absent for a job that
+    imported no toolpath), with the per-label view on
+    `ResolvedLabel.toolpath_optimizations` (additive;
     `REPORT_SCHEMA_VERSION` stays 1). Pinned by `tests/test_toolpath_optimize.py` (bounds
     invariance, travel never regresses, geometry preserved within 1e-6in on real fixtures, a
     degenerate zero-length stroke is routed and still engraved, a 100-stroke import stays under
     1.0s, a second pass is a no-op, the 0.005in fixture pins 0.010in).
+- [ ] Add a new optional float job spec parameter, `label_spacing` to control the spacing between labels on the generated layout. It cascades job -> plate, ≥ 0.0 with a default of 0.0 (inches) in job-config.json. This spacing at least affects `type: rect` layouts (and if it's not too much work, it should also apply to `type: round` layouts as well. Otherwise, if specified for a `type: round` job, then it should throw an error.). The spacing will apply in the x and y directions. Need to consider what the behavior should be with jobsets whose members have different `label_spacing` values.
+- [ ] Check what happens if a jobset contains members with different `type` values (e.g., some `rect` and some `round`). Ensure that the layout generation handles this scenario correctly, either by applying the appropriate spacing rules for each type or by throwing an error if incompatible types are mixed.

@@ -32,6 +32,7 @@ Regenerate with::
 
 from __future__ import annotations
 
+import importlib.abc
 import importlib.util
 import json
 import os
@@ -63,7 +64,9 @@ def _load_skills_generator() -> Any:
     spec = importlib.util.spec_from_file_location(
         "generate_skills", DOCS_DIR / "generate_skills.py"
     )
-    assert spec is not None and spec.loader is not None
+    # Narrow to InspectLoader: `spec.loader` is typed as the bare `Loader`, which
+    # carries no `exec_module`, and `is not None` does not say otherwise.
+    assert spec is not None and isinstance(spec.loader, importlib.abc.InspectLoader)
     module = importlib.util.module_from_spec(spec)
     # Register before exec: the module uses @dataclass, whose annotation
     # resolution looks the module up in sys.modules.
@@ -190,6 +193,7 @@ _EXTRA_ALLOWED = {
     "effective_per_char_cutters",  # resolved-line property (engraved widths)
     "effective_used_cutters",  # resolved-line property (widest engraved strokes)
     "toolpath_text_height",  # resolved-line field (rendered cap height)
+    "toolpath_optimization",  # report.json block (toolpath pre-pass aggregate)
 }
 
 #: `badge_0000`-style synthesized label ids are legal prose tokens.

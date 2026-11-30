@@ -45,6 +45,55 @@ two values. Because the rotation happens before the anchor step, the **rotated**
 box is what stacks on the line and what the label's content area must contain:
 turning a 3.0 x 2.0 item 90 degrees makes it a 2.0 x 3.0 item.
 
+## Stroke order: the optimization pre-pass (`optimize_toolpath`)
+
+A file arrives with a stroke order its author chose, and a plotter pays for the
+pen-up travel *between* strokes — an authored order is rarely a short one. So as
+the **last** step of loading an item — after the mirror, the `scale`, the
+`rotation` and the drop onto the baseline — a pre-pass
+re-plans that order over **every** stroke of the file at once: each stroke is one
+routing node (no chunking, no entrance/exit candidates — the whole file is the
+tour), nearest-neighbour builds a first tour, 2-opt shortens it, a direction
+sweep reverses the strokes that pay for themselves (an arc's sweep negates and its
+bulge flips, so a reversed curve engraves the same ink backwards), and a final
+sweep stitches tip-to-tail junctions into one continuous cut. Running it last is
+what makes the numbers below mean what they say: the tour is planned over the
+geometry the item will actually engrave.
+
+It reorders and re-orients **only**. No point moves, no curve is flattened, no
+overlapping ink is merged, so the engraved bounding box — and therefore the
+placement, the fit check, and every step of the transform order above — is
+identical to the unoptimized item. What changes is the pen-up count and the
+distance travelled with the pen up: on the shipped fixtures a 149-stroke word
+import drops from 855.022in to 58.884in of rapid travel (93.1%) and becomes 148
+strokes as one junction stitches.
+
+Three properties are why this stays on by default:
+
+- **It never makes a job slower.** The saved order is accepted only when it beats
+  the file's own order, so an import cannot engrave a path slower than the one it
+  authored, and a pass with nothing to gain says so at DEBUG and leaves the
+  geometry alone.
+- **A stitch cannot bridge a gap.** Two contours join only when their junction
+  falls inside `TOOLPATH_MERGE_TOLERANCE_IN`, which is the writer's own pen-up
+  suppression tolerance expressed in inches — at that width a stitch can only
+  remove a rapid the writer would not have emitted anyway, so the pass is a no-op
+  on the points the machine sees. (A round 1e-4 in was rejected for exactly this
+  reason: 2.5 emission units, i.e. dragging a live cutter across 0.0025 in of
+  material.)
+- **It is deterministic.** Fixed start, fixed tie-breaks, no RNG and no thread
+  pool, so one file yields one order in every run on every machine.
+
+The pass also **fails open**: a routing problem degrades to the file's own stroke
+order with a warning naming the file, and the job still produces. Import artwork
+is never a reason to produce nothing.
+
+Set `optimize_toolpath` to false — per item, or per label as the default for its
+items — to engrave the file's stroke order verbatim. That is the knob for artwork
+whose order is deliberate (an authored engraving sequence, a fill laid in a
+designed direction, a cut list a downstream process reads), and it is also what
+makes a many-stroke import cost nothing to pre-process.
+
 ## Placement: an ordinary line, anchored on the baseline
 
 The item is its own content line — stacked below the entry above it, spaced by
@@ -135,7 +184,19 @@ the spec-relative frame; without it a relative path resolves against the process
 working directory and the pipeline warns.
 
 Each file is parsed **once per (path, scale, rotation) per run** and the result
-is shared, so a large plate reusing one graphic costs one read. Because no
+is shared, so a large plate reusing one graphic costs one read. The optimization
+pre-pass runs on that read, so it too is paid once per key. It is quadratic in
+the stroke count (2-opt): a 100-stroke import costs about a hundredth of a second
+and a word import of a few hundred strokes costs well under a second, which is
+why a production spec with a handful of graphics never notices it — and why
+`optimize_toolpath: false` exists for a pathological file.
+
+Every pass that improves an order logs one INFO line — `toolpath pre-pass
+<path>: N strokes, rapid travel A -> B (P%), R reversed, M merged` — and the
+job's aggregate lands in `report.json` as a top-level `toolpath_optimization`
+block (totals plus one row per imported item) and in `summary.txt` beside the
+`Job usage:` section, so a proof report shows what the pre-pass bought and a slow
+job says so in its own log. A job that imports no artwork carries no block at all. Because no
 timestamp is part of that key, a file edited in place mid-run is picked up at
 the next clear, never silently mid-job.
 
