@@ -33,6 +33,12 @@ Metric sources
   distances would report pre-optimization air travel (overstated) and miss the
   relief passes, which are injected into the plate content *after* the render
   and pack stages.
+* **Run time is estimated from the same tool options the headers were written
+  with**, per file: a file that declares its own ``tool_options`` block (a content
+  line engraved at its own speed is written to a file of its own) is billed at
+  the rates that block resolves to, above its plate's block, above the job's, and
+  every file whose model differs from its plate's is printed in
+  ``time.model_by_file`` so its seconds stay reproducible.
 
 Per-label attribution
 ---------------------
@@ -85,10 +91,17 @@ from plt_optimizer.core.models import (
 from plt_optimizer.core.parser import PLTParser
 from plt_optimizer.core.units import inches_to_units, units_to_inches
 from plt_optimizer.generate.resolution import ResolvedLabel, hole_engraved_radius
-from plt_optimizer.generate.tool_options import resolve_tool_option_values
+from plt_optimizer.generate.tool_options import (
+    CUTTER_CLASSES,
+    ToolOptionBlock,
+    ToolOptionKey,
+    resolve_tool_option_values,
+    tool_options_key,
+)
 from plt_optimizer.generate.vectorize import (
     LAYER_BOUNDARY,
     LAYER_HOLES,
+    _class_tool_block,
     _cutter_token_to_inches,
     _format_material_tag,
     _parse_plt_stem,
@@ -1548,6 +1561,7 @@ def _build_layer_rates(
     job_config: Any,
     plt_type: str,
     overrides: Optional[Mapping[str, Any]] = None,
+    source: Optional[str] = None,
 ) -> Optional[_LayerRates]:
     """Resolve the run-time rates of one layer from the tool options.
 
@@ -1566,6 +1580,10 @@ def _build_layer_rates(
         plt_type: ``"text"`` or ``"borders_holes"``.
         overrides: The plate's declared block, layered above the job spec - the
             same ``overrides`` tier the export emits its headers with - or ``None``.
+        source: Provenance reported as ``tool_options_source``, for a tier the
+            two-word ``"job"``/``"plate"`` vocabulary cannot name - a file's own
+            block is reported as ``"file"``. Defaults to ``"plate"`` when
+            ``overrides`` is given and ``"job"`` otherwise.
 
     Returns:
         The layer's rates, or ``None`` when no cutting velocity is configured
@@ -1606,7 +1624,9 @@ def _build_layer_rates(
             CUTTING_VELOCITY_KEY: cutting_velocity,
             "rapid_velocity": rapid_velocity,
             "rapid_velocity_source": rapid_source,
-            "tool_options_source": "plate" if overrides else "job",
+            "tool_options_source": (
+                source if source is not None else ("plate" if overrides else "job")
+            ),
             PLUNGE_VELOCITY_KEY: plunge_velocity,
             Z_CLEARANCE_KEY: z_clearance,
             Z_UP_VELOCITY_KEY: z_up_ms,
@@ -1616,6 +1636,126 @@ def _build_layer_rates(
             ),
         },
     )
+
+
+def _resolve_file_rates(
+    path_key: str,
+    layer: Optional[str],
+    plate_number: Optional[int],
+    rates_by_layer: Optional[Mapping[str, _LayerRates]],
+    rates_by_plate: Optional[Mapping[Tuple[int, str], _LayerRates]],
+    rates_by_signature: Optional[Mapping[Tuple[ToolOptionKey, str], _LayerRates]] = None,
+    signature_of_file: Optional[Mapping[Tuple[str, str], ToolOptionKey]] = None,
+) -> Optional[_LayerRates]:
+    """The rates one written file is billed at.
+
+    A file that declares its own block wins over its plate, which wins over the
+    job: a content line with its own speed engraves in a file of its own, so the
+    plate's rate is the wrong speed for it.
+
+    Args:
+        path_key: ``str(path)`` of the written file, the key of
+            :attr:`signature_of_file`.
+        layer: The file's cutter layer, or ``None`` for a stem that names none.
+        plate_number: The file's 1-based plate number, if it resolved to one.
+        rates_by_layer: The job-level rates, per layer.
+        rates_by_plate: The rates of the plates that declare their own block.
+        rates_by_signature: The rates of the blocks that files declare.
+        signature_of_file: ``(str(path), layer)`` to block signature.
+
+    Returns:
+        The file's rates, or ``None`` when the layer names no class or nothing is
+        configured for it (the file's distance is still measured, untimed).
+    """
+    if not layer:
+        return None
+    signature = (signature_of_file or {}).get((path_key, layer))
+    if signature is not None and rates_by_signature is not None:
+        rates = rates_by_signature.get((signature, layer))
+        if rates is not None:
+            return rates
+    if rates_by_plate is not None and plate_number is not None:
+        plate_rates = rates_by_plate.get((plate_number, layer))
+        if plate_rates is not None:
+            return plate_rates
+    return (rates_by_layer or {}).get(layer)
+
+
+def _rates_match(left: _LayerRates, right: _LayerRates) -> bool:
+    """True when two rate models bill identically.
+
+    The tier label (``tool_options_source``: job, plate, file) is NOT a rate: a
+    file block that restates the plate's speed, or names only options that cost
+    no time, resolves to the plate's numbers, and printing it would add a model
+    that changes no second of the estimate.
+
+    Args:
+        left: The plate/job model of the file's layer.
+        right: The model the file is actually billed at.
+
+    Returns:
+        Whether every billed parameter (velocity, Z cycle, operation costs) is equal.
+    """
+    drop = "tool_options_source"
+    return {key: value for key, value in left.params.items() if key != drop} == {
+        key: value for key, value in right.params.items() if key != drop
+    }
+
+
+def _build_file_layer_rates(
+    file_tool_options: Mapping[Path, ToolOptionBlock],
+    job_spec: Any,
+    job_config: Any,
+) -> Tuple[Dict[Tuple[ToolOptionKey, str], _LayerRates], Dict[Tuple[str, str], ToolOptionKey]]:
+    """Resolve the run-time rates of files that declare their own block.
+
+    A content line (or a label) that declares its own ``tool_options`` engraves
+    in a file of its own, so the plate's rate is the WRONG speed for it. The
+    export records the block each written file was headed with
+    (:attr:`~plt_optimizer.generate.vectorize.PerCutterExport.file_tool_options`);
+    resolving rates from THAT block is what makes a split file's minutes its own.
+
+    Rates are keyed by the block's signature, not by path, so files declaring one
+    block share one entry (and one ``params`` dict). Each class is resolved
+    through the exporter's own slice (:func:`_class_tool_block`), so class
+    targeting is preserved: a ``{borders_holes: ...}`` block changes the
+    borders/holes file's rate and leaves the text file on the text default, since
+    a block's numbers target a cutter CLASS, not "the file's values".
+
+    Args:
+        file_tool_options: Each written file to the normalized block its PLT
+            header was written with.
+        job_spec: The resolved job spec (its ``tool_options`` are the override
+            tier under the file's block), or ``None``.
+        job_config: The loaded job config, or ``None``.
+
+    Returns:
+        ``(rates_by_signature, signature_of_file)``: rates keyed by
+        ``(block signature, plt_type)``, and each declaring file's signature
+        keyed by ``(str(path), plt_type)``. A block that declares nothing for a
+        class, or resolves no ``cutting_velocity`` for it, contributes no entry -
+        that file keeps the plate/job rates instead of losing the time block.
+    """
+    rates_by_signature: Dict[Tuple[ToolOptionKey, str], _LayerRates] = {}
+    signature_of_file: Dict[Tuple[str, str], ToolOptionKey] = {}
+    for path, block in file_tool_options.items():
+        for plt_type in CUTTER_CLASSES:
+            class_block = _class_tool_block(block, plt_type)
+            if not class_block:
+                continue
+            rates = _build_layer_rates(
+                job_spec,
+                job_config,
+                plt_type,
+                overrides=class_block,
+                source="file",
+            )
+            if rates is None:
+                continue
+            signature = tool_options_key(class_block)
+            rates_by_signature.setdefault((signature, plt_type), rates)
+            signature_of_file[(str(path), plt_type)] = signature
+    return rates_by_signature, signature_of_file
 
 
 def _zero_ops() -> List[float]:
@@ -2518,6 +2658,8 @@ def _distance_usage(
     label_meta: Mapping[str, Tuple[str, int, Optional[str]]],
     rates_by_layer: Optional[Mapping[str, _LayerRates]],
     rates_by_plate: Optional[Mapping[Tuple[int, str], _LayerRates]] = None,
+    rates_by_signature: Optional[Mapping[Tuple[ToolOptionKey, str], _LayerRates]] = None,
+    signature_of_file: Optional[Mapping[Tuple[str, str], ToolOptionKey]] = None,
     job_of_label: Optional[Mapping[str, str]] = None,
     plate_owner_of: Optional[Mapping[int, str]] = None,
     file_jobs: Optional[Mapping[Path, Sequence[str]]] = None,
@@ -2538,6 +2680,15 @@ def _distance_usage(
             A file whose plate is listed here is measured at that plate's rates
             (the block its own headers were written with); every other file
             falls back to :attr:`rates_by_layer`.
+        rates_by_signature: Run-time rates of a file that declares its own
+            ``tool_options`` block, keyed by ``(block signature, layer)`` (see
+            :func:`_build_file_layer_rates`). A content line (or label) with its
+            own speed engraves in a file of its own, so the plate's rate is the
+            WRONG speed for it: such a file is measured at its own rates, taking
+            precedence over :attr:`rates_by_plate`.
+        signature_of_file: ``(str(path), layer)`` to the signature of the block
+            that file's headers were written with, the lookup key for
+            :attr:`rates_by_signature`. Files absent here use the plate/job rates.
         job_of_label: Placement id to owning jobset member. Set only by a
             jobset run, which is what adds ``by_job`` to the report; a
             placement missing here is charged to :data:`UNATTRIBUTED_JOB`.
@@ -2599,12 +2750,15 @@ def _distance_usage(
         measured += 1
         file_totals = _DistanceTotals()
         layer = PLT_TYPE_BY_KIND.get(stem.kind or "")
-        rates = None
-        if layer:
-            if rates_by_plate is not None and plate_number is not None:
-                rates = rates_by_plate.get((plate_number, layer))
-            if rates is None and rates_by_layer is not None:
-                rates = rates_by_layer.get(layer)
+        rates = _resolve_file_rates(
+            str(path),
+            layer,
+            plate_number,
+            rates_by_layer,
+            rates_by_plate,
+            rates_by_signature,
+            signature_of_file,
+        )
         file_totals.rates = rates
         # The per-file pass is where placements get charged, so the jobset's
         # owner map has to be visible there too - `merge` then folds the
@@ -2659,6 +2813,8 @@ def _time_rows(
     rates_by_layer: Optional[Mapping[str, _LayerRates]],
     file_count: Mapping[str, int],
     rates_by_plate: Optional[Mapping[Tuple[int, str], _LayerRates]] = None,
+    rates_by_signature: Optional[Mapping[Tuple[ToolOptionKey, str], _LayerRates]] = None,
+    signature_of_file: Optional[Mapping[Tuple[str, str], ToolOptionKey]] = None,
 ) -> Dict[str, Any]:
     """Render the run-time estimate as the report's ``usage.time`` block.
 
@@ -2672,6 +2828,14 @@ def _time_rows(
         rates_by_plate: The rates used for the plates that declare their own
             ``tool_options`` block, keyed by ``(1-based plate number, layer)``.
             Reported in ``model_by_plate`` beside the job-level ``model``.
+        rates_by_signature: The rates used for the files that declare their own
+            block, keyed by ``(block signature, layer)``, with
+            :attr:`signature_of_file` as the ``(str(path), layer)`` lookup.
+            Reported in ``model_by_file`` for every file timed at a rate that
+            appears in neither ``model`` nor ``model_by_plate`` - a file billed
+            at a rate no printed model describes is unauditable.
+        signature_of_file: ``(str(path), layer)`` to block signature, mirroring
+            the measurement pass.
 
     Returns:
         The time block in seconds. ``available`` is false - with an explanatory
@@ -2776,12 +2940,46 @@ def _time_rows(
     for (plate_number, layer), rates in sorted((rates_by_plate or {}).items()):
         model_by_plate.setdefault(str(plate_number), {})[layer] = rates.params
 
+    # A file that declares its own block (the split of a plate's text into two
+    # speeds) is billed at that block's rates, so its minutes are reproducible
+    # only if the model is printed too. List every such file whose resolved
+    # RATES differ from the plate/job model of its layer; a file whose block
+    # restates them (or names no rate at all) adds no information and stays out -
+    # which is why the comparison ignores the tier label, not the numbers.
+    model_by_file: Dict[str, Dict[str, Any]] = {}
+    for file_row in totals.files:
+        file_layer = PLT_TYPE_BY_KIND.get(str(file_row.get("kind") or ""))
+        path_key = str(file_row.get("path", ""))
+        if not file_layer:
+            continue
+        row_plate = file_row.get("plate")
+        file_rates = _resolve_file_rates(
+            path_key,
+            file_layer,
+            row_plate if isinstance(row_plate, int) else None,
+            rates_by_layer,
+            rates_by_plate,
+            rates_by_signature,
+            signature_of_file,
+        )
+        if file_rates is None:
+            continue
+        baseline = (
+            (rates_by_plate or {}).get((row_plate, file_layer))
+            if isinstance(row_plate, int)
+            else None
+        ) or (rates_by_layer or {}).get(file_layer)
+        if baseline is not None and _rates_match(baseline, file_rates):
+            continue
+        model_by_file[path_key] = {file_layer: file_rates.params}
+
     return {
         "available": True,
         "note": "",
         "units": "seconds",
         "model": {layer: rates.params for layer, rates in sorted(rates_by_layer.items())},
         **({"model_by_plate": model_by_plate} if model_by_plate else {}),
+        **({"model_by_file": model_by_file} if model_by_file else {}),
         "total": {
             **_ops_dict(ops),
             "total": _round(total_s),
@@ -2890,6 +3088,7 @@ def build_usage_stats(
     job_spec: Any = None,
     job_config: Any = None,
     plate_tool_options: Optional[Mapping[int, Optional[Mapping[str, Any]]]] = None,
+    file_tool_options: Optional[Mapping[Path, ToolOptionBlock]] = None,
     job_of_label: Optional[Mapping[str, str]] = None,
     plate_owner_of: Optional[Mapping[int, str]] = None,
     file_jobs: Optional[Mapping[Path, Sequence[str]]] = None,
@@ -2936,6 +3135,15 @@ def build_usage_stats(
             to - the same ``overrides`` tier the export wrote into its headers - so
             a plate engraved slower is billed slower. ``None`` (or a plate missing
             from it) uses the job-level block, as before.
+        file_tool_options: The declared ``tool_options`` block per WRITTEN FILE,
+            from :attr:`~plt_optimizer.generate.vectorize.PerCutterExport.file_tool_options`.
+            A content line (or label) that declares its own speed engraves in a
+            file of its own, so billing every text file of a plate at the plate's
+            rate times the split file at the wrong speed: a file listed here is
+            measured at the rates its own headers were written with, above
+            ``plate_tool_options``. Its model is reported in ``time.model_by_file``
+            whenever it differs from the plate/job model. ``None`` bills every
+            file at its plate/job rates, as before.
         job_of_label: Placement id to owning jobset member (the composite-id
             side table of :func:`plt_optimizer.generate.jobset.build_jobset_plan`
             applied to the packing). Set by a jobset run only: it adds the
@@ -3007,6 +3215,13 @@ def build_usage_stats(
             rates = _build_layer_rates(job_spec, job_config, plt_type, overrides=plate_block)
             if rates is not None:
                 rates_by_plate_layer[(int(plate_number), plt_type)] = rates
+    # A file that declares its own block (a line engraved at its own speed is
+    # written to a file of its own) is billed at the rates its own headers were
+    # written with. Keyed by block signature, so files sharing a block share one
+    # entry and one printed model.
+    rates_by_signature, signature_of_file = _build_file_layer_rates(
+        file_tool_options or {}, job_spec, job_config
+    )
     label_meta = _label_meta(attr_plates, material_by_plate)
     totals, file_count = _distance_usage(
         plt_files=plt_files,
@@ -3015,6 +3230,8 @@ def build_usage_stats(
         label_meta=label_meta,
         rates_by_layer=rates_by_layer or None,
         rates_by_plate=rates_by_plate_layer or None,
+        rates_by_signature=rates_by_signature or None,
+        signature_of_file=signature_of_file or None,
         job_of_label=job_of_label,
         plate_owner_of=plate_owner_of,
         file_jobs=file_jobs,
@@ -3035,6 +3252,8 @@ def build_usage_stats(
             rates_by_layer or None,
             file_count,
             rates_by_plate=rates_by_plate_layer or None,
+            rates_by_signature=rates_by_signature or None,
+            signature_of_file=signature_of_file or None,
         ),
     }
 

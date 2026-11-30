@@ -1035,6 +1035,23 @@ A third finding - the cutter downsize - comes from `ResolvedLabel.cutter_downsiz
   zero. `model` echoes the exact parameters used, per layer, so the estimate is
   auditable; `by_spec` is the per-job roll-up (one label summed over its copies,
   plates and cutters) while `by_label` stays per placement.
+  **A file engraved at its own speed is billed at THAT speed.** A content line
+  with its own `tool_options` is written to a text file of its own, so the plate's
+  rate is the wrong speed for it: `build_usage_stats` takes the export's
+  `file_tool_options` and resolves each file through `_resolve_file_rates` - the
+  file's own block, then its plate's, then the job's - keyed by
+  `tool_options_signature` so files sharing a block share one model. The
+  precedence is per FILE, never a new cascade tier; `model_by_file` prints every
+  file whose resolved rates differ from its plate's/job's (with
+  `tool_options_source: "file"`) so its seconds stay reproducible, and a block
+  that names no velocity (a relief sidecar declaring `spindle_speed`) adds no
+  printed model. The class is targeted by the FILE's layer - a
+  `{borders_holes: 0.5}` block changes the routing file's rate and leaves the text
+  file at the text default - and `model_by_file` is absent when nothing declares
+  a block. A **jobset** reaches the same tier from the export side: a member's
+  file on a shared cutter records the block its own headers carry (the batch's
+  job spec is another member's), so each member is billed at its own speed and
+  the members' minutes still sum to the batch's.
   **Extend the time model the same way:** a new `tool_options` parameter that
   costs machine time needs a term in `_LayerRates`/`resolve_layer_rates` **and**
   an entry in `TIME_OPERATIONS`, whose accumulator is indexed by operation -
@@ -1261,7 +1278,11 @@ section. The pipeline-level rules this package owns:
   `_text_buckets`. The **plate's** resolved block is the signature's base (`PackedPlate.tool_options`,
   layered over the run's spec), so a plate engraved at a label-level override emits that block in
   its own headers; a per-job override in a jobset stays in the key, so shared sheets keep splitting
-  per owner. Members agreeing on the tool and its engraver parameters share one file and are
+  per owner - and each such file RECORDS the block its headers resolved from
+  (`vectorize.py:_record_file_tool_options`, which materialises a bucket-owner spec through
+  `_file_tool_block` when that spec is not the run's `job_spec`), because the run's job spec is a
+  DIFFERENT member's spec and cannot describe the file. `file_tool_notes` keeps its meaning: the
+  PLATE's overrides, which is the decision an operator made for the sheet. Members agreeing on the tool and its engraver parameters share one file and are
   routed together; the filename token is the lone owner's `job_id`, or the batch id for a shared
   layer. The invariants are that a stroke is never routed across two layers and a layer never mixes
   two tools - optimisation, sweeps and merging run inside one bucket, so a cutter never engraves a
@@ -1277,6 +1298,10 @@ section. The pipeline-level rules this package owns:
   attribution rule in `usage_stats.py`), so the members' totals sum to `by_job`, which equals the
   batch `distance.total`; the sharing saving is the `by_label` -> `by_job` gap (`cross_job.distance_saved`),
   not a distance discrepancy. `REPORT_SCHEMA_VERSION` stays 1: the jobset keys are additive.
+  Time is billed the same per-file way: the batch's job-level model is the FIRST member's spec, so a
+  member that declares `tool_options` on its own spec has its files timed from the block those files
+  record (`usage.time.model_by_file`, `tool_options_source: "file"`), which is what keeps the
+  members' minutes adding up to the batch's.
 
 ### Composite Proof Sheet (`proof_composite`)
 

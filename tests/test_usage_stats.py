@@ -238,8 +238,25 @@ def stats_for(
     material_by_plate: Optional[Dict[int, Optional[str]]] = None,
     job_spec: Any = None,
     job_config: Any = None,
+    **kwargs: Any,
 ) -> Dict[str, Any]:
-    """Call the engine with every argument defaulting to empty."""
+    """Call the engine with every argument defaulting to empty.
+
+    Args:
+        resolved_labels: The counting pool (empty by default).
+        packed_plates: The packed plates (empty by default).
+        combined_by_plate: The export's combined per-plate content.
+        plt_files: The written per-cutter PLT paths.
+        material_by_plate: Stock material per 1-based plate number.
+        job_spec: The resolved job spec of the rate model.
+        job_config: The loaded job config of the rate model.
+        **kwargs: Forwarded to :func:`build_usage_stats`, so a test can pass the
+            rate tiers the pipeline passes (``plate_tool_options``,
+            ``file_tool_options``, ``job_of_label``, ``only_job``, ...).
+
+    Returns:
+        The full ``usage`` block.
+    """
     return build_usage_stats(
         resolved_labels=resolved_labels,
         packed_plates=packed_plates,
@@ -248,6 +265,7 @@ def stats_for(
         material_by_plate=material_by_plate or {},
         job_spec=job_spec,
         job_config=job_config,
+        **kwargs,
     )
 
 
@@ -276,6 +294,9 @@ def file_row(usage: Dict[str, Any], name: str, root: Path) -> Dict[str, Any]:
 TIME_STROKE_CYCLE_S = 0.1 + 1.0 + 0.05
 TIME_TXT_VELOCITY = 2.0
 TIME_BH_VELOCITY = 4.0
+# The speed of a content line that declares its own: the split case, where the
+# line's strokes land in a text file of their own beside the plate's own text.
+TIME_SPLIT_VELOCITY = 1.0
 
 
 def tool_registry(
@@ -2051,6 +2072,168 @@ class TestTimeEstimate:
         assert model[Z_CLEARANCE_KEY] == pytest.approx(0.2)
         assert model[Z_UP_VELOCITY_KEY] == pytest.approx(1000.0)
         assert model[DWELL_TIME_KEY] == pytest.approx(50.0)
+
+
+class TestFileRateBilling:
+    """A file that declares its own block is billed at THAT block's rates.
+
+    A content line with its own speed engraves in a text file of its own, so the
+    plate's rate is the wrong speed for it: the split file's minutes come from the
+    rates its own headers were written with (``file_tool_options``), above its
+    plate's block, above the job's.
+    """
+
+    def test_a_split_text_file_is_billed_at_its_own_speed(self, tmp_path: Path) -> None:
+        split = tmp_path / "wk_p02_30_txt_job.plt"
+        usage = stats_for(
+            **make_job(tmp_path),
+            job_spec=job_spec(),
+            job_config=tool_config(),
+            file_tool_options={split: {CUTTING_VELOCITY_KEY: {"text": TIME_SPLIT_VELOCITY}}},
+        )
+        # by_operation.cutting is pure distance / velocity (the stroke's Z cycle
+        # is a separate operation), so the two files state their rates exactly.
+        assert file_row(usage, "wk_p02_30_txt_job.plt", tmp_path)["by_operation"][
+            "cutting"
+        ] == pytest.approx(WK_TEXT_IN / TIME_SPLIT_VELOCITY)
+        assert file_row(usage, "uv_p01_30_txt_job.plt", tmp_path)["by_operation"][
+            "cutting"
+        ] == pytest.approx(UV_TEXT_IN / TIME_TXT_VELOCITY)
+        # The split is the whole point: the two text files cost different rates,
+        # and the slow one costs exactly twice the seconds per inch of the other.
+        slow = file_row(usage, "wk_p02_30_txt_job.plt", tmp_path)
+        fast = file_row(usage, "uv_p01_30_txt_job.plt", tmp_path)
+        assert float(slow["by_operation"]["cutting"]) / float(slow["cutting"]) == pytest.approx(
+            2.0 * float(fast["by_operation"]["cutting"]) / float(fast["cutting"])
+        )
+        assert usage["time"]["model"]["text"][CUTTING_VELOCITY_KEY] == pytest.approx(
+            TIME_TXT_VELOCITY
+        )
+
+    def test_the_file_rate_beats_the_plate_rate(self, tmp_path: Path) -> None:
+        # Three speeds on one sheet: the file's own block above the plate's block
+        # above the job, each read back from the model the report prints.
+        split = tmp_path / "wk_p02_30_txt_job.plt"
+        usage = stats_for(
+            **make_job(tmp_path),
+            job_spec=job_spec(),
+            job_config=tool_config(),
+            plate_tool_options={2: {CUTTING_VELOCITY_KEY: {"text": TIME_BH_VELOCITY}}},
+            file_tool_options={split: {CUTTING_VELOCITY_KEY: {"text": TIME_SPLIT_VELOCITY}}},
+        )
+        assert file_row(usage, "wk_p02_30_txt_job.plt", tmp_path)["by_operation"][
+            "cutting"
+        ] == pytest.approx(WK_TEXT_IN / TIME_SPLIT_VELOCITY)
+        assert usage["time"]["model_by_plate"]["2"]["text"][CUTTING_VELOCITY_KEY] == (
+            pytest.approx(TIME_BH_VELOCITY)
+        )
+        assert usage["time"]["model_by_file"][str(split)]["text"][CUTTING_VELOCITY_KEY] == (
+            pytest.approx(TIME_SPLIT_VELOCITY)
+        )
+
+    def test_a_block_naming_the_other_class_leaves_the_file_at_its_rate(
+        self, tmp_path: Path
+    ) -> None:
+        # Class targeting is the semantics: a {borders_holes: ...} block targets
+        # the ROUTING file's cutter class, so declaring one on a text file (and
+        # declaring nothing for text) changes no text rate.
+        text_file = tmp_path / "wk_p02_30_txt_job.plt"
+        usage = stats_for(
+            **make_job(tmp_path),
+            job_spec=job_spec(),
+            job_config=tool_config(),
+            file_tool_options={
+                text_file: {CUTTING_VELOCITY_KEY: {"borders_holes": TIME_SPLIT_VELOCITY}}
+            },
+        )
+        assert file_row(usage, "wk_p02_30_txt_job.plt", tmp_path)["by_operation"][
+            "cutting"
+        ] == pytest.approx(WK_TEXT_IN / TIME_TXT_VELOCITY)
+        assert "model_by_file" not in usage["time"]
+
+    def test_a_file_block_that_declares_no_velocity_keeps_the_estimate(
+        self, tmp_path: Path
+    ) -> None:
+        # A relief sidecar's block names spindle_speed, never a velocity. It must
+        # not become an untimed file: `available` means EVERY file was timed.
+        sidecar = tmp_path / "wk_p02_30_txt_job.plt"
+        usage = stats_for(
+            **make_job(tmp_path),
+            job_spec=job_spec(),
+            job_config=tool_config(),
+            file_tool_options={sidecar: {"spindle_speed": {"text": 18000}}},
+        )
+        time_block = usage["time"]
+        assert time_block["available"] is True
+        assert time_block["total"]["files"] == len(usage["distance"]["files"])
+        # The block names no rate, so the file keeps the job's, and a model that
+        # restates the job's numbers adds nothing to print.
+        assert file_row(usage, "wk_p02_30_txt_job.plt", tmp_path)["by_operation"][
+            "cutting"
+        ] == pytest.approx(WK_TEXT_IN / TIME_TXT_VELOCITY)
+        assert "model_by_file" not in time_block
+
+    def test_model_by_file_names_every_file_billed_off_the_printed_rates(
+        self, tmp_path: Path
+    ) -> None:
+        split = tmp_path / "wk_p02_30_txt_job.plt"
+        other = tmp_path / "uv_p01_30_txt_job.plt"
+        usage = stats_for(
+            **make_job(tmp_path),
+            job_spec=job_spec(),
+            job_config=tool_config(),
+            file_tool_options={
+                split: {CUTTING_VELOCITY_KEY: {"text": TIME_SPLIT_VELOCITY}},
+                other: {CUTTING_VELOCITY_KEY: {"text": TIME_TXT_VELOCITY}},
+            },
+        )
+        model_by_file = usage["time"]["model_by_file"]
+        # Only the file whose rates differ from the plate/job model is printed, and
+        # its key is the path `distance.files` uses.
+        assert list(model_by_file) == [str(split)]
+        assert {row["path"] for row in usage["distance"]["files"]} >= set(model_by_file)
+        assert model_by_file[str(split)]["text"]["tool_options_source"] == "file"
+        assert model_by_file[str(split)]["text"][CUTTING_VELOCITY_KEY] == pytest.approx(
+            TIME_SPLIT_VELOCITY
+        )
+
+    def test_files_sharing_a_block_share_one_printed_model(self, tmp_path: Path) -> None:
+        # Rates are keyed by block signature, not by path, so one block is one
+        # entry - and one params dict - however many files carry it.
+        plate_two = tmp_path / "wk_p02_30_txt_job.plt"
+        plate_one = tmp_path / "uv_p01_30_txt_job.plt"
+        block = {CUTTING_VELOCITY_KEY: {"text": TIME_SPLIT_VELOCITY}}
+        usage = stats_for(
+            **make_job(tmp_path),
+            job_spec=job_spec(),
+            job_config=tool_config(),
+            file_tool_options={plate_two: block, plate_one: dict(block)},
+        )
+        model_by_file = usage["time"]["model_by_file"]
+        assert set(model_by_file) == {str(plate_two), str(plate_one)}
+        assert model_by_file[str(plate_two)]["text"] is model_by_file[str(plate_one)]["text"]
+        for name in ("wk_p02_30_txt_job.plt", "uv_p01_30_txt_job.plt"):
+            assert file_row(usage, name, tmp_path)["by_operation"]["cutting"] == (
+                pytest.approx(file_row(usage, name, tmp_path)["cutting"] / TIME_SPLIT_VELOCITY)
+            )
+
+    def test_the_per_file_seconds_reconcile_with_every_time_bucket(self, tmp_path: Path) -> None:
+        split = tmp_path / "wk_p02_30_txt_job.plt"
+        usage = stats_for(
+            **make_job(tmp_path),
+            job_spec=job_spec(),
+            job_config=tool_config(),
+            file_tool_options={split: {CUTTING_VELOCITY_KEY: {"text": TIME_SPLIT_VELOCITY}}},
+        )
+        time_block = usage["time"]
+        total = float(time_block["total"]["total"])
+        assert total == pytest.approx(total_of(time_block["by_operation"]), abs=1e-6)
+        for bucket in ("by_cutter", "by_material", "by_plate", "by_label", "by_class"):
+            assert total == pytest.approx(total_of(time_block[bucket]), abs=1e-4)
+        # Each file's own seconds, summed at its own rate, are the job's total.
+        assert sum(float(row["seconds"]) for row in usage["distance"]["files"]) == (
+            pytest.approx(total, abs=1e-4)
+        )
 
 
 class TestRunTimeJobRollup:

@@ -47,6 +47,38 @@
 
 ### Fixed
 
+* **generate:** a file engraved at a declared speed is billed at THAT speed in
+  `usage.time`. A content line (or label) with its own `tool_options` is written to a
+  text file of its own, and the estimate timed EVERY text file of the plate at the
+  plate's rate - so a `60_txt_2_job.plt` engraved at `VS0.80` beside its plate's
+  `60_txt_job.plt` at `VS1.50` had its minutes computed at the wrong speed (1.875x too
+  cheap on `examples/job_specs/2026-11-27 coolsys lift tags.yaml`). `build_usage_stats`
+  now takes the export's `file_tool_options` - the block each file's headers were
+  written with - and resolves rates per file: the file's own block, then its plate's, then
+  the job's, always for the file's own cutter class (`{borders_holes: 0.5}` changes the
+  routing file's rate and leaves the text file at the text default). Rates are keyed by
+  `tool_options_signature`, so files sharing a block share one model, and the new
+  `time.model_by_file` prints that model (with `tool_options_source: "file"`) for every
+  file whose rates differ from its plate's - so each row's seconds stay reproducible
+  from the report. A file block that declares no velocity (a relief sidecar's
+  `spindle_speed`) keeps the plate/job rate and adds no printed model; relief, `*_rects`
+  and single-speed files - which declare no block - are timed exactly as before.
+  - **Jobsets reach the same tier from the export side.** A member that declares
+    `tool_options` on its OWN spec engraves a file of its own on a shared cutter, and the batch's
+    job spec is the FIRST member's spec, so the plate's block never described that file - the batch
+    report timed a member's file at another member's speed. The export now records what each file's
+    headers resolved from (`vectorize.py:_record_file_tool_options`, materialising the owning
+    member's spec through `_file_tool_block`), so each member's file is billed at that member's
+    speed and printed in `time.model_by_file`. On a two-member batch at 0.5 and 2.5 in/s the batch's
+    estimate drops from 226.475 s to 194.447 s - and now equals the sum of the two members' own
+    reports, which it did not before. `file_tool_notes` is unchanged (the plate's overrides, as an
+    operator reads them).
+    Pins: `tests/test_jobset_export.py::TestToolOptionDivergence::test_a_members_file_records_the_block_its_headers_carry`
+    (every recorded block equals the `VS` that file's header declares; a file that follows the run's
+    job spec records nothing), `tests/test_jobset_reports.py::TestPerFileRates::test_the_batch_bills_each_member_at_its_own_speed`
+    (the batch's model is the first member's, the second member's files are printed at their own rate,
+    every file's seconds equal its distance over the velocity its own header declares, and the
+    members' minutes sum to the batch's)
 * **jobset:** a rotated label's dashed **job key turns with the label**. The per-label
   key on a jobset plate proof is the rectangle the label *engraves* — its nominal size,
   turned 90 degrees and kept centred inside its slot when the packer placed the label

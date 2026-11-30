@@ -87,6 +87,8 @@ def _root_usage(
         material_by_plate=export.material_by_plate,
         job_spec=plan.contexts[0].spec if job_config is not None else None,
         job_config=job_config,
+        file_tool_options=export.file_tool_options,
+        file_jobs=export.file_jobs,
         job_of_label=job_of_placement(export, plan),
     )
 
@@ -94,6 +96,22 @@ def _root_usage(
 def _total(distance_row: Mapping[str, Any]) -> float:
     """Sum of one ``by_job``/breakdown row's inches."""
     return float(distance_row.get("cutting") or 0.0) + float(distance_row.get("rapid") or 0.0)
+
+
+def _header_velocity(path: Path) -> float:
+    """The feed rate (``VS``) a written file's own header declares, in in/s.
+
+    Args:
+        path: The written PLT file.
+
+    Returns:
+        The cutting velocity the file commands.
+    """
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        token = line.strip().rstrip(";")
+        if token.startswith("VS"):
+            return float(token[2:])
+    raise AssertionError(f"{path.name} declares no VS header")
 
 
 def _read_json(path: Path) -> Dict[str, Any]:
@@ -336,6 +354,53 @@ class TestMemberUsage:
 
         assert sum(float(block["total"]["cutting"]) for block in members) == pytest.approx(
             root["total"]["cutting"], abs=1e-4
+        )
+
+
+class TestPerFileRates:
+    """One member's speed, billed to that member's file.
+
+    A member that declares ``tool_options`` on its own spec engraves a file of
+    its own on a shared cutter, and the batch's job spec is the FIRST member's
+    spec, so the batch's plate/job model describes Alpha only: Beta's rows are
+    timed at 2.5 in/s from the block its own file records and printed in
+    ``time.model_by_file``. The members' minutes adding up to the batch's is the
+    invariant that breaks the moment a per-file rate is resolved from the plate
+    (or from the batch's first member) instead of from the file.
+    """
+
+    def test_the_batch_bills_each_member_at_its_own_speed(self, tmp_path: Path) -> None:
+        """Alpha's 0.5 and Beta's 2.5 in/s, each billed to its own files."""
+        config = load_job_config(REPO_CONFIG)
+        assert config is not None
+        plan = _plan("jobset_tool_batch.yaml")
+        export = _export(plan, tmp_path, job_config=config)
+        usage = _root_usage(plan, export, config)
+        time_block = usage["time"]
+
+        # The batch's own model is the first member's spec: it describes Alpha.
+        assert time_block["model"]["text"]["cutting_velocity"] == pytest.approx(0.5)
+        by_file = time_block["model_by_file"]
+        beta_text = next(path for path in export.plt_paths if path.name == "75_txt_Tool_Beta.plt")
+        beta_borders = next(path for path in export.plt_paths if path.name == "15_bh_Tool_Beta.plt")
+        assert {Path(key).name for key in by_file} == {beta_text.name, beta_borders.name}
+        assert by_file[str(beta_text)]["text"]["cutting_velocity"] == pytest.approx(2.5)
+        assert by_file[str(beta_text)]["text"]["tool_options_source"] == "file"
+
+        # Every row's seconds come from the velocity THAT FILE declares, so each
+        # row is reproducible from a printed model (its own, or the plate's).
+        for row in usage["distance"]["files"]:
+            path = Path(str(row["path"]))
+            assert row["by_operation"]["cutting"] == pytest.approx(
+                float(row["cutting"]) / _header_velocity(path), abs=1e-3
+            )
+
+        # Members' minutes add up to the batch's: the same files, the same rates.
+        members = [
+            build_job_usage(plan, export, context, job_config=config) for context in plan.contexts
+        ]
+        assert time_block["total"]["total"] == pytest.approx(
+            sum(float(member["time"]["total"]["total"]) for member in members), abs=1e-3
         )
 
 

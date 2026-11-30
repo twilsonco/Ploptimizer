@@ -119,7 +119,12 @@ the header in the output PLT when a setting is safety-critical.
   Z-units scale (1000 units/inch) — the tool converts; you author inches.
 - Values outside the configured range are clamped (WARNING), never rejected.
 - `usage.time` is estimated from the rates the file's own headers were written
-  with, so a plate declared slower is billed slower.
+  with, so a plate declared slower is billed slower. A line engraved at its own
+  speed is written to a file of its own and billed at THAT speed, and in a jobset
+  each member's file is billed at that member's speed (the batch's own rate is the
+  first member's). Every file timed at a rate its plate does not declare is
+  printed in the report's `usage.time.model_by_file`, so each row's seconds can be
+  reproduced from the report.
 
 ```yaml
 job:

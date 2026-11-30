@@ -694,6 +694,7 @@ def phase_5j_jobset_report(
             plt_files=export_result.plt_paths,
             material_by_plate=export_result.material_by_plate,
             plate_tool_options=export_result.tool_options_by_plate,
+            file_tool_options=export_result.file_tool_options,
             job_spec=batch_spec,
             job_config=job_config,
             job_of_label=job_of_placement(export_result, plan),
@@ -787,6 +788,7 @@ def phase_5j_jobset_report(
         f"{cross_job.get('distance_saved', 0.0):.3f} in of rapid travel saved"
     )
     print(f"  {cross_job.get('note', '')}")
+    _print_file_rates(usage)
     gate = manifest.get("gate", {})
     if gate.get("warnings"):
         print(f"\nGate warnings recorded in the manifest: {len(gate['warnings'])}")
@@ -1121,6 +1123,34 @@ def phase_4_visualization(export_result: PerCutterExport, name: str = "") -> lis
 # ============================================================================
 # PHASE 5: GENERATION REPORT
 # ============================================================================
+def _print_file_rates(usage: dict[str, Any] | None) -> None:
+    """Print the files the time model bills off the plate/job rates.
+
+    The audit surface of per-file billing: a content line engraved at its own
+    speed is written to a file of its own, so its minutes come from that block,
+    not the plate's. Each line lets the row's seconds be reproduced from the
+    printed rate, which is what keeps ``usage.time`` auditable.
+
+    Args:
+        usage: The ``usage`` block of the run, if accounting produced one.
+    """
+    model_by_file = (usage or {}).get("time", {}).get("model_by_file") or {}
+    if not model_by_file:
+        return
+    seconds_by_path = {
+        str(row.get("path")): row.get("seconds")
+        for row in (usage or {}).get("distance", {}).get("files", [])
+    }
+    print(f"\n--- PER-FILE RUN RATES ({len(model_by_file)} file(s) off the plate's rates) ---\n")
+    for path_key in sorted(model_by_file):
+        params = next(iter(model_by_file[path_key].values()))
+        line = f"  {Path(path_key).name}: {params.get('cutting_velocity')} in/s"
+        row_seconds = seconds_by_path.get(path_key)
+        if isinstance(row_seconds, (int, float)):
+            line += f" -> {row_seconds:.2f} s"
+        print(line)
+
+
 def phase_5_generation_report(
     job: JobSpec,
     job_yaml: Path,
@@ -1192,12 +1222,14 @@ def phase_5_generation_report(
             plt_files=export_result.plt_paths,
             material_by_plate=export_result.material_by_plate,
             plate_tool_options=export_result.tool_options_by_plate,
+            file_tool_options=export_result.file_tool_options,
             job_spec=job,
             job_config=job_config,
         )
     except Exception as exc:  # noqa: BLE001 - reporting must not fail a good run
         print(f"\u26a0 Usage accounting failed (report carries no usage block): {exc}")
         usage = None
+    _print_file_rates(usage)
     report = build_report(
         name=name,
         job_id=job_id,

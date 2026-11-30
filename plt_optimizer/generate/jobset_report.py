@@ -340,6 +340,7 @@ def build_job_usage(
         plt_files=plt_files,
         material_by_plate=dict(export.material_by_plate),
         plate_tool_options=dict(export.tool_options_by_plate),
+        file_tool_options=dict(export.file_tool_options),
         job_spec=context.spec,
         job_config=job_config,
         job_of_label=job_of_placement(export, plan),

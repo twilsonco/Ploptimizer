@@ -305,6 +305,61 @@ class TestUsageFollowsThePlate:
 
         assert "model_by_plate" not in usage["time"]
 
+    def test_each_file_is_timed_at_the_velocity_its_headers_carry(
+        self, tmp_path: Path, repo_config: JobConfig
+    ) -> None:
+        """A line's own speed bills the file it engraved, not the plate's.
+
+        Every written file is timed at the ``VS`` its own header declares - the
+        plate's plain text file at the plate/job text rate, the split file at the
+        line's - so the split is visible as a rate, not an average. Billing every
+        text file at the plate's rate (the bug) times the split file too cheaply by
+        the ratio of the two speeds.
+        """
+        slow = _text_slow(repo_config)
+        spec_text = _line_spec(slow)
+        spec_file = tmp_path / "spec.yaml"
+        spec_file.write_text(spec_text, encoding="utf-8")
+        job = parse_yaml(spec_file)
+        resolved = resolve_job_spec(job, spec_dir=spec_file.parent)
+        export = _export(tmp_path, spec_text, repo_config)
+
+        usage = build_usage_stats(
+            resolved_labels=resolved,
+            packed_plates=export.packed_plates,
+            combined_by_plate=export.combined_by_plate,
+            plt_files=export.plt_paths,
+            material_by_plate=export.material_by_plate,
+            job_spec=job,
+            job_config=repo_config,
+            plate_tool_options=export.tool_options_by_plate,
+            file_tool_options=export.file_tool_options,
+        )
+
+        rows = {str(row["path"]): row for row in usage["distance"]["files"]}
+        declared = {path: float(_header_value(Path(path), "VS") or 0.0) for path in rows}
+        assert len(set(declared.values())) > 1, "the line declared no split"
+        for path, velocity in declared.items():
+            cutting = float(rows[path]["cutting"])
+            assert float(rows[path]["by_operation"]["cutting"]) == pytest.approx(cutting / velocity)
+        # The split file is the text file the plate's model cannot describe.
+        text_files = {
+            path: velocity
+            for path, velocity in declared.items()
+            if _parse_plt_stem(Path(path).name).kind == "txt"
+        }
+        assert len(set(text_files.values())) == 2, "the text layer did not split"
+        split = min(text_files, key=lambda path: text_files[path])
+        assert text_files[split] == pytest.approx(slow)
+        assert usage["time"]["model_by_file"][split]["text"][_CUTTING_VELOCITY] == (
+            pytest.approx(slow)
+        )
+        assert usage["time"]["model_by_file"][split]["text"]["tool_options_source"] == "file"
+        # The per-file seconds are the job's total: the rate moved, the sum did not.
+        assert float(usage["time"]["total"]["total"]) == pytest.approx(
+            sum(float(row["seconds"]) for row in usage["distance"]["files"]), abs=1e-4
+        )
+
 
 def _text_slow(config: JobConfig) -> float:
     """A text speed that differs from both shipped defaults (so it splits)."""

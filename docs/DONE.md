@@ -1,3 +1,42 @@
+<!-- 2026-11-29 usage.time per-file rates -->
+- [x] `usage.time` bills a **tool-option split file at ITS rate** — the file a content line (or label) that declares its own `tool_options` engraves into is timed at the speed its own headers were written with, not at its plate's.
+  - **The bug**: rates were resolved per *(plate, layer)*, never per file, so a plate's `60_txt_job.plt` at the plate's `VS1.50` and its `60_txt_2_job.plt` at the line's `VS0.80` were both times by the plate's text rate. Only the report was wrong — the PLT bytes always carried the right headers.
+  - **The data was already emitted**: `PerCutterExport.file_tool_options` maps every written PLT to the block its header was written with (the plate's class slice with the line's values merged on top). `build_usage_stats` now takes it as `file_tool_options=` and a file listed there is measured at the rates that block resolves to — **file → plate → job**, the emission's own precedence. Passed at every call site: the single-spec CLI, the jobset batch report, each member's `build_job_usage` (which reads it off the `export` it is handed), and the integration runner.
+  - **One resolver, so the bill and its audit cannot disagree**: `_resolve_file_rates` is the single precedence function, called by the billing pass (`_distance_usage`) and by the model printer (`_time_rows`). `_build_file_layer_rates` builds `rates_by_signature: Dict[(block signature, plt_type), _LayerRates]` plus the `(str(path), layer) -> signature` lookup — keyed by `tool_options_signature`, so the files of one block share one entry and one printed `params` dict.
+  - **Class targeting is the semantics, not "the file's values"**: every block is sliced with `_class_tool_block(block, layer)` for the **file's own** layer, so a `{borders_holes: 0.5}` block changes the *bh* file's rate and leaves the text file at the text default. A file block that resolves no `cutting_velocity` (a relief sidecar naming only `spindle_speed`) resolves to nothing and falls through to the plate/job rate — the `time` block survives, `available` keeps meaning *every* measured file was timed.
+  - **Auditability**: `time.model_by_file` lists the full rate model of every file timed at a
+    rate neither `model` nor `model_by_plate` describes — keyed by the same path
+    `distance.files` uses, its parameters carrying the new
+    `tool_options_source: "file"` — so each file's seconds are reproducible from
+    `report.json` alone. A file whose block resolves to the plate's/job's numbers
+    is NOT listed: the comparison in `_rates_match()` drops the tier label and
+    compares the rates themselves, because restating a speed adds no model, while a
+    file block that names no velocity at all (a relief sidecar declaring
+    `spindle_speed`) keeps its signature entry, is timed at the plate/job velocity,
+    and adds no printed model. Files with no declared block
+    (`relief_*_r*`, `*_txt_rects`, `*_bh_rects`, a single-speed `txt`) resolve the
+    `(plate, layer)` rate exactly as before; a file block whose every option is
+    `None` normalizes away in `vectorize._write`, so no `txt_2` file exists to
+    attribute. `distance.files[].seconds` / `.by_operation` — already reported per
+    file — now use that file's own rate, so the split is visible row by row with
+    **no new key** (the plan's proposed `time` per file row was redundant and was
+    dropped).
+  - **Unchanged**: a job with no line-level split bills exactly as before (with no file blocks the new maps are empty), a plate-only job's file rates resolve to the same `_LayerRates` its plate already had, and `vectorize.py` / `packing/` / `core/` are untouched — reporting only.
+  - **Jobsets, closed in the same change** (this was the scope boundary first cut): a member that declares
+    `tool_options` on its OWN spec engraves a file of its own on a shared cutter, and the batch's job
+    spec is the FIRST member's spec, so `PerCutterExport.file_tool_options` was empty for those files
+    and the batch report timed a member's file at another member's speed. `vectorize.py` now records
+    what each file's headers resolved from: `_record_file_tool_options` keeps the bucket's plate block
+    when the bucket's spec IS the run's `job_spec` (a single-job run, unchanged) and otherwise
+    materialises the owner's spec with `_file_tool_block` — the same `resolve_tool_option_values` the
+    header emitter uses, so accounting cannot resolve a third way. `file_tool_notes` keeps its meaning
+    (the PLATE's overrides, as an operator reads them). On `tests_deps/jobset_tool_batch.yaml`
+    (Alpha 0.5, Beta 2.5 in/s) the batch estimate drops 226.475 s → 194.447 s and now equals the sum
+    of the two members' own reports, which it did not before; `model_by_file` names Beta's two files
+    at 2.5 with `tool_options_source: "file"`. Both pins fail before the export change (verified by A/B).
+  - **Docs**: `plt_optimizer/generate/AGENTS.md` (the time model's precedence now names the file tier and `model_by_file`), the `tool-options` skill's scoping notes, `CHANGELOG.md` under Fixed.
+  - **Verification**: `mypy plt_optimizer` Success, repo-wide `ruff check` + `ruff format --check` clean, full suite exit 0, `scripts/run_integration_test.py` exit 0. Pins: `tests/test_usage_stats.py::TestFileRateBilling` (a plate's two text files at two speeds, each billed at its own `by_operation.cutting`; a file block beating a plate block; a block naming only the other cutter class changing no text rate; a file block that resolves no velocity keeping the `time` block alive; `model_by_file`'s keys, `params` shape and `tool_options_source: "file"`; one block's files sharing one `params` dict; the per-file seconds summing to `time.total` with every bucket reconciling), `tests/test_tool_options_export.py::TestUsageFollowsThePlate::test_each_file_is_timed_at_the_velocity_its_headers_carry` (EVERY written file is timed at the `VS` its own header declares, the split is visible as a rate, and the per-file seconds sum to the job total), and the jobset pair named above (`tests/test_jobset_export.py`, `tests/test_jobset_reports.py::TestPerFileRates`).
+
 <!-- 2026-11-28 tool_options tiers -->
 - [x] `tool_options` can be **targeted at one cutter class** and **declared per plate and per label**, and labels whose declared options differ pack onto **separate plates** — the job the shop asked for ("slower borders and holes, text untouched") is one line at job level on one plate.
   - **Mirror `material`, exactly, at every layer** (the design decision, not an invention): `LabelAttributes.tool_options` (inherited by `LabelSpec` **and** `JobSpec`) + `PlateSpec.tool_options`, the packing partition key becomes `(material_key, tool_options_key)`, `_claim_plates_by_material` claims a declared plate on **every tier it declares** (a plate declaring neither material nor options is distributed across the groups, fewest-plates-first, so a single-group job behaves exactly as before), and a pinned label whose block conflicts with its pinned plate raises the material-shaped `LayoutFitError`. A label with options and no plate for its group is a hard error naming the group's keys and values — a plate carries one material and engraves with one set of header commands, so the shop must declare one plate per group.

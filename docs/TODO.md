@@ -152,10 +152,42 @@
   - The image file is expected to be a raster image format such as PNG, JPEG, or BMP.
   - The image will be transformed into a relief (filled) toolpath with one or more connected components. The image must therefore have edge-detection applied, and have a uniform background color to distinguish the foreground from the background.
   - This will be a large and potentially complex operation, as it involves image processing, edge detection, and conversion to a toolpath. Development will need to take place in multiple phases in order to ensure correctness and efficiency.
-- [ ] Add material to job proof title (in parentheses next to plate name)- [ ] Bill a tool-option split file at ITS rate in `usage.time`. A content line that declares its own
-  `tool_options` engraves in its own text file (`25_txt_2.plt` at, say, VS0.8) while the rest of the plate's
-  text engraves at the plate rate, and `usage.time` currently times every text file of a plate at the
-  plate's text rate -- so the split file's minutes are computed at the wrong speed (the same applies to a
-  per-label block that splits a plate). `export_per_cutter_plts` already hands `usage_stats` a per-file
-  tool-option map (`file_tool_options`); thread it into the per-file rate lookup, next to the
-  `(plt_type, tool_options_key)` rate cache on `_PlateFrame`, so each file is timed at its own values.
+- [ ] Add material to job proof title (in parentheses next to plate name)
+- [x] Bill a tool-option split file at ITS rate in `usage.time` (shipped; see `docs/DONE.md`). A content line (or label) that
+  declares its own `tool_options` engraves in a text file of its own -- e.g. a plate's `60_txt_job.plt`
+  at the plate's `VS1.50` beside its `60_txt_2_job.plt` at `VS0.80` -- and `usage.time` times EVERY
+  text file of the plate at the plate's text rate, so the split file's minutes are computed at the
+  wrong speed. Rates are resolved per *(plate, layer)*, never per file: `_distance_usage`
+  (`usage_stats.py:2586-2594`) takes `layer = PLT_TYPE_BY_KIND[stem.kind]` then
+  `rates_by_plate[(plate_number, layer)]` -> `rates_by_layer[layer]`, and both maps are built from
+  **plate** blocks in `build_usage_stats` (`:2980-2995`) via
+  `_build_layer_rates(job_spec, job_config, plt_type, overrides=plate_block)`.
+  - The data is already there: `PerCutterExport.file_tool_options` maps each written `Path` to the
+    normalized block its header was written with. `build_usage_stats` does NOT take it today -- add a
+    `file_tool_options` parameter and pass it from `cli/generate.py` (next to the existing
+    `plate_tool_options=export.tool_options_by_plate`) and from `scripts/run_integration_test.py`,
+    which builds usage stats separately.
+  - Key the new rates by the block's `tool_options_signature`, not by path: build
+    `rates_by_signature: Dict[Tuple[str, str], _LayerRates]` (signature, `plt_type`) beside
+    `rates_by_plate_layer`, and in `_distance_usage` prefer
+    `rates_by_signature[(signature, layer)]` for a file that declares a block, falling back to the
+    existing `(plate, layer)` then job-level rates. Signature-keying makes files that declare the
+    same block share one entry (and one `params` dict) instead of one per file.
+  - **Class targeting is the semantics, not "the file's values":** a block is per cutter class, so a
+    `{borders_holes: 0.5}` plate block changes the *bh* file's rate and leaves the text file at the
+    text default. `_build_layer_rates(..., plt_type=...)` already picks the right class -- pass the
+    file's own `layer`, never the block's raw numbers.
+  - `usage.time` must stay auditable: a file timed at a rate that appears in neither `model` nor
+    `model_by_plate` is unauditable. Add `model_by_file` listing the rate model of every file whose
+    rates differ from its plate's (same `params` shape, keyed by path), so each row's seconds can be
+    reproduced from a printed model.
+  - Invariants to pin with tests (extend `tests/test_usage_stats.py`, which already builds a real
+    export through a helper, and read defaults from `job-config.json` -- never pin 1.5/0.8):
+    a plate with two text files at two speeds bills each at its own (`seconds == distance x rate`
+    per file, and the two files' `seconds/distance` differ); `time.total` still equals the sum of
+    `by_operation`, `by_cutter`, `by_material`, `by_plate` and `by_label`; a block that resolves no
+    `cutting_velocity` must not drop the whole `time` block (keep
+    `files_with_rates == measured -> available`); a jobset member report measures the same files as
+    the batch, so it takes per-file rates from the same map.
+- [ ] In the generation pipeline, I want all float parameters in the job schema to also accept math expressions (e.g. `5/16`, `sqrt(2)/2`, `sin(pi/4)`) instead of just literal floats.
+- [ ] Overwrite old pdf and generation report directories, and add new generation and `run_integration_test.py` cli args (to accompany `--keep-old-plt-dir`) in order to keep the old dirs.
