@@ -84,7 +84,10 @@ from plt_optimizer.generate.resolution import (
     build_tool_option_pens,
 )
 from plt_optimizer.generate.schema import (
+    DEFAULT_BORDERS_HOLES_OUTPUT,
     DEFAULT_LAYOUT_MODE,
+    TEXT_COLOR_ABBREVIATIONS,
+    BordersHolesOutput,
     LayoutMode,
     PlateFill,
     PlateSpec,
@@ -722,8 +725,31 @@ def _format_plate_prefix(
     return "_".join(parts) + "_" if parts else ""
 
 
-# Layer-kind tokens appearing in per-cutter file names.
-_KIND_TOKENS: tuple[str, ...] = ("txt", "bh")
+# Layer kinds of a written PLT file. ``txt`` is one text cutter/color pen and
+# ``bh`` the borders-and-holes run; ``b`` and ``h`` are the two layers ``bh``
+# splits into when a label's borders_holes_output asks for separate runs (see
+# BordersHolesOutput).
+KIND_TEXT = "txt"
+KIND_STRUCTURAL = "bh"
+KIND_BORDERS = "b"
+KIND_HOLES = "h"
+
+# Layer-kind tokens appearing in per-cutter file names. The two one-letter
+# structural kinds (b borders, h holes) share their spelling with the
+# single-letter stroke-color tags, which is why :func:`_find_kind_index` anchors
+# on the naming scheme instead of taking the first token that names a kind.
+_KIND_TOKENS: tuple[str, ...] = (KIND_TEXT, KIND_STRUCTURAL, KIND_BORDERS, KIND_HOLES)
+
+#: Layer kinds of the structural (boundary/hole) files: the combined
+#: borders-and-holes layer and the two layers it splits into.
+_STRUCTURAL_KINDS: frozenset[str] = frozenset({KIND_STRUCTURAL, KIND_BORDERS, KIND_HOLES})
+
+#: Human-readable name of each structural pen, for the logs that report a layer
+#: the output mode refuses to engrave.
+_STRUCTURAL_LAYER_LABELS: dict[int, str] = {
+    LAYER_BOUNDARY: "borders",
+    LAYER_HOLES: "drill holes",
+}
 
 # Cutter file-name token: integer thousandths of an inch (see _format_cutter).
 _CUTTER_TOKEN_RE = re.compile(r"^\d+$")
@@ -749,8 +775,8 @@ class _StemParts:
             underscores (a sanitized ``"wk(uv)"`` is one tag).
         cutter: Cutter-diameter token in integer mils (``"40"``), or
             ``None``.
-        kind: Layer kind (``"txt"`` / ``"bh"``), or ``None`` when the stem
-            does not follow the naming scheme.
+        kind: Layer kind (``"txt"`` / ``"bh"`` / ``"b"`` / ``"h"``), or ``None``
+            when the stem does not follow the naming scheme.
         color: Stroke-color tag (``"m"``), or ``None``.
     """
 
@@ -761,6 +787,62 @@ class _StemParts:
     color: Optional[str] = None
 
 
+def _is_anchored_kind(tokens: Sequence[str], index: int) -> bool:
+    """Whether the token at ``index`` sits where the naming scheme puts a kind.
+
+    The scheme is ``[<material>_][p<plate>_]<cutter>[_<color>]_<kind>_<job_id>``,
+    so a kind token is anchored when the all-digit cutter token sits directly
+    left of it, or one token further left with a stroke-color tag between -- the
+    latter only for ``txt``, the single kind a color tag decorates.
+
+    Args:
+        tokens: The stem's underscore-split tokens.
+        index: Index of a token that names a layer kind.
+
+    Returns:
+        True when the cutter token sits where the scheme places it (a leading
+        token counts, a stem with no parsable cutter still names its kind).
+    """
+    if index == 0:
+        return True
+    left = tokens[index - 1]
+    if _CUTTER_TOKEN_RE.match(left):
+        return True
+    return bool(
+        index >= 2
+        and tokens[index] == "txt"
+        and left in TEXT_COLOR_ABBREVIATIONS
+        and _CUTTER_TOKEN_RE.match(tokens[index - 2])
+    )
+
+
+def _find_kind_index(tokens: Sequence[str]) -> Optional[int]:
+    """Locate the layer-kind token of a per-cutter stem.
+
+    The kind is the anchor of the naming scheme, and the two one-letter
+    structural kinds collide with the single-letter stroke-color tags:
+    ``40_b_txt_job`` is a BLUE TEXT file (the ``b`` is the color tag) while
+    ``15_b_job`` is a BORDERS file. A token the scheme anchors (see
+    :func:`_is_anchored_kind`) therefore beats a token that merely names a kind,
+    and among anchored tokens ``txt`` wins: a color tag never decorates a
+    structural kind, so a stem carrying both (``15_bh_wk_txt_2963`` -- the
+    borders file of a job whose id contains ``txt``) is the file its ``txt``
+    says it is. With nothing anchored, the first kind-naming token is used: a
+    stem shortened by the filename cap can lose the cutter digits that anchor it.
+
+    Args:
+        tokens: The stem's underscore-split tokens.
+
+    Returns:
+        Index of the kind token, or ``None`` when the stem carries none.
+    """
+    named = [index for index, token in enumerate(tokens) if token in _KIND_TOKENS]
+    anchored = [index for index in named if _is_anchored_kind(tokens, index)]
+    if anchored:
+        return next((index for index in anchored if tokens[index] == "txt"), anchored[0])
+    return named[0] if named else None
+
+
 def _parse_plt_stem(stem: str) -> _StemParts:
     """Parse a per-cutter PLT file-name stem into its components.
 
@@ -768,7 +850,8 @@ def _parse_plt_stem(stem: str) -> _StemParts:
     ``[<material>_][p<plate>_]<cutter>[_<color>]_<kind>_<job_id>`` where
     ``<cutter>`` is an integer-mils token (see :func:`_format_cutter`).
     Because the cutter token is plain digits, parsing anchors on the
-    layer-kind token (``txt`` / ``bh``) and reads the cutter leftward from it:
+    layer-kind token (``txt`` / ``bh`` / ``b`` / ``h``, located by
+    :func:`_find_kind_index`) and reads the cutter leftward from it:
 
     - the token before the kind is all digits -> that is the cutter and
       there is no color tag;
@@ -801,7 +884,7 @@ def _parse_plt_stem(stem: str) -> _StemParts:
         no known layer token.
     """
     tokens = stem.split("_")
-    kind_index = next((index for index, token in enumerate(tokens) if token in _KIND_TOKENS), None)
+    kind_index = _find_kind_index(tokens)
     if kind_index is None:
         return _StemParts()
     kind = tokens[kind_index]
@@ -834,16 +917,17 @@ def _parse_plt_stem(stem: str) -> _StemParts:
 
 
 def _is_structural_stem(stem: str) -> bool:
-    """Return whether a PLT stem names a purely structural (``bh``) layer.
+    """Return whether a PLT stem names a purely structural layer.
 
     Args:
         stem: File-name stem (``Path(...).stem``).
 
     Returns:
-        True for borders-and-holes files, False for text files and stems
-        that do not follow the naming scheme.
+        True for borders-and-holes files and for the split borders-only and
+        holes-only files (see BordersHolesOutput), False for text files and
+        stems that do not follow the naming scheme.
     """
-    return _parse_plt_stem(stem).kind == "bh"
+    return _parse_plt_stem(stem).kind in _STRUCTURAL_KINDS
 
 
 def _cutter_token_to_inches(cutter_token: str) -> float:
@@ -1071,6 +1155,14 @@ class _LayerBucket:
         tool_block: The plate's block for this file's cutter class (its labels
             winning over the plate's own declaration), layered above ``spec`` by
             the header emitter. ``None`` = the job baseline alone.
+        mode: The structural output mode the bucket was grouped under (see
+            BordersHolesOutput) — the layers its files carry. Ignored by the
+            text buckets.
+        label_ids: The labels whose strokes the bucket assembles, for a
+            structural bucket that carries only part of its owners' work (the
+            labels of one job that share one output mode). ``None`` = every
+            label of its owners, which is every text bucket and every
+            whole-plate structural bucket.
     """
 
     kind: str
@@ -1080,6 +1172,8 @@ class _LayerBucket:
     pen_id: Optional[int] = None
     spec: Optional[JobSpec] = None
     tool_block: Optional[ToolOptionBlock] = None
+    mode: BordersHolesOutput = DEFAULT_BORDERS_HOLES_OUTPUT
+    label_ids: Optional[Tuple[str, ...]] = None
 
     @property
     def job_keys(self) -> tuple[str, ...]:
@@ -1105,6 +1199,68 @@ def _has_pen(content: str, pen_ids: Sequence[int]) -> bool:
     if not content:
         return False
     return plt_has_geometry(extract_pens_from_plt_text(content, list(pen_ids)))
+
+
+def _structural_layers(mode: BordersHolesOutput) -> tuple[tuple[str, tuple[int, ...]], ...]:
+    """The structural FILES one borders/holes output mode writes.
+
+    Borders (SP2) are engraved before holes (SP3) in every mode, so the tuple
+    order is the engraving order -- and the names sort the same way in the
+    plotter controller's file list (``15_b_*`` before ``15_h_*``).
+
+    Args:
+        mode: The resolved output mode of the labels the file carries.
+
+    Returns:
+        One ``(file-name kind, pen ids)`` entry per file the mode writes, in
+        engraving order.
+    """
+    if mode is BordersHolesOutput.SEPARATE:
+        return ((KIND_BORDERS, (LAYER_BOUNDARY,)), (KIND_HOLES, (LAYER_HOLES,)))
+    if mode is BordersHolesOutput.BORDERS_ONLY:
+        return ((KIND_BORDERS, (LAYER_BOUNDARY,)),)
+    if mode is BordersHolesOutput.HOLES_ONLY:
+        return ((KIND_HOLES, (LAYER_HOLES,)),)
+    return ((KIND_STRUCTURAL, (LAYER_BOUNDARY, LAYER_HOLES)),)
+
+
+def _structural_pens(mode: BordersHolesOutput) -> tuple[int, ...]:
+    """The structural pens one output mode engraves (union of its files' pens).
+
+    Args:
+        mode: The resolved output mode.
+
+    Returns:
+        The pen numbers the mode writes, in engraving order.
+    """
+    return tuple(pen for _, pens in _structural_layers(mode) for pen in pens)
+
+
+def _segment_modes(segment: PackedPlate) -> dict[BordersHolesOutput, tuple[str, ...]]:
+    """Group one owner's labels on a sheet by their borders/holes output mode.
+
+    Labels of one job that disagree on the mode cannot share a file -- one file
+    carries one layer set -- so each mode becomes its own structural run.
+
+    Args:
+        segment: The plate restricted to one job (the whole plate for a
+            single-job run). The mode is read off each packed label's own
+            :class:`~plt_optimizer.generate.resolution.ResolvedLabel`, so a
+            label-level, job-level or ``job-config.json`` value reaches the file
+            it belongs to (a packed label's ``label_id`` is its instance id,
+            ``<label>_<n>``, and cannot be looked up in the run's label list).
+
+    Returns:
+        ``mode ->`` the ids of the labels asking for it, modes in the order they
+        first appear on the sheet. A sheet with no labels yields the default
+        mode alone, so an empty plate keeps producing the bucket it always did.
+    """
+    grouped: dict[BordersHolesOutput, List[str]] = {}
+    for packed in segment.labels:
+        grouped.setdefault(packed.source_label.borders_holes_output, []).append(packed.label_id)
+    if not grouped:
+        return {DEFAULT_BORDERS_HOLES_OUTPUT: ()}
+    return {mode: tuple(ids) for mode, ids in grouped.items()}
 
 
 def _bh_buckets(
@@ -1141,48 +1297,65 @@ def _bh_buckets(
             the header the files carry. ``None`` = the job baseline alone.
 
     Returns:
-        One bucket per distinct (boundary/hole cutter, header block), in
-        jobset-file order of their first contributing job. Members agreeing on
-        both land in the same bucket, which is what makes a shared sheet one
-        structural run per tool.
+        One bucket per distinct (boundary/hole cutter, header block, output
+        mode), in jobset-file order of their first contributing job. Members
+        agreeing on all three land in the same bucket, which is what makes a
+        shared sheet one structural run per tool. Labels of one owner that
+        disagree on ``borders_holes_output`` cannot share a file -- one file
+        carries one layer set -- so the owner's strokes split per mode and each
+        bucket names the labels it writes.
     """
     content_map = per_owner or {}
     bh_block = _class_tool_block(plate_tool_options, "borders_holes")
     grouped: dict[
-        tuple[float, float, Tuple[str, ...]],
-        tuple[float, float, Optional[JobSpec], List[str]],
+        tuple[float, float, Tuple[str, ...], BordersHolesOutput],
+        tuple[Optional[JobSpec], List[str], List[str]],
     ] = {}
     for owner in owners:
         segment = _segment_plate(plate, owner, provenance)
         cutter, width = _segment_cutters(segment, owner, hole_cutter, hole_cutter_width)
         spec = _segment_spec(owner, job_spec, layer_specs)
-        if (
-            owner
-            and content_map
-            and not _has_pen(content_map.get(owner, ""), (LAYER_BOUNDARY, LAYER_HOLES))
-        ):
-            continue
-        key = (
-            cutter,
-            width,
-            _tool_option_signature(spec, job_config, "borders_holes", plate_tool_options),
+        key_tail = _tool_option_signature(spec, job_config, "borders_holes", plate_tool_options)
+        for mode, mode_label_ids in _segment_modes(segment).items():
+            # The membership test reads the pens THIS mode engraves: a holes_only
+            # member whose labels contribute only borders puts no stroke in the
+            # file, so it must not name it.
+            if (
+                owner
+                and content_map
+                and not _has_pen(content_map.get(owner, ""), _structural_pens(mode))
+            ):
+                continue
+            key = (cutter, width, key_tail, mode)
+            entry = grouped.get(key)
+            if entry is None:
+                grouped[key] = (spec, [owner], list(mode_label_ids))
+            else:
+                entry[1].append(owner)
+                entry[2].extend(mode_label_ids)
+    buckets: List[_LayerBucket] = []
+    for (cutter, width, _signature, mode), (spec, bucket_owners, owned_ids) in grouped.items():
+        # A bucket holding EVERY label of its owners needs no label filter, and
+        # the assembly then runs exactly as it did before the mode existed (the
+        # whole-plate bucket even reuses the plate's own assembly).
+        covered = {
+            packed.label_id
+            for owner in bucket_owners
+            for packed in _segment_plate(plate, owner, provenance).labels
+        }
+        buckets.append(
+            _LayerBucket(
+                kind=KIND_STRUCTURAL,
+                owners=tuple(bucket_owners),
+                cutter=cutter,
+                width=width,
+                spec=spec,
+                tool_block=bh_block,
+                mode=mode,
+                label_ids=None if set(owned_ids) == covered else tuple(owned_ids),
+            )
         )
-        entry = grouped.get(key)
-        if entry is None:
-            grouped[key] = (cutter, width, spec, [owner])
-        else:
-            entry[3].append(owner)
-    return [
-        _LayerBucket(
-            kind="bh",
-            owners=tuple(bucket_owners),
-            cutter=cutter,
-            width=width,
-            spec=spec,
-            tool_block=bh_block,
-        )
-        for cutter, width, spec, bucket_owners in grouped.values()
-    ]
+    return buckets
 
 
 def _text_buckets(
@@ -1283,20 +1456,82 @@ def _bucket_plate(
         provenance: Jobset side table.
 
     Returns:
-        ``plate`` itself for a single-job bucket (no copy: the assembly then
-        runs exactly as a standalone job's), else the plate whose ``labels``
-        are the bucket's jobs', at the same placements and order.
+        ``plate`` itself for a bucket that carries every label of every job it
+        names (no copy: the assembly then runs exactly as a standalone job's),
+        else the plate whose ``labels`` are the bucket's jobs' -- and, for a
+        structural bucket that carries only the labels sharing one output mode,
+        those labels alone -- at the same placements and order.
     """
-    if not bucket.job_keys or provenance is None:
+    labels = plate.labels
+    if bucket.job_keys and provenance is not None:
+        wanted = set(bucket.job_keys)
+        labels = [
+            packed for packed in labels if provenance.job_of_label(packed.source_label.id) in wanted
+        ]
+    if bucket.label_ids is not None:
+        wanted_labels = set(bucket.label_ids)
+        labels = [packed for packed in labels if packed.label_id in wanted_labels]
+    if labels is plate.labels:
         return plate
-    wanted = set(bucket.job_keys)
-    return replace(
-        plate,
-        labels=[
-            packed
-            for packed in plate.labels
-            if provenance.job_of_label(packed.source_label.id) in wanted
-        ],
+    return replace(plate, labels=labels)
+
+
+def _bucket_label_names(
+    bucket: _LayerBucket, plate: PackedPlate, provenance: Optional[JobProvenance]
+) -> tuple[str, ...]:
+    """The ids of the labels whose strokes a plate bucket carries.
+
+    Args:
+        bucket: The layer being written.
+        plate: The packed plate.
+        provenance: Jobset side table.
+
+    Returns:
+        The label ids in plate order, for the logs that name what a plate writes
+        (and what an output mode refuses to engrave).
+    """
+    return tuple(packed.label_id for packed in _bucket_plate(plate, bucket, provenance).labels)
+
+
+def _warn_dropped_layers(
+    bucket: _LayerBucket,
+    plate: PackedPlate,
+    provenance: Optional[JobProvenance],
+    assembly: str,
+    *,
+    plate_str: str,
+    logger: Optional[TextLogger],
+) -> None:
+    """Log the structural layer an output mode refuses to engrave.
+
+    A single-layer mode is a deliberate production intent -- punch after the
+    sheet is cut out, engrave the borders last -- so the other layer is not an
+    error. Strokes that were laid out, packed and proofed and then never reach
+    the plotter are never silent either: one warning names the mode, the layer
+    and the labels it applies to.
+
+    Args:
+        bucket: The structural bucket being written.
+        plate: The packed plate (source of the label names).
+        provenance: Jobset side table.
+        assembly: The bucket's assembled plate content, with its ``SP`` pen
+            selects intact (the layer filter needs them, so the extracted
+            structural layer cannot be passed here).
+        plate_str: The plate's file-name prefix, for the log line.
+        logger: The text logger (``None`` logs nothing).
+    """
+    if logger is None:
+        return
+    written = set(_structural_pens(bucket.mode))
+    dropped = [pen for pen in (LAYER_BOUNDARY, LAYER_HOLES) if pen not in written]
+    if not dropped:
+        return
+    if not plt_has_geometry(extract_pens_from_plt_text(assembly, dropped)):
+        return
+    names = ", ".join(_bucket_label_names(bucket, plate, provenance))
+    logger.warning(
+        f'Plate {plate_str}: borders_holes_output="{bucket.mode.value}" does not engrave '
+        f"the {_STRUCTURAL_LAYER_LABELS[dropped[0]]} of {names} on this plate."
     )
 
 
@@ -1420,10 +1655,17 @@ def _warn_split_layers(
         if len(written) < 2:
             continue
         jobs = "; ".join("+".join(bucket.job_keys) for bucket in written)
+        # A mode split is worth naming: it is a knob the job set declared, not a
+        # tool_options header the jobs happened to disagree on.
+        reason = (
+            "these jobs' borders_holes_output modes differ"
+            if len({bucket.mode for bucket in written}) > 1
+            else "these jobs' tool_options headers differ"
+        )
         logger.warning(
             f"Plate {plate_str}: the {kind} tool {_format_cutter(cutter)} is split "
-            f"into {len(written)} files because these jobs' tool_options headers "
-            f"differ, so the cutter is re-run ({jobs})."
+            f"into {len(written)} files because {reason}, so the cutter is "
+            f"re-run ({jobs})."
         )
 
 
@@ -2041,7 +2283,7 @@ def export_per_cutter_plts(
             with stage_timer("assemble_split", _LOG, timings=stage_timings):
                 bucket_combined = (
                     combined
-                    if bucket.owners == owners
+                    if bucket.owners == owners and bucket.label_ids is None
                     else assemble_plt_from_rendered_labels(
                         _bucket_plate(plate, bucket, provenance), rendered_labels_map
                     )
@@ -2049,55 +2291,85 @@ def export_per_cutter_plts(
                 structure_content = extract_pens_from_plt_text(
                     bucket_combined, [LAYER_BOUNDARY, LAYER_HOLES]
                 )
-            # Structural group: borders (SP2) + holes (SP3) share one run.
-            bh_tag = _bucket_tag(bucket.owners, plate_str, "bh")
+            # Structural group: borders (SP2) and holes (SP3) share the
+            # boundary/hole tool, and the labels' borders_holes_output mode
+            # decides whether they share one run, split into two files, or
+            # whether one of the layers is engraved at all.
             if plt_has_geometry(structure_content):
-                bh_content = structure_content
-                if optimize and strategy_factory is not None:
-                    with stage_timer("optimize_layer", _LOG, timings=stage_timings):
-                        optimization = optimize_structural_layer(
-                            structure_content,
-                            strategy_factory,
-                            logger=logger,
-                            log_prefix=f"[plate {bh_tag}]",
-                        )
-                    if optimization is not None:
-                        bh_content = optimization.content
-                        _report(bh_tag, optimization)
-
-                # Prepend tool option headers: every job in the bucket
-                # generates the identical block (that is the merge test), and the
-                # plate's own overrides sit on top of every member's spec.
-                if (bucket.spec is not None or bucket.tool_block) and job_config is not None:
-                    from plt_optimizer.generate.tool_options import prepend_tool_option_headers
-
-                    bh_content = prepend_tool_option_headers(
-                        bh_content, bucket.spec, job_config, "borders_holes", bucket.tool_block
-                    )
-
-                structure_token = _bucket_job_id(bucket, job_id, provenance)
-                # The name stays plain: a plate carries exactly one set of header
-                # commands, so the plate number already identifies the block, and
-                # the reason a plate exists is in its proof title and the report -
-                # not in a name the plotter controller reads (39-character cap).
-                structure_path = (
-                    plt_dir / f"{prefix}{_format_cutter(bucket.cutter)}_bh_{structure_token}.plt"
+                _warn_dropped_layers(
+                    bucket,
+                    plate,
+                    provenance,
+                    bucket_combined,
+                    plate_str=plate_str,
+                    logger=logger,
                 )
-                # Plotter-controller cap: the machine rejects names longer than
-                # 39 characters, so the name is shortened from the right (the
-                # mirrored PDF previews inherit the shortened stem).
-                structure_path = ensure_plot_filename_length(structure_path, _LOG)
-                _write_plt(structure_path, bh_content)
-                result.plt_paths.append(structure_path)
-                file_widths[structure_path] = bucket.width
-                if bucket.tool_block:
-                    result.file_tool_options[structure_path] = bucket.tool_block
-                    result.file_tool_notes[structure_path] = format_tool_option_note(
-                        bucket.tool_block, job_config
+                for kind, pens in _structural_layers(bucket.mode):
+                    # A split layer is cut from the assembly, never from
+                    # ``structure_content``: the pen filter strips the ``SP``
+                    # selects, so filtering an extracted layer finds no pen
+                    # context and yields an empty file.
+                    layer_content = (
+                        structure_content
+                        if len(pens) == 2
+                        else extract_pens_from_plt_text(bucket_combined, list(pens))
                     )
-                job_keys = bucket.job_keys
-                if job_keys:
-                    result.file_jobs[structure_path] = job_keys
+                    if not plt_has_geometry(layer_content):
+                        continue
+                    bh_tag = _bucket_tag(bucket.owners, plate_str, kind)
+                    bh_content = layer_content
+                    if optimize and strategy_factory is not None:
+                        with stage_timer("optimize_layer", _LOG, timings=stage_timings):
+                            optimization = optimize_structural_layer(
+                                layer_content,
+                                strategy_factory,
+                                logger=logger,
+                                log_prefix=f"[plate {bh_tag}]",
+                            )
+                        if optimization is not None:
+                            bh_content = optimization.content
+                            _report(bh_tag, optimization)
+
+                    # Prepend tool option headers: every job in the bucket
+                    # generates the identical block (that is the merge test), and
+                    # the plate's own overrides sit on top of every member's spec.
+                    if (bucket.spec is not None or bucket.tool_block) and job_config is not None:
+                        from plt_optimizer.generate.tool_options import (
+                            prepend_tool_option_headers,
+                        )
+
+                        bh_content = prepend_tool_option_headers(
+                            bh_content,
+                            bucket.spec,
+                            job_config,
+                            "borders_holes",
+                            bucket.tool_block,
+                        )
+
+                    structure_token = _bucket_job_id(bucket, job_id, provenance)
+                    # The name stays plain: a plate carries exactly one set of
+                    # header commands, so the plate number already identifies the
+                    # block, and the reason a plate exists is in its proof title
+                    # and the report - not in a name the plotter controller reads
+                    # (39-character cap).
+                    structure_path = plt_dir / (
+                        f"{prefix}{_format_cutter(bucket.cutter)}_{kind}_{structure_token}.plt"
+                    )
+                    # Plotter-controller cap: the machine rejects names longer than
+                    # 39 characters, so the name is shortened from the right (the
+                    # mirrored PDF previews inherit the shortened stem).
+                    structure_path = ensure_plot_filename_length(structure_path, _LOG)
+                    _write_plt(structure_path, bh_content)
+                    result.plt_paths.append(structure_path)
+                    file_widths[structure_path] = bucket.width
+                    if bucket.tool_block:
+                        result.file_tool_options[structure_path] = bucket.tool_block
+                        result.file_tool_notes[structure_path] = format_tool_option_note(
+                            bucket.tool_block, job_config
+                        )
+                    job_keys = bucket.job_keys
+                    if job_keys:
+                        result.file_jobs[structure_path] = job_keys
 
             # Text group: one file per distinct text cutter/color pen with
             # content. With optimization enabled the layer is routed directly

@@ -157,6 +157,14 @@ PLATE_FRAME_PAD_IN: float = 0.05
 #: Per-cutter file layer kinds (the ``_<kind>_`` token of the file name).
 KIND_TEXT: str = "txt"
 KIND_STRUCTURAL: str = "bh"
+KIND_BORDERS: str = "b"
+KIND_HOLES: str = "h"
+
+#: The structural kinds: the combined borders-and-holes file and the two files
+#: a label's ``borders_holes_output`` mode splits it into. All three engrave
+#: with the boundary/hole tool, so every structural measurement (border-vs-hole
+#: stroke classes, plate-frame furniture, feed rate) treats them alike.
+STRUCTURAL_KINDS: frozenset[str] = frozenset({KIND_STRUCTURAL, KIND_BORDERS, KIND_HOLES})
 
 #: Label placement slot padding, in inches. Relief islands, descender relief,
 #: and the cutter radius can push a stroke a hair outside the nominal
@@ -205,9 +213,14 @@ DWELL_TIME_KEY: str = "dwell_time"
 #: ``tool_options`` layer of a per-cutter file, keyed by the file name's
 #: ``kind`` token - identical to the ``plt_type`` the export passes to
 #: :func:`~plt_optimizer.generate.tool_options.generate_tool_option_headers`
-#: (``_txt_`` files are text, ``_bh_`` files are borders/holes), so the
-#: estimate reads the same dual defaults the file was emitted with.
-PLT_TYPE_BY_KIND: Dict[str, str] = {KIND_TEXT: "text", KIND_STRUCTURAL: "borders_holes"}
+#: (``_txt_`` files are text, ``_bh_``/``_b_``/``_h_`` files are borders/holes), so
+#: the estimate reads the same dual defaults the file was emitted with.
+PLT_TYPE_BY_KIND: Dict[str, str] = {
+    KIND_TEXT: "text",
+    KIND_STRUCTURAL: "borders_holes",
+    KIND_BORDERS: "borders_holes",
+    KIND_HOLES: "borders_holes",
+}
 
 #: Milliseconds per second, for the ``ms``-unit options (``ZO105``/``ZO124``).
 MS_PER_SECOND: float = 1000.0
@@ -2001,7 +2014,8 @@ def _measure_document(
     Args:
         document: The parsed file.
         frame: The owning plate's frame, or ``None`` when unresolved.
-        kind: The file's layer kind (:data:`KIND_TEXT` / :data:`KIND_STRUCTURAL`).
+        kind: The file's layer kind (see :data:`STRUCTURAL_KINDS` and
+            :data:`KIND_TEXT`).
         totals: The accumulator to add into.
         only_job: Jobset member to restrict the measurement to, or ``None`` to
             measure every stroke (a single-job run and a jobset's batch view).
@@ -2105,7 +2119,7 @@ def _measure_document(
             )
             if slot is not None:
                 return totals.resolve(slot.label_id)
-        if cutting_segments and frame is not None and kind == KIND_STRUCTURAL:
+        if cutting_segments and frame is not None and kind in STRUCTURAL_KINDS:
             # The sheet's own border / registration marks, tested the way the
             # per-segment charge tests them (a structural-layer contour with
             # travel in the furniture band) and on every segment, not on the
@@ -2139,7 +2153,7 @@ def _measure_document(
     for path in document.stroke_paths:
         layer_class = (
             frame.stroke_class.get(_path_signature(path), BORDER_CLASS)
-            if kind == KIND_STRUCTURAL and frame is not None
+            if kind in STRUCTURAL_KINDS and frame is not None
             else None
         )
         cutting = [seg for seg in path.segments if seg.is_cutting]
@@ -2181,7 +2195,7 @@ def _measure_document(
             arrival_label = arrival.label_id if arrival is not None else None
             if (
                 arrival_label is None
-                and kind == KIND_STRUCTURAL
+                and kind in STRUCTURAL_KINDS
                 and _in_plate_frame(frame, path.pen_up_position.x, path.pen_up_position.y)
             ):
                 arrival_label = PLATE_FRAME_LABEL
@@ -2265,7 +2279,7 @@ def _segment_class(
     """
     if owner is None:
         return UNATTRIBUTED_CLASS
-    if kind == KIND_STRUCTURAL:
+    if kind in STRUCTURAL_KINDS:
         return layer_class if layer_class is not None else UNATTRIBUTED_CLASS
     return RELIEF_CLASS if owner.is_relief else TEXT_CLASS
 

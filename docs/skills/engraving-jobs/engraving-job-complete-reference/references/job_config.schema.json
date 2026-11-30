@@ -9,6 +9,17 @@
       "title": "BalancedCenteringHoleTextMode",
       "type": "string"
     },
+    "BordersHolesOutput": {
+      "description": "Enumeration of how a label's border and drill-hole strokes are written.\n\nThe plate-cut border (SP2) and the drill holes (SP3) share the boundary/hole\ncutter, so they share one engraving run: the border is cut on the way and the\nholes punched last, all inside one `<cutter>_bh_*` file. This field splits\nthat run when the shop needs the layers as separate passes \u2014 holes punched\nafter the sheet is cut out, borders engraved last, or one layer simply not\nengraved at all. Splitting a layer splits the FILE, never the artwork: the\nplate's proof image and packing always show both layers.\n\nAttributes:\n    COMBINED: One file with both layers, engraved in one run \u2014 the shipped\n        behavior, and the historical spelling.\n    SEPARATE: Two files, borders-only and holes-only, each carrying the same\n        `borders_holes` tool options. The cutter is physically run twice.\n    BORDERS_ONLY: The borders file alone; the label's drill holes are not\n        written and the job logs a warning naming them.\n    HOLES_ONLY: The holes file alone; the label's borders are not written\n        and the job logs a warning naming them.",
+      "enum": [
+        "combined",
+        "separate",
+        "borders_only",
+        "holes_only"
+      ],
+      "title": "BordersHolesOutput",
+      "type": "string"
+    },
     "CounterStyle": {
       "description": "Enumeration of enumerated-list counter styles.\n\nThe style decides how an :class:`EnumerateBlock` renders the number of\neach of its items (see :func:`plt_optimizer.generate.list_counter.format_counter`).\n`decimal` is the historical/plain numbering; the alpha styles count in\nletters (bijective base 26, so `z` is followed by `aa`); the roman\nstyles count in Roman numerals.\n\nAttributes:\n    DECIMAL: Arabic numerals: 1, 2, 3, ...\n    LOWER_ALPHA: Lowercase letters: a, b, c, ..., z, aa, ab, ...\n    UPPER_ALPHA: Uppercase letters: A, B, C, ..., Z, AA, AB, ...\n    LOWER_ROMAN: Lowercase Roman numerals: i, ii, iii, iv, ...\n    UPPER_ROMAN: Uppercase Roman numerals: I, II, III, IV, ...",
       "enum": [
@@ -1136,6 +1147,18 @@
       ],
       "default": null,
       "description": "Default plate-fill ranking (job layer): 'plate_major' saturates the first plate at equal plate material (and lets the matching flush grid compete as a layout candidate), 'global' ranks the whole layout at once (the historical behaviour)."
+    },
+    "borders_holes_output": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BordersHolesOutput"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Shop-wide default for how borders and drill holes are written to the per-cutter PLT files (job layer): 'combined' writes one borders-and-holes file engraved in one run, 'separate' writes a borders-only file and a holes-only file so the cutter runs twice, 'borders_only' omits the drill holes, 'holes_only' omits the borders (an omitted layer logs a warning). A job/label `borders_holes_output` overrides this; unset falls back to 'combined'."
     },
     "replacement_text_delimiter": {
       "anyOf": [

@@ -9,6 +9,17 @@
       "title": "BalancedCenteringHoleTextMode",
       "type": "string"
     },
+    "BordersHolesOutput": {
+      "description": "Enumeration of how a label's border and drill-hole strokes are written.\n\nThe plate-cut border (SP2) and the drill holes (SP3) share the boundary/hole\ncutter, so they share one engraving run: the border is cut on the way and the\nholes punched last, all inside one `<cutter>_bh_*` file. This field splits\nthat run when the shop needs the layers as separate passes \u2014 holes punched\nafter the sheet is cut out, borders engraved last, or one layer simply not\nengraved at all. Splitting a layer splits the FILE, never the artwork: the\nplate's proof image and packing always show both layers.\n\nAttributes:\n    COMBINED: One file with both layers, engraved in one run \u2014 the shipped\n        behavior, and the historical spelling.\n    SEPARATE: Two files, borders-only and holes-only, each carrying the same\n        `borders_holes` tool options. The cutter is physically run twice.\n    BORDERS_ONLY: The borders file alone; the label's drill holes are not\n        written and the job logs a warning naming them.\n    HOLES_ONLY: The holes file alone; the label's borders are not written\n        and the job logs a warning naming them.",
+      "enum": [
+        "combined",
+        "separate",
+        "borders_only",
+        "holes_only"
+      ],
+      "title": "BordersHolesOutput",
+      "type": "string"
+    },
     "ContentEntry": {
       "additionalProperties": false,
       "description": "One entry of a label's `content` list: a text line, a list block, or a\ntoolpath.\n\nA plain entry carries `text` (the historical :class:`TextLine` shape,\nso every existing spec validates unchanged). A list entry carries exactly\none of `itemize` / `enumerate`, nesting the list block's fields and items.\nA toolpath entry carries `toolpath`, the path of a PLT file whose geometry\nengraves as this item (see :mod:`plt_optimizer.generate.toolpath`). The four\nslots are mutually exclusive.",
@@ -3549,6 +3560,18 @@
           "default": null,
           "description": "How a `toolpath` content item that overflows the label's content area (the label inside its margins) fails: `warn` records the overflow on the job's warnings and engraves the item as authored, so the proof image decides; `error` aborts the job at resolve time. An item whose ink overflows the label's OUTLINE fails under both policies. Cascades job -> plate -> label; unset (`null`) falls back to `job-config.json` then `warn`. See `toolpath`."
         },
+        "borders_holes_output": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BordersHolesOutput"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How this label's border and drill-hole strokes are written to the per-cutter PLT files of the boundary/hole cutter: `combined` writes one `*_bh_*` file with both layers engraved in one run; `separate` writes a borders-only `*_b_*` file and a holes-only `*_h_*` file carrying the same tool options, so the cutter is run twice; `borders_only` writes the borders file and does not write the label's drill holes; `holes_only` writes the holes file and does not write the label's borders. A layer that is not written logs a warning. Cascades label -> job (never text lines); unset (`null`) falls back to `job-config.json` then `combined`. Packing, clearances and the plate's proof image always account for BOTH layers, so the mode changes the files only. See `hole_text_collision_distance`."
+        },
         "id": {
           "description": "Unique identifier for this label specification.",
           "title": "Id",
@@ -6785,6 +6808,18 @@
       ],
       "default": null,
       "description": "How a `toolpath` content item that overflows the label's content area (the label inside its margins) fails: `warn` records the overflow on the job's warnings and engraves the item as authored, so the proof image decides; `error` aborts the job at resolve time. An item whose ink overflows the label's OUTLINE fails under both policies. Cascades job -> plate -> label; unset (`null`) falls back to `job-config.json` then `warn`. See `toolpath`."
+    },
+    "borders_holes_output": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BordersHolesOutput"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "How this label's border and drill-hole strokes are written to the per-cutter PLT files of the boundary/hole cutter: `combined` writes one `*_bh_*` file with both layers engraved in one run; `separate` writes a borders-only `*_b_*` file and a holes-only `*_h_*` file carrying the same tool options, so the cutter is run twice; `borders_only` writes the borders file and does not write the label's drill holes; `holes_only` writes the holes file and does not write the label's borders. A layer that is not written logs a warning. Cascades label -> job (never text lines); unset (`null`) falls back to `job-config.json` then `combined`. Packing, clearances and the plate's proof image always account for BOTH layers, so the mode changes the files only. See `hole_text_collision_distance`."
     },
     "name": {
       "description": "Human-readable name for this job. Reports, logs and plot titles print it verbatim, and `_sanitize_job_id` derives the filesystem-safe `job_id` from it that names every generated file. Distinct from `JobSetSpec.name`, the batch's own display name.",

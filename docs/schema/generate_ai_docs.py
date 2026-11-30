@@ -281,6 +281,7 @@ _CONFIG_GROUP_FIELDS: dict[str, tuple[str, ...]] = {
         "allow_rotation",
         "rotation_preference",
         "plate_fill",
+        "borders_holes_output",
         "text_chunk_mode",
         "layout",
         "plate_width",

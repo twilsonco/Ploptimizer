@@ -2590,3 +2590,104 @@ class TestWeightSummaryLines:
         usage["weight"]["unconfigured"] = {"label_instances": 3, "label_sq_in": 42.0}
         text = "\n".join(format_usage_lines(usage))
         assert "unconfigured: 3 label(s)  42.000 sq in" in text
+
+
+class TestSplitStructuralFiles:
+    """A plate whose borders and holes engrave as two files, not one ``_bh_`` run.
+
+    ``borders_holes_output: separate`` writes the plate's boundary/hole layer as
+    ``_<cutter>_b_`` and ``_<cutter>_h_`` files (``borders_only`` / ``holes_only``
+    write one of them). Accounting must read them as the same layer it used to
+    find in one file: the plate/border/hole geometry classes, and the
+    ``borders_holes`` tool-option rates behind the run-time estimate.
+    """
+
+    @staticmethod
+    def _job(tmp_path: Path, *, mode: str) -> Dict[str, Any]:
+        """Plate 2 of :func:`make_job` with its boundary and hole in separate files.
+
+        Args:
+            tmp_path: Directory for the PLT fixtures.
+            mode: ``"separate"`` writes both files, ``"borders_only"`` /
+                ``"holes_only"`` write the one that layer's mode engraves.
+
+        Returns:
+            The ``stats_for`` kwargs, measured with the rate registry.
+        """
+        job = make_job(tmp_path)
+        boundary = rect_path(1.0, 4.0, 6.0, 3.0)
+        hole = circle_path(1.5, 4.5, WK_HOLE_SIDE_IN)
+        files = {
+            "uv_p01_30_txt_job.plt": document(rect_path(0.5, 2.5, 1.0, 0.5)),
+            "wk_p02_30_txt_job.plt": document(rect_path(1.0, 4.0, 2.0, 1.0)),
+        }
+        if mode in ("separate", "borders_only"):
+            files["wk_p02_60_b_job.plt"] = document(boundary)
+        if mode in ("separate", "holes_only"):
+            files["wk_p02_60_h_job.plt"] = document(hole)
+        return {
+            **job,
+            "plt_files": [write_plt(tmp_path, name, text) for name, text in files.items()],
+            "job_spec": job_spec(),
+            "job_config": tool_config(),
+        }
+
+    def test_a_split_run_measures_the_same_geometry_as_one_file(self, tmp_path: Path) -> None:
+        combined = stats_for(**make_job(tmp_path), job_spec=job_spec(), job_config=tool_config())
+        split = stats_for(**self._job(tmp_path, mode="separate"))
+        assert split["distance"]["by_class"]["borders"] == pytest.approx(WK_BORDER_IN)
+        assert split["distance"]["by_class"]["holes"] == pytest.approx(WK_HOLE_IN)
+        assert split["distance"]["by_class"]["unattributed"] == pytest.approx(0.0)
+        assert split["distance"]["total"]["cutting"] == pytest.approx(
+            combined["distance"]["total"]["cutting"]
+        )
+
+    def test_each_split_file_is_its_own_row_of_the_layer(self, tmp_path: Path) -> None:
+        usage = stats_for(**self._job(tmp_path, mode="separate"))
+        borders = file_row(usage, "wk_p02_60_b_job.plt", tmp_path)
+        holes = file_row(usage, "wk_p02_60_h_job.plt", tmp_path)
+        assert (borders["kind"], borders["plate"], borders["material"]) == ("b", 2, "wk")
+        assert (holes["kind"], holes["plate"], holes["material"]) == ("h", 2, "wk")
+        assert borders["cutting"] == pytest.approx(WK_BORDER_IN)
+        assert holes["cutting"] == pytest.approx(WK_HOLE_IN)
+        # Distance is measured per file, so the flight FROM the last border cut
+        # TO the first hole is in no file: the split layer's single inter-stroke
+        # rapid (WK_BH_RAPID_IN, which the combined ``_bh_`` fixture of
+        # :func:`make_job` does measure) leaves the books when the layer is split
+        # into two files. Every rapid INSIDE a file is kept.
+        assert usage["distance"]["total"]["rapid"] == pytest.approx(0.0)
+
+    def test_a_split_run_is_timed_at_the_borders_holes_rates(self, tmp_path: Path) -> None:
+        """The two files cost what the one ``_bh_`` file cost, layer for layer.
+
+        The rate lookup goes through the file's layer kind, so a ``_b_``/``_h_``
+        file must read the ``borders_holes`` defaults: a text rate would move the
+        cutting term and silently under-run the estimate.
+        """
+        combined = stats_for(**make_job(tmp_path), job_spec=job_spec(), job_config=tool_config())
+        split = stats_for(**self._job(tmp_path, mode="separate"))
+        rows = {row["kind"]: row for row in split["time"]["by_cutter"]}
+        assert set(rows) == {"txt", "b", "h"}
+        assert rows["b"]["by_operation"]["cutting"] / WK_BORDER_IN == pytest.approx(
+            1.0 / TIME_BH_VELOCITY
+        )
+        assert rows["h"]["by_operation"]["cutting"] / WK_HOLE_IN == pytest.approx(
+            1.0 / TIME_BH_VELOCITY
+        )
+        assert split["time"]["by_operation"]["cutting"] == pytest.approx(
+            combined["time"]["by_operation"]["cutting"], abs=1e-9
+        )
+        # Same strokes, same Z cycles: splitting the run adds no cycles.
+        assert split["time"]["total"]["strokes"] == combined["time"]["total"]["strokes"]
+
+    def test_a_single_layer_mode_accounts_for_the_layer_it_engraves(self, tmp_path: Path) -> None:
+        for mode, in_class, absent in (
+            ("borders_only", "borders", "holes"),
+            ("holes_only", "holes", "borders"),
+        ):
+            usage = stats_for(**self._job(tmp_path, mode=mode))
+            distance = usage["distance"]
+            assert len(distance["files"]) == 3, mode
+            assert {row["kind"] for row in distance["files"]} <= {"txt", mode[0]}, mode
+            assert distance["by_class"][in_class] > 0.0, mode
+            assert distance["by_class"][absent] == pytest.approx(0.0), mode

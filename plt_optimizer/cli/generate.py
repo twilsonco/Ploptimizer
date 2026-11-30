@@ -616,6 +616,18 @@ def _run_generate(args: argparse.Namespace) -> int:
     tools = {
         "available_cutters": list(inventory) if inventory else [],
         "boundary_hole_cutter_size": boundary_hole_cutter,
+        # How border/drill-hole strokes are split into PLT files (the config's
+        # shop default; a label/job override shows up in the emitted file names
+        # and the plate warnings). Reported because a non-default mode changes
+        # the FILE SET a job produces -- separate writes `_b_` and `_h_`,
+        # borders_only/holes_only drop a layer -- which an automation watching
+        # the out directory must expect. `null` = unset, so the code default
+        # (`combined`) applies to every label that does not override it.
+        "borders_holes_output": (
+            job_config.defaults.borders_holes_output.value
+            if job_config is not None and job_config.defaults.borders_holes_output
+            else None
+        ),
         # Kerf buffers (inches) the job-config added to each cutter to get the
         # width it engraves; the per-line/per-label resolved values (which the
         # spec can override) are reported on the labels themselves. `None`
@@ -928,6 +940,12 @@ def _run_generate_jobset(args: argparse.Namespace) -> int:
     tools = {
         "available_cutters": list(inventory) if inventory else [],
         "boundary_hole_cutter_size": boundary_hole_cutter,
+        # See the single-spec path: the config's borders/holes output mode.
+        "borders_holes_output": (
+            job_config.defaults.borders_holes_output.value
+            if job_config is not None and job_config.defaults.borders_holes_output
+            else None
+        ),
         "cutter_buffer_text": (
             job_config.defaults.cutter_buffer_text if job_config is not None else None
         ),

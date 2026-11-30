@@ -24,6 +24,7 @@ metadata:
 |---|---|---|---|---|---|
 | `material` | str \| null | null (unset) | — | job / label | Stock material name (free-form, e.g. 'wk' or 'wk(uv)'); cascades job -> label. Labels sharing a material pack together and a plate never mixes materials. Comparison trims whitespace and ignores case; unset (`null`) labels pack with the job-level material. |
 | `order` | int \| null | null (unset) | — | job | Placement rank on the plate, honoured by the simple grid-fill modes ('columns-simple' / 'rows-simple') only: the lowest value is placed first (the head of the first plate) and the rest follow ascending, so a job decides which label sits at the head of the sheet and the reading/emission order of every label after it. Labels that omit it keep declaration order and place after every declared rank; equal ranks keep declaration order; all instances of a `count` / `replacement_text_file` label keep their own expansion order. Rejected on a job that bin packs ('columns' / 'rows'): that engine ranks layouts by used material, so a declared placement sequence would be silently discarded. Round labels place through the ellipse packer, which packs by adjacency, and ignore it. At the job level it is the single-label shorthand: accepted only when the job declares no `labels` list, where it ranks the one label the job produces (together with the other jobs of a jobset on a shared sheet); with a `labels` list it is rejected, because a rank belongs to each label, not to the job. |
+| `borders_holes_output` | BordersHolesOutput \| null | null (unset) | — | job / label | How this label's border and drill-hole strokes are written to the per-cutter PLT files of the boundary/hole cutter: `combined` writes one `*_bh_*` file with both layers engraved in one run; `separate` writes a borders-only `*_b_*` file and a holes-only `*_h_*` file carrying the same tool options, so the cutter is run twice; `borders_only` writes the borders file and does not write the label's drill holes; `holes_only` writes the holes file and does not write the label's borders. A layer that is not written logs a warning. Cascades label -> job (never text lines); unset (`null`) falls back to `job-config.json` then `combined`. Packing, clearances and the plate's proof image always account for BOTH layers, so the mode changes the files only. See `hole_text_collision_distance`. |
 | `plates` | list[PlateSpec] \| null | null (unset) | — | job | Plate (material sheet) definitions. Omit for unbounded mode: auto-allocated `default_plate_{i}` sheets (24x16 unless job-config `plate_width`/`plate_height` override). |
 | `allow_rotation` | bool | `true` | — | job | Allow the bin packer to rotate labels 90 degrees (clockwise at assembly) for tighter layouts. Rotation also follows the `layout` fill order: at equal used material a label stands upright in 'columns' and lies along the width in 'rows'. Set false to keep every label horizontal. |
 | `text_chunk_mode` | `line` \| `word` | `"line"` | — | job | Plate-space text optimization granularity: 'line' routes each text line as one node (default); 'word' routes each whitespace-delimited word separately. |
@@ -99,12 +100,32 @@ between layouts that cost the same material:
 | `global` | Rank the layout as one whole -- least-filled plate lifted (max-min), then total ink bounding box. Fragments less material in total, and will accept a 99 % first plate with a 7-label tail when the tail lets the last plate pack tighter. |
 | `plate_major` |  |
 
+### `BordersHolesOutput`
+
+Enumeration of how a label's border and drill-hole strokes are written.
+
+The plate-cut border (SP2) and the drill holes (SP3) share the boundary/hole
+cutter, so they share one engraving run: the border is cut on the way and the
+holes punched last, all inside one `<cutter>_bh_*` file. This field splits
+that run when the shop needs the layers as separate passes — holes punched
+after the sheet is cut out, borders engraved last, or one layer simply not
+engraved at all. Splitting a layer splits the FILE, never the artwork: the
+plate's proof image and packing always show both layers.
+
+| Value | Description |
+|---|---|
+| `combined` | One file with both layers, engraved in one run — the shipped behavior, and the historical spelling. |
+| `separate` | Two files, borders-only and holes-only, each carrying the same `borders_holes` tool options. The cutter is physically run twice. |
+| `borders_only` |  |
+| `holes_only` |  |
+
 ## Defaults
 
 Applied when unset at every tier (including `job-config.json`):
 
 | Constant | Value | Note |
 |---|---|---|
+| `DEFAULT_BORDERS_HOLES_OUTPUT` | `<BordersHolesOutput.COMBINED: 'combined'>` | — |
 | `DEFAULT_PLATE_HEIGHT` | `16.0` | Auto-allocated (unbounded mode) default plate height when job-config `plate_height` is unset. Required from config when a job-config is in play and plates are undeclared. |
 | `DEFAULT_PLATE_WIDTH` | `24.0` | Auto-allocated (unbounded mode) default plate width when job-config `plate_width` is unset. Required from config when a job-config is in play and plates are undeclared. |
 
@@ -135,6 +156,7 @@ job:
 
 ## Pitfalls
 
+- `borders_holes_output` splits the plate-cut run, never the plate: a sheet is packed, cleared and proofed with its borders AND its drill holes under every mode, so asking for the two layers as separate files (or one layer alone) changes only the files the boundary/hole cutter writes. A one-layer mode logs one warning naming the layer it refuses to engrave.
 - With no `plates` declared, plates are auto-allocated at the configured size (default 24x16); declared plates are used exactly, so labels that do not fit fail the job.
 - `plate_id` pins a label to one plate; a plate fed by a replacement file accepts ONLY its pinned labels.
 - `layout: columns` (default) packs column-first, `rows` packs row-first; `allow_rotation: false` keeps labels upright and uses more plate space.

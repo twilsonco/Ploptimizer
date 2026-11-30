@@ -197,6 +197,7 @@ the docs byte-pin; everything above is derived purely from the model.
 | `allow_rotation` | bool \| null | null (unset) | — | Default bin-packing rotation permission (job layer). |
 | `rotation_preference` | RotationPreference \| null | null (unset) | — | Default rotation ranking (job layer): 'fill_axis' lets the fill order rotate labels, 'minimize' takes the fewest rotated labels at equal plate material. |
 | `plate_fill` | PlateFill \| null | null (unset) | — | Default plate-fill ranking (job layer): 'plate_major' saturates the first plate at equal plate material (and lets the matching flush grid compete as a layout candidate), 'global' ranks the whole layout at once (the historical behaviour). |
+| `borders_holes_output` | BordersHolesOutput \| null | null (unset) | — | Shop-wide default for how borders and drill holes are written to the per-cutter PLT files (job layer): 'combined' writes one borders-and-holes file engraved in one run, 'separate' writes a borders-only file and a holes-only file so the cutter runs twice, 'borders_only' omits the drill holes, 'holes_only' omits the borders (an omitted layer logs a warning). A job/label `borders_holes_output` overrides this; unset falls back to 'combined'. |
 | `text_chunk_mode` | `line` \| `word` \| null | null (unset) | — | Default plate-space text optimization granularity. |
 | `layout` | LayoutMode \| null | null (unset) | — | Default plate fill order (job layer). |
 | `plate_width` | float \| null | null (unset) | >=0 | Default usable plate width in inches (plate layer + unbounded auto-allocation; never fills job-level label width). |
@@ -318,6 +319,25 @@ its gap to the opposite border hit a chosen split. This field picks how the
 |---|---|
 | `closest_ink` |  |
 | `top_line` |  |
+
+### `BordersHolesOutput`
+
+Enumeration of how a label's border and drill-hole strokes are written.
+
+The plate-cut border (SP2) and the drill holes (SP3) share the boundary/hole
+cutter, so they share one engraving run: the border is cut on the way and the
+holes punched last, all inside one `<cutter>_bh_*` file. This field splits
+that run when the shop needs the layers as separate passes — holes punched
+after the sheet is cut out, borders engraved last, or one layer simply not
+engraved at all. Splitting a layer splits the FILE, never the artwork: the
+plate's proof image and packing always show both layers.
+
+| Value | Description |
+|---|---|
+| `combined` | One file with both layers, engraved in one run — the shipped behavior, and the historical spelling. |
+| `separate` | Two files, borders-only and holes-only, each carrying the same `borders_holes` tool options. The cutter is physically run twice. |
+| `borders_only` |  |
+| `holes_only` |  |
 
 ### `LabelShape`
 
@@ -464,6 +484,7 @@ excluded from the docs byte-pin.
 | `layout` | LayoutMode \| null | — | **set** | plates-layout-and-packing |
 | `rotation_preference` | RotationPreference \| null | — | **set** | plates-layout-and-packing |
 | `plate_fill` | PlateFill \| null | — | **set** | plates-layout-and-packing |
+| `borders_holes_output` | BordersHolesOutput \| null | `<BordersHolesOutput.COMBINED: 'combined'>` | **set** | plates-layout-and-packing |
 | `replacement_text_delimiter` | str \| null | — | **set** | replacement-text |
 | `replacement_text_file_comment_string` | str \| null | — | **set** | replacement-text |
 | `replacement_text_file_allow_blank_lines` | bool \| null | — | **set** | replacement-text |

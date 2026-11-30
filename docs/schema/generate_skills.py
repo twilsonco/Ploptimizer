@@ -1300,14 +1300,20 @@ THEMES: Tuple[Theme, ...] = (
             "allow_rotation",
             "rotation_preference",
             "plate_fill",
+            "borders_holes_output",
             "left_clearance",
             "top_clearance",
             "material",
             "material_weight_per_square_inch",
             "text_chunk_mode",
         ),
-        enums=("LayoutMode", "RotationPreference", "PlateFill"),
+        enums=("LayoutMode", "RotationPreference", "PlateFill", "BordersHolesOutput"),
         pitfalls=(
+            "`borders_holes_output` splits the plate-cut run, never the plate: a sheet "
+            "is packed, cleared and proofed with its borders AND its drill holes under "
+            "every mode, so asking for the two layers as separate files (or one layer "
+            "alone) changes only the files the boundary/hole cutter writes. A "
+            "one-layer mode logs one warning naming the layer it refuses to engrave.",
             "With no `plates` declared, plates are auto-allocated at the configured size "
             "(default 24x16); declared plates are used exactly, so labels that do not fit "
             "fail the job.",

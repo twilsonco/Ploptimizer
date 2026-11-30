@@ -456,6 +456,41 @@ class PlateFill(str, Enum):
 DEFAULT_PLATE_FILL: PlateFill = PlateFill.PLATE_MAJOR
 
 
+class BordersHolesOutput(str, Enum):
+    """Enumeration of how a label's border and drill-hole strokes are written.
+
+    The plate-cut border (SP2) and the drill holes (SP3) share the boundary/hole
+    cutter, so they share one engraving run: the border is cut on the way and the
+    holes punched last, all inside one `<cutter>_bh_*` file. This field splits
+    that run when the shop needs the layers as separate passes — holes punched
+    after the sheet is cut out, borders engraved last, or one layer simply not
+    engraved at all. Splitting a layer splits the FILE, never the artwork: the
+    plate's proof image and packing always show both layers.
+
+    Attributes:
+        COMBINED: One file with both layers, engraved in one run — the shipped
+            behavior, and the historical spelling.
+        SEPARATE: Two files, borders-only and holes-only, each carrying the same
+            `borders_holes` tool options. The cutter is physically run twice.
+        BORDERS_ONLY: The borders file alone; the label's drill holes are not
+            written and the job logs a warning naming them.
+        HOLES_ONLY: The holes file alone; the label's borders are not written
+            and the job logs a warning naming them.
+    """
+
+    COMBINED = "combined"
+    SEPARATE = "separate"
+    BORDERS_ONLY = "borders_only"
+    HOLES_ONLY = "holes_only"
+
+
+# Default structural output: one borders-and-holes file per cutter. `separate`
+# is the shop's two-pass workflow (punch after cut-out); the single-layer modes
+# engrave one layer of the pair. Shop-level defaults live in `job-config.json`
+# (see JobConfig.borders_holes_output).
+DEFAULT_BORDERS_HOLES_OUTPUT: BordersHolesOutput = BordersHolesOutput.COMBINED
+
+
 def normalize_material(value: Optional[str]) -> Optional[str]:
     """Normalize a `material` name (shared by every level declaring it).
 
@@ -1786,6 +1821,23 @@ class LabelAttributes(TextAttributes):
             "An item whose ink overflows the label's OUTLINE fails under both "
             "policies. Cascades job -> plate -> label; unset (`null`) falls back "
             "to `job-config.json` then `warn`. See `toolpath`."
+        ),
+    )
+    borders_holes_output: Optional[BordersHolesOutput] = Field(
+        default=None,
+        description=(
+            "How this label's border and drill-hole strokes are written to the "
+            "per-cutter PLT files of the boundary/hole cutter: `combined` writes "
+            "one `*_bh_*` file with both layers engraved in one run; `separate` "
+            "writes a borders-only `*_b_*` file and a holes-only `*_h_*` file "
+            "carrying the same tool options, so the cutter is run twice; "
+            "`borders_only` writes the borders file and does not write the "
+            "label's drill holes; `holes_only` writes the holes file and does not "
+            "write the label's borders. A layer that is not written logs a "
+            "warning. Cascades label -> job (never text lines); unset (`null`) "
+            "falls back to `job-config.json` then `combined`. Packing, clearances "
+            "and the plate's proof image always account for BOTH layers, so the "
+            "mode changes the files only. See `hole_text_collision_distance`."
         ),
     )
 

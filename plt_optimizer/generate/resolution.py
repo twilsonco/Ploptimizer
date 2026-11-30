@@ -57,7 +57,9 @@ from plt_optimizer.generate.markup import (
     split_brackets,
 )
 from plt_optimizer.generate.schema import (
+    DEFAULT_BORDERS_HOLES_OUTPUT,
     BalancedCenteringHoleTextMode,
+    BordersHolesOutput,
     ContentEntry,
     CounterStyle,
     JobSpec,
@@ -2823,6 +2825,16 @@ class ResolvedLabel:
     whole plate region and has no defined interaction with imported artwork),
     and reporting uses the flag to account for a line that engraves authored
     geometry instead of glyphs.
+    """
+    borders_holes_output: BordersHolesOutput = DEFAULT_BORDERS_HOLES_OUTPUT
+    """How this label's border and drill-hole strokes are written to PLT files.
+
+    The resolved cascade of the `borders_holes_output` field (label -> job ->
+    `job-config.json` -> combined). It changes the FILES the structural tool
+    writes -- one borders-and-holes run, a borders file and a holes file, or one
+    layer alone -- and never the layout, the packing, the collision geometry or
+    the plate's proof, which always account for both layers. Read at export time
+    by :func:`plt_optimizer.generate.vectorize.export_per_cutter_plts`.
     """
 
     @property
@@ -6666,6 +6678,14 @@ def _resolve_label(
         or job.toolpath_overflow_policy
         or ToolpathOverflowPolicy.WARN
     )
+    # How the label's borders and drill holes are written to PLT files
+    # (cascades label -> job -> job-config.json's shop default). A label's
+    # boundary and holes share one cutter, so the mode splits the FILES, never
+    # the layout: the plate is packed and proofed with both layers under every
+    # mode. See vectorize.export_per_cutter_plts.
+    label_borders_holes_output = (
+        label_input.borders_holes_output or job.borders_holes_output or DEFAULT_BORDERS_HOLES_OUTPUT
+    )
     if label_input.rounded_rectangle_fraction is not None:
         label_rounded_fraction: float = label_input.rounded_rectangle_fraction
     elif job.rounded_rectangle_fraction is not None:
@@ -6813,6 +6833,7 @@ def _resolve_label(
         relief_engraving_preserve_border=label_relief_preserve_border,
         relief_engraving_stroke_overlap_percent=label_relief_overlap,
         has_toolpath_item=bool(toolpath_items),
+        borders_holes_output=label_borders_holes_output,
     )
 
     # Compute and apply hole-aware shifts after the label is constructed.

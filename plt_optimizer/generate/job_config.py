@@ -77,6 +77,7 @@ from plt_optimizer.generate.preview_colors import normalize_preview_background_c
 from plt_optimizer.generate.proof_composite import PROOF_PANEL_DPI, parse_collage_args
 from plt_optimizer.generate.schema import (
     BalancedCenteringHoleTextMode,
+    BordersHolesOutput,
     CounterStyle,
     HoleSpec,
     LabelShape,
@@ -1007,6 +1008,19 @@ class JobDefaults(BaseModel):
             "whole layout at once (the historical behaviour)."
         ),
     )
+    borders_holes_output: Optional[BordersHolesOutput] = Field(
+        default=None,
+        description=(
+            "Shop-wide default for how borders and drill holes are written to "
+            "the per-cutter PLT files (job layer): 'combined' writes one "
+            "borders-and-holes file engraved in one run, 'separate' writes a "
+            "borders-only file and a holes-only file so the cutter runs twice, "
+            "'borders_only' omits the drill holes, 'holes_only' omits the "
+            "borders (an omitted layer logs a warning). A job/label "
+            "`borders_holes_output` overrides this; unset falls back to "
+            "'combined'."
+        ),
+    )
     replacement_text_delimiter: Optional[str] = Field(
         default=None,
         description=(
@@ -1447,6 +1461,7 @@ _JOB_LAYER_FIELDS: tuple[str, ...] = (
     "layout",
     "rotation_preference",
     "plate_fill",
+    "borders_holes_output",
     "replacement_text_delimiter",
     "replacement_text_file_comment_string",
     "replacement_text_file_allow_blank_lines",

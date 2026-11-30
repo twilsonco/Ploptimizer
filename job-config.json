@@ -76,6 +76,7 @@
   "layout": "columns",
   "rotation_preference": "fill_axis",
   "plate_fill": "plate_major",
+  "borders_holes_output": "combined",
   "replacement_text_delimiter": ";",
   "replacement_text_file_comment_string": "# ",
   "replacement_text_file_allow_blank_lines": true,
