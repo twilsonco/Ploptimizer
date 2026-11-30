@@ -34,12 +34,30 @@ from plt_optimizer.generate.jobset import (
 )
 from plt_optimizer.generate.vectorize import (
     PerCutterExport,
+    _parse_plt_stem,
     _text_buckets,
     export_per_cutter_plts,
 )
 
 FIXTURES = Path("tests_deps")
 REPO_CONFIG = Path("job-config.json")
+
+
+def _header_velocity(path: Path) -> float:
+    """The feed rate (``VS``) a written file's own header declares, in in/s.
+
+    Args:
+        path: The written PLT file.
+
+    Returns:
+        The cutting velocity the file commands.
+    """
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        token = line.strip().rstrip(";")
+        if token.startswith("VS"):
+            return float(token[2:])
+    raise AssertionError(f"{path.name} declares no VS header")
+
 
 ALPHA = "Export_Alpha"
 BETA = "Export_Beta"
@@ -394,6 +412,39 @@ class TestToolOptionDivergence:
         merged = [path for path in result.plt_paths if "_bh_" in path.name]
         assert [path.name for path in merged] == ["15_bh_Export_Batch.plt"]
         assert result.file_jobs[merged[0]] == (ALPHA, BETA)
+
+    def test_a_members_file_records_the_block_its_headers_carry(self, tmp_path: Path) -> None:
+        """Each split file's recorded block is the block ITS header commands.
+
+        The batch's job spec is the FIRST member's, so the plate's block alone
+        cannot describe the second member's file: accounting would time Beta at
+        Alpha's speed. What the file records is therefore what it was emitted
+        with - checked here against the ``VS`` the file itself carries - and a
+        file that follows the run's job spec records nothing at all.
+        """
+        config = load_job_config(REPO_CONFIG)
+        assert config is not None
+        plan = build_jobset_plan(FIXTURES / "jobset_tool_batch.yaml", job_config=config)
+        result = _export_batch(plan, tmp_path, job_config=config)
+
+        beta_text = next(path for path in result.plt_paths if path.name == "75_txt_Tool_Beta.plt")
+        beta_borders = next(path for path in result.plt_paths if path.name == "15_bh_Tool_Beta.plt")
+        alpha_text = next(path for path in result.plt_paths if path.name == "75_txt_Tool_Alpha.plt")
+        assert result.file_tool_options[beta_text]["cutting_velocity"] == {"text": 2.5}
+        assert result.file_tool_options[beta_borders]["cutting_velocity"] == {"borders_holes": 2.5}
+        # Alpha IS the batch's job spec, so its files need no per-file record:
+        # accounting already resolves them from that spec.
+        assert alpha_text not in result.file_tool_options
+
+        for path in sorted(set(result.plt_paths), key=lambda item: item.name):
+            block = result.file_tool_options.get(path)
+            if block is None:
+                continue
+            layer = "text" if _parse_plt_stem(path.name).kind == "txt" else "borders_holes"
+            assert block["cutting_velocity"][layer] == pytest.approx(_header_velocity(path))
+        # The operator-facing note keeps its meaning: the PLATE's overrides, of
+        # which this batch declares none. Per-owner blocks never reach it.
+        assert result.file_tool_notes == {}
 
 
 class _CaptureLogger:

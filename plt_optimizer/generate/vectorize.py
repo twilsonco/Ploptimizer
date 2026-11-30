@@ -525,9 +525,16 @@ class PerCutterExport:
             :attr:`tool_options_by_plate`). Reporting-only: the header block is
             also the file-split test (see :func:`_tool_option_signature`); the
             file name itself stays plain, because the plate number already
-            identifies the block a plate engraves with.
-        file_tool_notes: The proof-plot title rendering of
-            :attr:`file_tool_options`.
+            identifies the block a plate engraves with. Only files that declare
+            a block of their own appear: a file engraved with the plate's block
+            records nothing extra, because accounting resolves it from the plate.
+            A file whose headers come from a spec other than the run's -- a
+            jobset member on a shared cutter -- records the block its headers
+            resolved from, since no plate block describes it (see
+            :func:`_record_file_tool_options`).
+        file_tool_notes: The proof-plot title rendering of the PLATE's block per
+            written path (what an operator declared for the sheet), independent
+            of :attr:`file_tool_options`'s per-file view.
         packed_plates: The packed plates from the layout stage, in packing
             order. Reporting-only: each plate carries its usable size, its
             material and the placement (position, size, rotation) of every
@@ -1096,6 +1103,79 @@ def _class_tool_block(
         if plt_type in classes
     }
     return sliced or None
+
+
+def _file_tool_block(
+    spec: Optional[JobSpec],
+    job_config: Optional[JobConfig],
+    plt_type: str,
+    overrides: Optional[ToolOptionBlock] = None,
+) -> Optional[ToolOptionBlock]:
+    """The complete tool-option block one written file engraves at.
+
+    A jobset member may declare ``tool_options`` on its OWN spec, and the header
+    emitter resolves a file from its bucket's spec with the plate's block on top
+    (that divergence is exactly what splits a shared layer into one file per
+    owner). The plate's block alone then does not describe the file -- the run's
+    job spec is a DIFFERENT member's spec -- so the file's own resolution is
+    recorded, from the same single source of truth the header emitter uses.
+
+    Args:
+        spec: The bucket's spec (in a jobset, the owner's spec).
+        job_config: The loaded config (the ``tool_options`` registry).
+        plt_type: This file's cutter class (``"text"`` / ``"borders_holes"``).
+        overrides: The plate's block for this class, which beats the spec.
+
+    Returns:
+        ``{option: {plt_type: value}}`` for every option this class resolves, or
+        ``None`` when the file prepends no headers or nothing resolves.
+    """
+    if (spec is None and not overrides) or job_config is None:
+        return None
+    values = resolve_tool_option_values(spec, job_config, plt_type, overrides)
+    block: ToolOptionBlock = {
+        key: {plt_type: value} for key, value in values.items() if value is not None
+    }
+    return block or None
+
+
+def _record_file_tool_options(
+    result: PerCutterExport,
+    path: Path,
+    bucket: _LayerBucket,
+    *,
+    job_spec: Optional[JobSpec],
+    job_config: Optional[JobConfig],
+    plt_type: str,
+) -> None:
+    """Record the tool options a written file was emitted with.
+
+    ``file_tool_options`` is the record of what a file's headers command, and
+    accounting bills the file from it. A bucket's ``tool_block`` is the PLATE's
+    slice, which is the whole story for a single-job run: its spec IS the run's
+    ``job_spec``, which accounting already applies as the base layer. In a
+    jobset a bucket carries its OWNER's spec, which the batch's ``job_spec``
+    (the first member) does not describe, so the block the headers resolved from
+    is recorded in full -- otherwise the batch report times a member's file at
+    another member's speed.
+
+    ``file_tool_notes`` keeps its meaning: a note of the plate's own overrides.
+
+    Args:
+        result: The export being accumulated.
+        path: The file that was just written.
+        bucket: The bucket whose headers that file carries.
+        job_spec: The run-level spec accounting resolves as its base layer.
+        job_config: The loaded config (the ``tool_options`` registry).
+        plt_type: This file's cutter class.
+    """
+    block = bucket.tool_block
+    if job_config is not None and bucket.spec is not None and bucket.spec is not job_spec:
+        block = _file_tool_block(bucket.spec, job_config, plt_type, bucket.tool_block)
+    if block:
+        result.file_tool_options[path] = block
+    if bucket.tool_block:
+        result.file_tool_notes[path] = format_tool_option_note(bucket.tool_block, job_config)
 
 
 def _tool_option_signature(
@@ -2362,11 +2442,14 @@ def export_per_cutter_plts(
                     _write_plt(structure_path, bh_content)
                     result.plt_paths.append(structure_path)
                     file_widths[structure_path] = bucket.width
-                    if bucket.tool_block:
-                        result.file_tool_options[structure_path] = bucket.tool_block
-                        result.file_tool_notes[structure_path] = format_tool_option_note(
-                            bucket.tool_block, job_config
-                        )
+                    _record_file_tool_options(
+                        result,
+                        structure_path,
+                        bucket,
+                        job_spec=job_spec,
+                        job_config=job_config,
+                        plt_type="borders_holes",
+                    )
                     job_keys = bucket.job_keys
                     if job_keys:
                         result.file_jobs[structure_path] = job_keys
@@ -2463,11 +2546,14 @@ def export_per_cutter_plts(
                 result.plt_paths.append(text_path)
                 file_widths[text_path] = text_bucket.width
                 file_stroke_widths[text_path] = stroke_widths
-                if text_bucket.tool_block:
-                    result.file_tool_options[text_path] = text_bucket.tool_block
-                    result.file_tool_notes[text_path] = format_tool_option_note(
-                        text_bucket.tool_block, job_config
-                    )
+                _record_file_tool_options(
+                    result,
+                    text_path,
+                    text_bucket,
+                    job_spec=job_spec,
+                    job_config=job_config,
+                    plt_type="text",
+                )
                 if text_bucket.job_keys:
                     result.file_jobs[text_path] = text_bucket.job_keys
 
