@@ -13,13 +13,14 @@ local artifact and is never byte-pinned.
 
 from __future__ import annotations
 
+import importlib.abc
 import importlib.util
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, cast
 
 import pytest
 
@@ -34,7 +35,9 @@ def script() -> Any:
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    loader = spec.loader
+    assert isinstance(loader, importlib.abc.ExecutionLoader)
+    loader.exec_module(module)
     return module
 
 
@@ -55,7 +58,7 @@ def plan(script: Any) -> Any:
 @pytest.fixture(scope="module")
 def master(script: Any, plan: Any) -> str:
     """The fully assembled master markdown (text-only, no previews)."""
-    return script.assemble(plan, [])
+    return cast(str, script.assemble(plan, []))
 
 
 # --------------------------------------------------------------------------- #
@@ -342,12 +345,22 @@ class TestGalleryAndAppendices:
 
 
 def _corpus_text() -> List[str]:
-    """Every markdown source the handbook includes, as raw text."""
+    """Every source the handbook renders, as raw text.
+
+    The skill tree plus the frozen fixtures — deliberately NOT
+    ``examples/job_specs/``: which glyphs the handbook is proven to render
+    must not depend on user-facing sample material (root ``AGENTS.md``: a
+    unit test's input lives in ``tests_deps/``).
+
+    Returns:
+        One string per corpus file, in a stable order.
+    """
+    fixtures = REPO_ROOT / "tests_deps"
     paths: List[Path] = []
     paths += sorted(p for p in Path(script_root()).rglob("*.md") if p.is_file())
     paths += sorted(p for p in Path(script_root()).rglob("*.yaml") if p.is_file())
-    paths += sorted((REPO_ROOT / "examples" / "job_specs").glob("*.yaml"))
-    paths += sorted((REPO_ROOT / "examples" / "job_specs").glob("*.txt"))
+    paths += sorted(p for p in fixtures.rglob("*.yaml") if p.is_file())
+    paths += sorted(p for p in fixtures.rglob("*.txt") if p.is_file())
     return [p.read_text(encoding="utf-8", errors="replace") for p in paths]
 
 
