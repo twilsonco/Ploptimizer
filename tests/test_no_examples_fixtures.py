@@ -124,7 +124,7 @@ _ALLOWLIST: tuple[Allowed, ...] = (
     Allowed(
         "tests/test_prose_markdown.py",
         "examples engrave tags literally",
-        "English prose (\"shop examples engrave tags literally\"), not a path.",
+        'English prose ("shop examples engrave tags literally"), not a path.',
     ),
     # --- The rule and its gate. ---
     Allowed(
@@ -161,9 +161,7 @@ def _hits() -> List[str]:
         ):
             if not _TOKEN.search(line):
                 continue
-            if any(
-                rel == where and (needle == "" or needle in line) for where, needle in allowed
-            ):
+            if any(rel == where and (needle == "" or needle in line) for where, needle in allowed):
                 continue
             found.append(f"{rel}:{number}: {line.strip()}")
     return found
