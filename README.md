@@ -77,7 +77,7 @@ Runs the three-phase generation pipeline (label resolution with cutter compensat
 out/plt/30_txt_<job_id>.plt          # one file per text cutter
 out/plt/15_bh_<job_id>.plt           # borders + drill holes together
 out/pdf/30_txt_<job_id>.pdf          # simple-outline previews (--no-plots skips)
-out/pdf/01_all_<job_id>.pdf          # combined preview per plate
+out/pdf/01_all_<job_id>.pdf          # combined preview per plate (title names the stock)
 out/<job_id>_proof.jpeg              # every plate proof tiled into one sheet
 ```
 
@@ -93,6 +93,16 @@ report you read is this run's - including the report of a run that failed on the
 `--keep-old-pdf-dir` or `--keep-old-report-dir` to keep the previous contents of that one tree
 (overwrite by name only; the three switches are independent). Clearing is best-effort: a sheet the
 plotter controller still holds open is reported as a warning and the run continues.
+
+**Every proof title names the stock the sheet was proved on**, inside the same
+parentheses as the plate: `My Job (plate 2, wk(uv))`, and on a shared jobset
+sheet `Member (plate 1, wk, sheet shared with Alpha, Beta)`. A proof is the sheet
+a human signs, and the material is the fact an operator re-checks against the
+offcut in hand — which matters most exactly where the file name's material tag is
+easiest to miss: a mixed-stock job, or a jobset plate carrying jobs cut from
+different stocks. A plate with no declared `material` names none, and the
+per-cutter previews keep the sanitized material tag from the file name
+(`My Job [wk_uv] (0.030 cutter)`).
 
 File names read `[<material>_][p<plate>_]<cutter>[_<color>]_<kind>_<job_id>`:
 the sanitized material tag (e.g. `wk(uv)` -> `wk_uv`) leads, so all sheets of

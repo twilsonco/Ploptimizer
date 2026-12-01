@@ -144,5 +144,5 @@
   - The image file is expected to be a raster image format such as PNG, JPEG, or BMP.
   - The image will be transformed into a relief (filled) toolpath with one or more connected components. The image must therefore have edge-detection applied, and have a uniform background color to distinguish the foreground from the background.
   - This will be a large and potentially complex operation, as it involves image processing, edge detection, and conversion to a toolpath. Development will need to take place in multiple phases in order to ensure correctness and efficiency.
-- [ ] Add material to job proof title (in parentheses next to plate name in each preview plot title)
+- [x] Add material to job proof title (in parentheses next to plate name in each preview plot title) (Shipped 2026-12-01 — see `docs/DONE.md`: every combined proof title reads `My Job (plate 2, wk(uv))`; a plate with no `material` keeps the old title.)
 - [ ] In the generation pipeline, I want all float parameters in the job schema to also accept math expressions (e.g. `5/16`, `sqrt(2)/2`, `sin(pi/4)`) instead of just literal floats.

@@ -72,6 +72,10 @@ message. Match the class (or the message prefix) and apply the fix:
 - `pdf/<same stem>.pdf` — proof per PLT;
   `pdf/[<material>_][p<plate>_]all_<job_id>.pdf` — combined per-plate proof
   (with `--default-plots`: `..._all_<job_id>_default.pdf` rapid-travel view).
+  Every combined proof's **title names the stock** beside the plate number
+  (`My Job (plate 2, wk(uv))`) — the sheet you sign records the material it
+  proves, which matters on a job that mixes stocks or a batch plate carrying
+  jobs cut from different ones. A plate with no `material` names none.
 - The **layout report** (run log, and the `--verbose` output) lists per
   label: plate + position + rotation, final cutter per line (incl.
   downsizes), compressions, descender relief, hole sweeps. Read it before

@@ -54,7 +54,9 @@ the required-when-unconfigured gate, see
 [`../generate/AGENTS.md`](../generate/AGENTS.md)), `--fast-mode` (plate-space
 routing via `NearestNeighbor2Opt` instead of the default `ParallelEnsemble`). File names:
 `[<material>_][p<2-digit plate>_]<cutter>[_<color>]_{txt|bh}_<job_id>.<plt|pdf>`
-plus combined `[<material>_][p<2-digit plate>_]all_<job_id>.pdf`. Plots on also
+plus combined `[<material>_][p<2-digit plate>_]all_<job_id>.pdf`, whose title names
+the plate's stock beside the plate number (`My Job (plate 2, wk(uv))`; a plate with
+no `material` names none) so the sheet a human signs records the stock it proves. Plots on also
 tiles those whole-sheet proofs into one composite proof sheet
 `<output_dir>/<job_id>_proof.jpeg` (`PerCutterExport.proof_jpeg`, reported as
 `outputs.proof_jpeg` and the summary's `Proof:` line; see

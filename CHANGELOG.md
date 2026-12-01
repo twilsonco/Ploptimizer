@@ -128,6 +128,33 @@
 
 ### Features
 
+* **generate:** every plate-proof **title names the stock** its sheet was proved on, in the same
+  parentheses as the plate: `My Job (plate 2, wk(uv))`. A proof is the sheet a human signs, and the
+  material is the fact an operator re-checks against the offcut in hand — the fact the file name
+  already carries (`wk_uv_all_job.pdf`) at exactly the surface where it is easiest to miss: a job
+  that mixes stocks, or a jobset plate carrying jobs cut from different materials.
+
+  ```text
+  Material Demo (plate 1, wk)              ← the wk sheet
+  Material Demo (plate 2, wk(uv))          ← the UV sheet, same job
+  Member (plate 1, wk, sheet shared with Alpha, Beta) -- tool options: VS 0.5 (borders/holes)
+  ```
+
+  - **Titles only** — the PLT, the file names and the engraving are untouched, and the composite
+    `<job_id>_proof.jpeg` panels already captioned the stock (`plate 1 · 12.0 x 8.0 in · wk(uv)`)
+  - **The plate clause stays one group**: the stock sits beside the plate number, the jobs sharing
+    the sheet follow it, and the tool-option note stays outside the parentheses
+  - **A plate with no declared `material` names none** — `My Job (plate 1)` is byte-identical to
+    yesterday's title, so every material-agnostic job's proofs are unchanged
+  - **Every combined proof gets it**: the whole-sheet `all_*` proofs of a normal run, a jobset's
+    per-member proofs of a shared sheet, and the opt-in `--default-color-plots` sheets. The
+    per-cutter previews already carried the sanitized material tag from the file name
+    (`My Job [wk_uv] (0.030 cutter)`)
+  - Pins: `tests/test_plotter_titles.py::TestCombinedProofTitle` (the format, the empty-material
+    fallback, the drawn width of the longest real string on a small figure),
+    `tests/test_phase3_export.py::TestProofTitleMaterial` (a mixed-stock job end to end, an
+    unstocked plate, the default plots)
+
 * **generate:** `tool_options` can be declared on a **single content line**, and the strokes it
   changes engrave in **a file of their own**. The job that used to need a second spec: one label
   carries a 0.25in engraving run that must cut slower than the text around it — same cutter, same

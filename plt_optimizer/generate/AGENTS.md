@@ -191,7 +191,10 @@ layer where `_JOB_LAYER_FIELDS` includes it; exceptions are named inline.
   or the emitted PLT. `JobSpec.material_weight_for_plate(plate_id)` is the accessor.
 - `material` - free-form stock name (trimmed, case-insensitive); labels sharing a material pack together
   and a plate never mixes materials. job → label, job → plate (an explicit plate value wins) →
-  [`packing/AGENTS.md`](packing/AGENTS.md) "Material-Aware Grouping".
+  [`packing/AGENTS.md`](packing/AGENTS.md) "Material-Aware Grouping". The stock also names itself on
+  every proof of its sheets: the file-name tag (`wk(uv)` → `wk_uv`), the proof-panel caption
+  (`plate 1 · 12.0 x 8.0 in · wk(uv)`) and the `all_*` proof title
+  (`My Job (plate 2, wk(uv))`) → §Colored Combined PDF Previews.
 - Relief engraving knobs, all **job → plate → label, never text lines** (parity; labels render before
   packing): `relief_engraving` (false) · `relief_engraving_quality` (`"medium"`; the preset ladder) ·
   `relief_engraving_cutters` (exact-width bypass list, replaces the preset) ·
@@ -1419,6 +1422,16 @@ background color on the (light grey, configurable) proof page. Only the combined
 the per-cutter `_txt_`/`_bh_` PDFs and the `*_default.pdf` diagnostics keep the historical black ink
 on white.
 
+- **The title names the stock**: `_combined_title` writes `"<job> (plate N, <material>)"` - the
+  material INSIDE the plate parentheses, because it qualifies the SHEET a human signs, not the job
+  (a jobset sheet mixes stocks, and the file name's tag is the one fact easy to miss at the plotter).
+  The neighbours and the tool-option note keep their places around it:
+  `Member (plate 1, wk, sheet shared with Alpha, Beta) -- tool options: VS 0.5 (borders/holes)`. A
+  plate with no `material` names none, keeping the historical `"<job> (plate N)"` byte for byte.
+  Source: `PerCutterExport.material_by_plate` - the same map behind the file-name prefix and the
+  panel captions - passed at every combined-title site (`_write_simple_plots`: the whole-sheet
+  proofs and a jobset's per-member proofs; `write_default_plots`: the opt-in `*_default.pdf`s).
+  Titles never overflow: `set_title_fitted` shrinks them to the axes → §Physical stroke rendering.
 - **Page background**: the config `preview_background_color` (hex `#RGB`/`#RRGGBB`, validated by a
   `JobDefaults` field validator via `normalize_preview_background_color`, code default
   `DEFAULT_PREVIEW_BACKGROUND_COLOR`) colors the combined proof's figure + axes
