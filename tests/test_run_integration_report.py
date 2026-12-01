@@ -541,9 +541,14 @@ class TestJobsetModeArgs:
     selects, which files a directory sweep takes, when the runner refuses) and
     the plot switch that the whole suite needs on a machine where the PDF
     backend aborts the process.
+
+    The set is read from ``tests_deps/job_sets/`` — a byte-identical copy of
+    the documented demo set in ``examples/job_specs/job_sets/`` (which stays
+    there for the README and ``docs/INTEGRATION_TESTING.md`` to point at), so
+    tweaking a sample cannot redden these tests.
     """
 
-    SET_DIR = REPO_ROOT / "examples" / "job_specs" / "job_sets"
+    SET_DIR = REPO_ROOT / "tests_deps" / "job_sets"
 
     @pytest.fixture()
     def set_files(self, tmp_path: Path) -> Path:
