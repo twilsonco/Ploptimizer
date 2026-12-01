@@ -1,0 +1,12 @@
+job:
+  name: Sunwest SW1463
+  material: kw
+  layout: columns-simple
+  replacement_text_file: 2026-11-30 sunwest SW1463.txt
+  width: 3.0
+  height: 1.0
+  text_height: 0.75
+  font: helv1
+  cutter_size: 0.060
+  holes:
+    - location: sides
