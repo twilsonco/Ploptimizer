@@ -135,13 +135,6 @@
   - This will *fully replace* the current kerning system; all of the current kerning parameters will be removed. The cleanup of the old kerning system will be a separate task to ensure a smooth transition and avoid breaking existing functionality.
   - Because the current kerning system will be removed, do not utilize any of its existing parameters for the new system.
   - Any new parameters should cascade job -> plate -> label -> line, and have defaults in `job-config.json`.
-- [x] Add new item type for `content` lists: `toolpath` that points to a plt file that will be included in the job. e.g. `- toolpath: "path/to/file.plt"` (shipped; see `docs/DONE.md`)
-  - We can currently specify `text` items, where each text item is on its own line on the label.
-  - The new `toolpath` item type will allow us to include pre-existing plt files as part of the job, rather than generating text items line by line. The specified plt file will be read in an parsed, so that it can be transformed and used in the label in which it's specified.
-  - Transforms will include rotation, and scaling, allowing the included plt content to be positioned and sized appropriately within the label.
-    - Translation is not necessary because it will always come on the "next line" from the previous content, and so only h alignment need be specified if different from that of the label.
-    - `scale` will be an optional float >= 0.01, with a default value of 1.0 if not specified meaning no scaling will be applied. Values less than 1.0 will shrink the content, and values greater than 1.0 will enlarge it.
-    - `rotation` will be an optional float in (-360.0, 360.0), representing the rotation angle in degrees, with a default value of 0.0 if not specified meaning no rotation will be applied. Positive values will rotate the content clockwise, and negative values will rotate it counterclockwise.
 - [ ] Add new standalone html markdown support for including a toolpath. Is standalone like the `<space>` tag, and will allow to define all the toolpath properties inside the tag, e.g. `<toolpath="path/to/file.plt" scale=1.0 rotation=0.0>`. Will allow toolpaths to be included inline.
 - [ ] Add new item type for `content` lists: `shape` that allows the user to define a geometric shape to be included in the job. e.g. `- shape: rectangle`
   - The main `shape` field will be enum type, one of `rectangle`, `square`, `circle`, `ellipse`, `h-line`, `star`, `polygon`.
@@ -153,42 +146,7 @@
   - The image will be transformed into a relief (filled) toolpath with one or more connected components. The image must therefore have edge-detection applied, and have a uniform background color to distinguish the foreground from the background.
   - This will be a large and potentially complex operation, as it involves image processing, edge detection, and conversion to a toolpath. Development will need to take place in multiple phases in order to ensure correctness and efficiency.
 - [ ] Add material to job proof title (in parentheses next to plate name)
-- [x] Bill a tool-option split file at ITS rate in `usage.time` (shipped; see `docs/DONE.md`). A content line (or label) that
-  declares its own `tool_options` engraves in a text file of its own -- e.g. a plate's `60_txt_job.plt`
-  at the plate's `VS1.50` beside its `60_txt_2_job.plt` at `VS0.80` -- and `usage.time` times EVERY
-  text file of the plate at the plate's text rate, so the split file's minutes are computed at the
-  wrong speed. Rates are resolved per *(plate, layer)*, never per file: `_distance_usage`
-  (`usage_stats.py:2586-2594`) takes `layer = PLT_TYPE_BY_KIND[stem.kind]` then
-  `rates_by_plate[(plate_number, layer)]` -> `rates_by_layer[layer]`, and both maps are built from
-  **plate** blocks in `build_usage_stats` (`:2980-2995`) via
-  `_build_layer_rates(job_spec, job_config, plt_type, overrides=plate_block)`.
-  - The data is already there: `PerCutterExport.file_tool_options` maps each written `Path` to the
-    normalized block its header was written with. `build_usage_stats` does NOT take it today -- add a
-    `file_tool_options` parameter and pass it from `cli/generate.py` (next to the existing
-    `plate_tool_options=export.tool_options_by_plate`) and from `scripts/run_integration_test.py`,
-    which builds usage stats separately.
-  - Key the new rates by the block's `tool_options_signature`, not by path: build
-    `rates_by_signature: Dict[Tuple[str, str], _LayerRates]` (signature, `plt_type`) beside
-    `rates_by_plate_layer`, and in `_distance_usage` prefer
-    `rates_by_signature[(signature, layer)]` for a file that declares a block, falling back to the
-    existing `(plate, layer)` then job-level rates. Signature-keying makes files that declare the
-    same block share one entry (and one `params` dict) instead of one per file.
-  - **Class targeting is the semantics, not "the file's values":** a block is per cutter class, so a
-    `{borders_holes: 0.5}` plate block changes the *bh* file's rate and leaves the text file at the
-    text default. `_build_layer_rates(..., plt_type=...)` already picks the right class -- pass the
-    file's own `layer`, never the block's raw numbers.
-  - `usage.time` must stay auditable: a file timed at a rate that appears in neither `model` nor
-    `model_by_plate` is unauditable. Add `model_by_file` listing the rate model of every file whose
-    rates differ from its plate's (same `params` shape, keyed by path), so each row's seconds can be
-    reproduced from a printed model.
-  - Invariants to pin with tests (extend `tests/test_usage_stats.py`, which already builds a real
-    export through a helper, and read defaults from `job-config.json` -- never pin 1.5/0.8):
-    a plate with two text files at two speeds bills each at its own (`seconds == distance x rate`
-    per file, and the two files' `seconds/distance` differ); `time.total` still equals the sum of
-    `by_operation`, `by_cutter`, `by_material`, `by_plate` and `by_label`; a block that resolves no
-    `cutting_velocity` must not drop the whole `time` block (keep
-    `files_with_rates == measured -> available`); a jobset member report measures the same files as
-    the batch, so it takes per-file rates from the same map.
+
 - [ ] In the generation pipeline, I want all float parameters in the job schema to also accept math expressions (e.g. `5/16`, `sqrt(2)/2`, `sin(pi/4)`) instead of just literal floats.
 - [ ] Overwrite old pdf and generation report directories, and add new generation and `run_integration_test.py` cli args (to accompany `--keep-old-plt-dir`) in order to keep the old dirs.
 - [ ] When a `toolpath` content line is specified in a label, as a pre-pass we should do a "full" optimization of the imported toolpath (i.e. no chunks; optimize all strokes). Then the optimized toolpath can be used in the subsequent generation steps.
@@ -216,7 +174,7 @@
     cutter across 0.0025in of material.)
     Measured on the shipped
     fixtures: `dino_word_sample.plt` 855.022in -> 58.884in of rapid travel (93.1%, 149 strokes ->
-    148) and `toolpath_logo.plt` 4.244in -> 2.857in (32.7%). Each pass logs one INFO line in the
+    1)   and `toolpath_logo.plt` 4.244in -> 2.857in (32.7%). Each pass logs one INFO line in the
     `[Sweep phase]` shape and the job's aggregate is the top-level `toolpath_optimization`
     block of `generation_report/report.json` (totals + `items_detail`, absent for a job that
     imported no toolpath), with the per-label view on
@@ -225,15 +183,4 @@
     invariance, travel never regresses, geometry preserved within 1e-6in on real fixtures, a
     degenerate zero-length stroke is routed and still engraved, a 100-stroke import stays under
     1.0s, a second pass is a no-op, the 0.005in fixture pins 0.010in).
-- [x] Add a new optional float job spec parameter, `label_spacing` to control the spacing between labels on the generated layout. (shipped 2026-11-30; see `docs/DONE.md` — rect packs run in an inflated frame so neighbour gaps are exactly the value and the outermost labels sit half of it inside the plate's clearance rectangle; round labels take it as a floor on the border kerf; a pool of plates, and a jobset's shared sheets, pack at the largest declaration and the divergence is logged.) It cascades job -> plate, ≥ 0.0 with a default of 0.0 (inches) in job-config.json. This spacing at least affects `type: rect` layouts (and if it's not too much work, it should also apply to `type: round` layouts as well. Otherwise, if specified for a `type: round` job, then it should throw an error.). The spacing will apply in the x and y directions. Need to consider what the behavior should be with jobsets whose members have different `label_spacing` values.
 - [ ] Check what happens if a jobset contains members with different `type` values (e.g., some `rect` and some `round`). Ensure that the layout generation handles this scenario correctly, either by applying the appropriate spacing rules for each type or by throwing an error if incompatible types are mixed.
-- [ ] Move every test input out of `examples/` into `tests_deps/`, then enforce the rule with a test. The rule is already written down (root `AGENTS.md:40`: "Any file read by a unit test must live in `tests_deps/` ... never in `examples/` or its subdirectories ... `examples/` remains user-facing sample material that is safe to tweak") but seven places break it, so editing sample material turns CI red. That is not hypothetical: editing three lines of `examples/job_specs/2026-07-22 sunwest.yaml` on 2026-11-30 reddened `tests/test_job_spec_skills.py::TestGeneratedArtifacts::test_check_mode_clean`, because a *generated* skill file is byte-mirrored from that operator sample. Fix the sites by category, worst first:
-  - **Byte-mirror (the one that broke).** `docs/schema/generate_skills.py` declares 13 recipes with `source="..."` (lines 1515-1622), documented at `:1641` as "Filename under `examples/job_specs/`" — `S.yaml`, `S-compressed.yaml`, `lists_demo.yaml`, `replacement_job.yaml`, `round_labels_demo.yaml`, `rounded_rect_demo.yaml`, `descender_adjust_demo.yaml`, `2026-10-06 seer.yaml`, `2026-10-30 CES vons 1735.yaml`, `2026-10-06 seer wk-uv.yaml`, `2026-10-15 coolsys round tags target 910.yaml`, `2026-07-22 sunwest.yaml`, `2026-10-07 coolsys 1 big label sc.yaml`. Each renders a `docs/skills/engraving-jobs/recipes/examples/*.yaml` mirror and `test_check_mode_clean` (`tests/test_job_spec_skills.py:216`) compares the mirror to the live sample. Copy the 13 specs into `tests_deps/` (e.g. `tests_deps/recipe_sources/`) as frozen fixtures and point `source=` at the fixture; `examples/job_specs/` keeps the operator-facing copy it has today. The generated recipes' frontmatter `source:` value changes, so regenerate: `python docs/schema/generate_ai_docs.py && python docs/schema/generate_skills.py`, then `--check`.
-  - **Named-file copies.** `tests/test_run_integration_report.py:546` (`SET_DIR`) plus its `set_files` fixture copy `examples/job_specs/job_sets/jobset example.yaml`, `... A.yaml`, `... B.yaml` into tmp_path, so renaming any one of the three breaks the suite. Move them to `tests_deps/job_sets/`.
-  - **The device-scale proof (highest stakes).** `tests/test_units.py:27` sets `REFERENCE_GRID = REPO_ROOT / "examples" / "test_rect_grid13sheet0.txt"` — the sheet that proves the 1016 units/inch plotter scale, cited by path in root `AGENTS.md` §4. A device-scale proof must not live in a mutable sample. Copy to `tests_deps/` and update the path in the same commit, *and* the sentence that cites it in root `AGENTS.md` §4 (grep `test_rect_grid13sheet0` across `docs/` for the rest).
-  - **Corpus sweep.** `tests/test_build_pipeline_pdf.py:349-350` globs `examples/job_specs/*.yaml` and `*.txt` into the glyph-coverage corpus, so which glyphs the handbook is proven to render depends on mutable content. Build the corpus from `docs/` and `tests_deps/` instead.
-  - **Deliberate sample validators: keep, label, harden.** `tests/test_job_spec_docs.py:286` and `tests/test_validate_job_spec.py:330` glob every `examples/job_specs/*.yaml` and assert each one parses and conforms to the committed JSON Schema. That is the one legitimate use of `examples/` in a test — the shipped samples are the subject under test, and tweaking a sample cannot redden them. Keep both, state that in their docstrings ("smoke test over user-facing samples: assert self-consistency, never byte equality with a generated artifact"), and make them skip cleanly when the directory is missing or empty so *deleting* a sample is not a failure either.
-  - **Not a dependency — do not "fix".** `tests/test_layout.py:418` only *names* `examples/job_specs/2026-11-18 air controls.yaml` in a docstring; the test builds its labels in code.
-  - **Then enforce it, because a written rule did not hold.** Add a test that fails when any file under `tests/` references a path under `examples/` (a source scan for `"examples"` / `examples/` is enough), with an explicit allowlist carrying only the two sample validators and the reason for each. Without the gate this becomes eight sites again.
-  - `tests_deps/` is frozen (`tests/AGENTS.md`): this change ADDS fixtures, which is the sanctioned direction — do not move, rename, or edit what is already there.
-  - Verification: the full suite exits 0, and the regression proof this item exists to make possible — edit one line of any `examples/job_specs/*.yaml`, run the full suite, and require it to stay green (today that edit reddens `test_check_mode_clean`).

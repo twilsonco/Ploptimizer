@@ -60,7 +60,8 @@ and the Hermes skill tree live under `docs/skills/engraving-jobs/`:
   install hints) and their `--job-config`/`--tools`/`--config` defaults are
   CWD-relative like `generate`, so the skill's copies run from an install dir),
   generated
-  `recipes/` (complete runnable specs from `examples/job_specs/`,
+  `recipes/` (complete runnable specs mirrored byte-identically from the
+  frozen fixtures in `tests_deps/job_specs/`,
   `parse_yaml`-validated, with each spec's replacement data files copied
   beside it), and `engraving-job-complete-reference/` - the
   exhaustive-reference skill whose `references/` directory holds

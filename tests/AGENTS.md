@@ -11,8 +11,23 @@ autonomously after modifying the codebase.
   CLI, UI, and integration coverage. `pytest` + `pytest-cov`.
 - **Fixtures live in `tests_deps/` (frozen)** - see its README. Never move,
   rename, or edit fixture contents unless deliberately updating the fixtures
-  together with the tests that pin them. `examples/` is user-facing sample
-  material, never read by unit tests.
+  together with the tests that pin them. Adding fixtures is the sanctioned
+  direction.
+- **`examples/` is user-facing sample material and no test may read it** -
+  enforced by `tests/test_no_examples_fixtures.py`, which scans every `.py`/`.md`
+  under `tests/` for the token `examples`. A new reference needs an `Allowed`
+  entry carrying a reason; the sanctioned categories are the two sample smoke
+  validators (`test_job_spec_docs.py`, `test_validate_job_spec.py` - self-consistency
+  of the shipped samples, never byte equality with a generated artifact, skipping
+  when the directory is missing/empty), tests that feed a real spec to a
+  failure-path test as VALID input, and prose that only names a sample. The same
+  test pins that the skill generator reads its recipes from `tests_deps/job_specs/`
+  and that every shipped mirror equals its fixture.
+- **Fixtures copied from `examples/` are byte copies** (`tests_deps/job_specs/`,
+  `tests_deps/job_sets/`, `tests_deps/test_rect_grid13sheet0.plt`). The sample
+  copy stays in `examples/` whenever docs/README point at it, and the copies are
+  allowed to drift from it - the fixture is the test's source of truth, never the
+  sample.
 - Feature fixtures follow the `tests_deps/<feature>_job.yaml` pattern, pinned
   by a `Test<Feature>DemoExample` export test in
   `test_phase3_export.py` (the component AGENTS.md files list the exact pins).
