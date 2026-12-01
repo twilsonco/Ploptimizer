@@ -14,11 +14,14 @@ directory of skill directories:
   ``references/semantics.md`` is CURATED prose that this script links to
   and validates but NEVER overwrites (it seeds a stub only when missing,
   so the production agent's in-place edits survive regeneration).
-- ``recipes/``                 complete runnable example specs, copied
-  from ``examples/job_specs/`` and validated through ``parse_yaml``,
-  together with every replacement-data file each spec references (the
-  skill body names the files; the YAML is not embedded, keeping the body
-  under the Hermes size cap).
+- ``recipes/``                 complete runnable example specs, mirrored
+  byte-identically from the frozen fixtures in ``tests_deps/job_specs/``
+  and validated through ``parse_yaml``, together with every
+  replacement-data file each spec references (the skill body names the
+  files; the YAML is not embedded, keeping the body under the Hermes size
+  cap). The operator-facing copies in ``examples/job_specs/`` stay the
+  documented samples; they are deliberately NOT an input here, because
+  sample material is safe to tweak and must never redden the suite.
 - ``validating-jobs/scripts/`` the pre-flight validation helpers, copied
   byte-for-byte from the repo ``scripts/`` directory (the source of truth) and
   made executable, so the installed skill carries the executables its
@@ -82,7 +85,11 @@ REFERENCE_SKILL_REFERENCES = REFERENCE_SKILL_DIR / "references"
 #: Relative link from any sibling skill's SKILL.md into the reference skill.
 REFERENCE_SKILL_LINK = f"../{REFERENCE_SKILL_DIR.name}/references/"
 JOB_SPEC_SCHEMA_JSON = REFERENCE_SKILL_REFERENCES / "job_spec.schema.json"
-EXAMPLE_SPECS_DIR = REPO_ROOT / "examples" / "job_specs"
+#: Frozen job-spec fixtures backing the recipes. The fixture — never the
+#: operator-facing sample under ``examples/job_specs/`` — is the source of
+#: truth: sample material is safe to tweak (root ``AGENTS.md``), so a recipe
+#: mirrored from a sample turns a sample edit into a CI failure.
+RECIPE_SOURCE_DIR = REPO_ROOT / "tests_deps" / "job_specs"
 #: The hand-written validation skill (not a theme: it documents tooling).
 VALIDATING_SKILL_DIR = CATEGORY_DIR / "validating-jobs"
 #: Skill-local executables mirroring the repo ``scripts/`` source of truth.
@@ -183,10 +190,67 @@ class Theme:
 
 
 @dataclass(frozen=True)
+class JobSpecSource:
+    """A recipe's job-spec fixture, pinned to a path under the fixture root.
+
+    The path is carried by the type on purpose: a registry entry cannot be
+    joined onto a mutable sample directory, so the coupling this replaces (a
+    bare filename string joined onto the sample directory at three call
+    sites) cannot come back.
+
+    Attributes:
+        path: Absolute path to the frozen fixture.
+    """
+
+    path: Path
+
+    @property
+    def name(self) -> str:
+        """Fixture basename, as named in the skill prose."""
+        return self.path.name
+
+
+def fixture_source(filename: str) -> JobSpecSource:
+    """Pin a recipe to a frozen fixture under :data:`RECIPE_SOURCE_DIR`.
+
+    Args:
+        filename: Fixture basename, spaces allowed (``"2026-10-06 seer.yaml"``).
+
+    Returns:
+        The pinned source.
+
+    Raises:
+        FileNotFoundError: No fixture of that name. A typo in the registry
+            fails at import, loudly, instead of surfacing as a mirror diff.
+    """
+    path = RECIPE_SOURCE_DIR / filename
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Recipe fixture {path.relative_to(REPO_ROOT)} does not exist; every "
+            "recipe source must be a frozen fixture under tests_deps/job_specs/. "
+            "Copy the sample in byte-identically — never point a recipe at examples/."
+        )
+    return JobSpecSource(path=path)
+
+
+def source_matches(source: JobSpecSource, artifact: Path) -> bool:
+    """True when ``artifact``'s bytes equal the fixture ``source`` pins.
+
+    Args:
+        source: The pinned recipe source.
+        artifact: A generated mirror (or copy) to compare against it.
+
+    Returns:
+        ``True`` when the artifact is byte-identical to the fixture.
+    """
+    return artifact.is_file() and artifact.read_bytes() == source.path.read_bytes()
+
+
+@dataclass(frozen=True)
 class Recipe:
     """One complete runnable example spec copied into the recipes skill."""
 
-    source: str
+    source: JobSpecSource
     title: str
     caption: str
     notes: Tuple[str, ...] = ()
@@ -1529,22 +1593,22 @@ THEMES: Tuple[Theme, ...] = (
 
 RECIPES: Tuple[Recipe, ...] = (
     Recipe(
-        source="S.yaml",
+        source=fixture_source("S.yaml"),
         title="Multi-line label, auto-sized",
         caption="A plain multi-line label — the baseline shape every spec grows from.",
     ),
     Recipe(
-        source="S-compressed.yaml",
+        source=fixture_source("S-compressed.yaml"),
         title="Compressed long text",
         caption="A `max_h_compress` budget squeezing a long line into the label width.",
     ),
     Recipe(
-        source="lists_demo.yaml",
+        source=fixture_source("lists_demo.yaml"),
         title="Bullet and enumerated lists",
         caption="`itemize` / `enumerate` blocks with counters and hanging indent.",
     ),
     Recipe(
-        source="replacement_job.yaml",
+        source=fixture_source("replacement_job.yaml"),
         title="Batch from a replacement file",
         caption=(
             "A job-level `replacement_text_file` batch (its data file ships "
@@ -1552,22 +1616,22 @@ RECIPES: Tuple[Recipe, ...] = (
         ),
     ),
     Recipe(
-        source="round_labels_demo.yaml",
+        source=fixture_source("round_labels_demo.yaml"),
         title="Round labels",
         caption="Circular label shapes with content fitted inside.",
     ),
     Recipe(
-        source="rounded_rect_demo.yaml",
+        source=fixture_source("rounded_rect_demo.yaml"),
         title="Rounded-rectangle labels",
         caption="`rounded_rectangle_fraction` corner rounding on rect labels.",
     ),
     Recipe(
-        source="descender_adjust_demo.yaml",
+        source=fixture_source("descender_adjust_demo.yaml"),
         title="Descender relief showcase",
         caption="Lines with g/j/p/q/y beside caps — the per-glyph relief in action.",
     ),
     Recipe(
-        source="2026-10-06 seer.yaml",
+        source=fixture_source("2026-10-06 seer.yaml"),
         title="Production multi-label job",
         caption=(
             "A real shop job: multiple labels, per-label content and sizing, each "
@@ -1580,7 +1644,7 @@ RECIPES: Tuple[Recipe, ...] = (
         ),
     ),
     Recipe(
-        source="2026-10-30 CES vons 1735.yaml",
+        source=fixture_source("2026-10-30 CES vons 1735.yaml"),
         title="Production job with material",
         caption=(
             "A real multi-size shop job: a job-level `material` tag on every output "
@@ -1594,7 +1658,7 @@ RECIPES: Tuple[Recipe, ...] = (
         ),
     ),
     Recipe(
-        source="2026-10-06 seer wk-uv.yaml",
+        source=fixture_source("2026-10-06 seer wk-uv.yaml"),
         title="Engraver tool options",
         caption=(
             "A production job setting `tool_options` (cutting velocity, spindle "
@@ -1608,7 +1672,7 @@ RECIPES: Tuple[Recipe, ...] = (
         ),
     ),
     Recipe(
-        source="2026-10-15 coolsys round tags target 910.yaml",
+        source=fixture_source("2026-10-15 coolsys round tags target 910.yaml"),
         title="Round tags with explicit cutter",
         caption=(
             "Small round tags: explicit `cutter_size`, a top mounting hole, "
@@ -1623,7 +1687,7 @@ RECIPES: Tuple[Recipe, ...] = (
         ),
     ),
     Recipe(
-        source="2026-07-22 sunwest.yaml",
+        source=fixture_source("2026-07-22 sunwest.yaml"),
         title="Simple grid layout",
         caption=(
             "A uniform-count job using `layout: columns-simple` (rectpack-free "
@@ -1636,7 +1700,7 @@ RECIPES: Tuple[Recipe, ...] = (
         ),
     ),
     Recipe(
-        source="2026-10-07 coolsys 1 big label sc.yaml",
+        source=fixture_source("2026-10-07 coolsys 1 big label sc.yaml"),
         title="Inline markup showcase",
         caption=(
             "One big placard driven by inline markup: fonts, italics, scaling and "
@@ -1651,28 +1715,29 @@ RECIPES: Tuple[Recipe, ...] = (
 )
 
 
-def recipe_slug(source: str) -> str:
+def recipe_slug(source: JobSpecSource) -> str:
     """Slugify a recipe source filename for the examples/ dir.
 
     Args:
-        source: Filename under ``examples/job_specs/``.
+        source: The pinned fixture (the destination keeps the sample's own
+            name, so the skill prose is unchanged by the fixture move).
 
     Returns:
         Lowercased name with each run of whitespace replaced by one hyphen.
     """
-    return re.sub(r"\s+", "-", source.strip())
+    return re.sub(r"\s+", "-", source.name.strip())
 
 
-def _recipe_data_refs(source: str) -> List[str]:
+def _recipe_data_refs(source: JobSpecSource) -> List[str]:
     """Every ``replacement_text_file`` ref in a recipe (existing or missing).
 
     Args:
-        source: Filename under ``examples/job_specs/``.
+        source: The pinned fixture.
 
     Returns:
         Sorted ref strings as written in the spec.
     """
-    path = EXAMPLE_SPECS_DIR / source
+    path = source.path
     if not path.exists():
         return []
     try:
@@ -1696,7 +1761,7 @@ def _recipe_data_refs(source: str) -> List[str]:
     return sorted(found)
 
 
-def recipe_data_files(source: str) -> List[str]:
+def recipe_data_files(source: JobSpecSource) -> List[str]:
     """List the replacement-data files a recipe references (shippable ones).
 
     Every ``replacement_text_file`` value at any tier of the spec (job,
@@ -1705,21 +1770,22 @@ def recipe_data_files(source: str) -> List[str]:
     so the recipe runs from the installed skill.
 
     Args:
-        source: Filename under ``examples/job_specs/``.
+        source: The pinned fixture.
 
     Returns:
-        Sorted basenames that exist under ``examples/job_specs/`` (missing
-        ones are reported by :func:`recipe_problems`).
+        Sorted basenames that exist beside the fixture (missing ones are
+        reported by :func:`recipe_problems`).
     """
-    return [ref for ref in _recipe_data_refs(source) if (EXAMPLE_SPECS_DIR / ref).is_file()]
+    spec_dir = source.path.parent
+    return [ref for ref in _recipe_data_refs(source) if (spec_dir / ref).is_file()]
 
 
 def recipe_problems() -> List[str]:
     """Validate that every recipe source parses through ``parse_yaml``.
 
     Also flags every ``replacement_text_file`` a recipe references whose
-    data file is missing under ``examples/job_specs/`` (it could not be
-    mirrored into the skill).
+    data file is missing beside the fixture (it could not be mirrored into
+    the skill).
 
     Returns:
         Human-readable problems (empty when every recipe parses).
@@ -1728,17 +1794,18 @@ def recipe_problems() -> List[str]:
 
     problems: List[str] = []
     for recipe in RECIPES:
-        path = EXAMPLE_SPECS_DIR / recipe.source
+        path = recipe.source.path
+        name = recipe.source.name
         if not path.exists():
-            problems.append(f"{recipe.source}: missing under examples/job_specs/")
+            problems.append(f"{name}: missing under tests_deps/job_specs/")
             continue
         try:
             parse_yaml(path)
         except (ValueError, FileNotFoundError) as exc:
-            problems.append(f"{recipe.source}: parse_yaml failed: {exc}")
+            problems.append(f"{name}: parse_yaml failed: {exc}")
         for ref in _recipe_data_refs(recipe.source):
-            if not (EXAMPLE_SPECS_DIR / ref).is_file():
-                problems.append(f"{recipe.source}: data file `{ref}` missing")
+            if not (path.parent / ref).is_file():
+                problems.append(f"{name}: data file `{ref}` missing")
     return problems
 
 
@@ -2291,8 +2358,9 @@ def semantics_stub(theme_title: str) -> str:
 def render_recipes_skill_md() -> str:
     """Render ``recipes/SKILL.md`` (complete runnable examples).
 
-    Recipes are shipped as files under ``examples/`` (YAML + every
-    replacement-data file they reference) and named here with a caption and
+    Recipes are shipped as files under the skill's ``examples/`` (YAML +
+    every replacement-data file they reference), mirrored from the frozen
+    fixtures in ``tests_deps/job_specs/``, and named here with a caption and
     per-recipe notes; the full YAML is NOT embedded (the body must stay
     under the Hermes soft cap as the registry grows).
 
@@ -2314,8 +2382,9 @@ def render_recipes_skill_md() -> str:
         "- Learning how the fields combine in a real, validated spec.\n"
     )
     parts.append(
-        "Every recipe is copied verbatim from `examples/job_specs/` in the tool "
-        "repository and re-validated through `parse_yaml` on every regeneration. "
+        "Every recipe is mirrored verbatim from a frozen fixture in "
+        "`tests_deps/job_specs/` in the tool repository and re-validated "
+        "through `parse_yaml` on every regeneration. "
         "The files live in `examples/` beside this skill, and each recipe's "
         "replacement data files (where it uses any) ship beside it in the same "
         "directory — a recipe runs with only its `examples/` directory. Paths "
@@ -2666,33 +2735,35 @@ def write_all(plan: Dict[Path, str]) -> int:
             changed += 1
     examples_dir = CATEGORY_DIR / "recipes" / "examples"
     examples_dir.mkdir(parents=True, exist_ok=True)
-    for src, dst_name in recipe_copy_plan():
-        shutil.copyfile(EXAMPLE_SPECS_DIR / src, examples_dir / dst_name)
+    for src_file, dst_name in recipe_copy_plan():
+        shutil.copyfile(src_file, examples_dir / dst_name)
     copy_skill_scripts()
     return changed
 
 
-def recipe_copy_plan() -> List[Tuple[str, str]]:
-    """Pairs of (source basename under examples/job_specs/, destination name).
+def recipe_copy_plan() -> List[Tuple[Path, str]]:
+    """Pairs of (frozen fixture file, destination name) for the recipes skill.
 
     Every recipe YAML plus every replacement-data file it references is
-    mirrored byte-identically into ``recipes/examples/`` (data files keep
-    their exact names — the specs reference them by basename relative to
-    the YAML).
+    mirrored byte-identically into ``recipes/examples/`` from
+    :data:`RECIPE_SOURCE_DIR` (data files keep their exact names — the specs
+    reference them by basename relative to the YAML).
 
     Returns:
-        Ordered list of (source, destination) pairs (stable, deduplicated).
+        Ordered list of (source file, destination) pairs (stable,
+        deduplicated).
     """
-    pairs: List[Tuple[str, str]] = []
-    seen: Set[str] = set()
+    pairs: List[Tuple[Path, str]] = []
+    seen: Set[Path] = set()
     for recipe in RECIPES:
-        if recipe.source not in seen:
-            seen.add(recipe.source)
-            pairs.append((recipe.source, recipe_slug(recipe.source)))
+        if recipe.source.path not in seen:
+            seen.add(recipe.source.path)
+            pairs.append((recipe.source.path, recipe_slug(recipe.source)))
         for ref in recipe_data_files(recipe.source):
-            if ref not in seen:
-                seen.add(ref)
-                pairs.append((ref, ref))
+            data_file = recipe.source.path.parent / ref
+            if data_file not in seen:
+                seen.add(data_file)
+                pairs.append((data_file, ref))
     return pairs
 
 
@@ -2748,10 +2819,9 @@ def check_all(plan: Dict[Path, str]) -> List[Path]:
             content
         ):
             stale.append(path)
-    for recipe_src, dst_name in recipe_copy_plan():
-        src_file = EXAMPLE_SPECS_DIR / recipe_src
+    for src_file, dst_name in recipe_copy_plan():
         dst = CATEGORY_DIR / "recipes" / "examples" / dst_name
-        if not dst.exists() or dst.read_bytes() != src_file.read_bytes():
+        if not dst.is_file() or dst.read_bytes() != src_file.read_bytes():
             stale.append(dst)
     for name in SKILL_SCRIPT_SOURCES:
         src = REPO_ROOT / "scripts" / name

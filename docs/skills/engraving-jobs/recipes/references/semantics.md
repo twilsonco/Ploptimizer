@@ -53,10 +53,15 @@ about **choosing** one and **adapting** it safely.
 
 ## Extending the set
 
-The recipe list is curated in `docs/schema/generate_skills.py` (`RECIPES`);
-a new `examples/job_specs/*.yaml` becomes a recipe by adding one registry
-entry — the generator copies the YAML **and every `replacement_text_file`
-it references** into `examples/`, names them in `SKILL.md`, and the test
-suite re-validates everything through `parse_yaml` on every run. Keep the
+The recipe list is curated in `docs/schema/generate_skills.py` (`RECIPES`).
+A recipe is pinned to a frozen fixture under `tests_deps/job_specs/`, not to
+a live sample: adding one means copying the spec **byte-identically** into
+that fixture directory (root `AGENTS.md`: a unit test's input lives in
+`tests_deps/`, never in `examples/`) and adding one registry entry — the
+generator mirrors the YAML **and every `replacement_text_file` it
+references** into `examples/`, names them in `SKILL.md`, and the test suite
+re-validates everything through `parse_yaml` on every run. The operator-facing
+copy stays in `examples/job_specs/` for the samples gallery and the sample
+smoke tests, and editing it no longer touches the shipped recipes. Keep the
 per-recipe `notes` short: the SKILL.md body must stay under the Hermes
 soft cap, so recipe YAMLs are shipped as files, never embedded.

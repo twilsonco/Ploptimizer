@@ -15,7 +15,7 @@ metadata:
 - Starting a new job: pick the closest shape below, open its file, copy and adapt.
 - Learning how the fields combine in a real, validated spec.
 
-Every recipe is copied verbatim from `examples/job_specs/` in the tool repository and re-validated through `parse_yaml` on every regeneration. The files live in `examples/` beside this skill, and each recipe's replacement data files (where it uses any) ship beside it in the same directory — a recipe runs with only its `examples/` directory. Paths inside a spec resolve relative to the YAML file, so keep data files next to the copy you run.
+Every recipe is mirrored verbatim from a frozen fixture in `tests_deps/job_specs/` in the tool repository and re-validated through `parse_yaml` on every regeneration. The files live in `examples/` beside this skill, and each recipe's replacement data files (where it uses any) ship beside it in the same directory — a recipe runs with only its `examples/` directory. Paths inside a spec resolve relative to the YAML file, so keep data files next to the copy you run.
 
 ## Multi-line label, auto-sized
 
