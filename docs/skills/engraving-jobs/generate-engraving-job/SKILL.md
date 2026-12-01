@@ -65,6 +65,8 @@ internally — you work only in inches.
    | `--fast-mode` | single travel strategy — faster, longer rapid travel |
    | `--no-plots` | skip PDF previews |
    | `--keep-old-plt-dir` | keep the sheets already in `plt/` (default: the directory is recreated, so it holds exactly this run's output) |
+   | `--keep-old-pdf-dir` | keep the proofs already in `pdf/` (same rule; a `--no-plots` run writes none and leaves them alone) |
+   | `--keep-old-report-dir` | keep the files already in `generation_report/` (default: cleared at the start of the run, so the report is this run's) |
    | `--default-plots` | also write rapid-travel diagnostic PDFs |
    | `-v`, `--verbose` | DEBUG logging |
 5. **Collect outputs** under the output directory:

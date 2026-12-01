@@ -480,7 +480,10 @@ uv run plt-optimizer generate tests_deps/test123_spec.yaml
 - `-o`, `--output` (default: the spec's parent directory): Receives `plt/` and `pdf/` subdirectories
 - `-v`, `--verbose`: DEBUG output
 - `--no-plots`: Skip simple-outline PDF previews (PLT files only)
-- `--keep-old-plt-dir`: Keep the previous run's sheets in `plt/`. Without it (the default) the directory is removed and recreated each run, so `plt/` holds exactly this run's output; `pdf/` and `generation_report/` are never cleared by either mode, only overwritten by name
+- `--keep-old-plt-dir`: Keep the previous run's sheets in `plt/`. Without it (the default) the directory is removed and recreated each run, so `plt/` holds exactly this run's output
+- `--keep-old-pdf-dir`: Keep the previous run's proofs in `pdf/` — same rule. A run with `--no-plots` writes no PDFs and leaves the existing `pdf/` untouched either way (clearing a directory the run will not refill destroys proofs for no benefit)
+- `--keep-old-report-dir`: Keep the previous run's files in `generation_report/`. Without it (the default) the report surface — the run's own and, for `--jobset`, every member's `<job_id>/generation_report/` — is cleared at the **start** of the run, so it is exactly this run's report, including the failure report of a run that blew up
+- The three switches are independent, and every clearing is best-effort: a locked file is a logged WARNING that reaches `report.json` `warnings[]`, never a failed run
 - `--default-plots`: Also write color-coded `*_default.pdf` diagnostic plots (off by default; slow)
 - `--tools` (default: `tools.json`): Cutter inventory JSON; ideal cutters are used if the file is missing
 

@@ -38,8 +38,17 @@ rapid-travel plots), `--keep-old-plt-dir` (keep the previous run's sheets: by de
 `plt/` directory is **removed and recreated** once this run's render, packing and relief have
 succeeded, so `plt/` holds exactly this run's output; the removal is best-effort - an
 `OSError` such as a sheet the plotter controller still holds open is a WARNING and the run
-continues. `pdf/` and `generation_report/` are never cleared by either mode, only overwritten
-by name), `--tools` (default `tools.json`; missing file → ideal
+continues), `--keep-old-pdf-dir` (same rule for the proofs in `pdf/`: wiped after the sheets
+are on disk, and skipped by a `--no-plots` run, which writes none and must not empty the proofs
+it cannot replace), `--keep-old-report-dir` (same rule for `generation_report/`, cleared at the
+**start** of the run because the report is written last - so the report surface is this run's,
+including a failure report, and never a stale success; a batch clears every member's
+`<job_id>/generation_report/` with it). The three switches are independent; every clearing is
+best-effort and reaches `report.json` `warnings[]`, all three are mirrored into `job.options`
+(`keep_old_plt_dir` / `keep_old_pdf_dir` / `keep_old_report_dir`). The housekeeping lives in
+`plt_optimizer/generate/output_dirs.py` (`reset_output_dir(..., tree="plt" | "pdf" | "report")`,
+with `reset_plt_dir` / `reset_pdf_dir` / `reset_report_dir` wrappers - import it, do not
+re-implement a wipe), `--tools` (default `tools.json`; missing file → ideal
 cutters), `--job-config` (default `job-config.json`; top-layer job defaults and
 the required-when-unconfigured gate, see
 [`../generate/AGENTS.md`](../generate/AGENTS.md)), `--fast-mode` (plate-space
@@ -141,8 +150,12 @@ run. Output: `plt/` + `pdf/` over `-o`, one full report pair per member under
 `OUT/<job_id>/generation_report/`, the batch's own `report.json`/`summary.txt`
 in `OUT/generation_report/`, and `OUT/generation_report/jobset.json` (the
 manifest: jobs, plates, files + sha256, gate findings). The one shared `plt/`
-directory follows the single-job rule: recreated once per batch run, unless
-`--keep-old-plt-dir`. The run's summary line
+and the one shared `pdf/` follow the single-job rule: recreated once per batch
+run, unless `--keep-old-plt-dir` / `--keep-old-pdf-dir`. The report surface is
+cleared at the start of the batch run (the run's own directory plus every
+member's), unless `--keep-old-report-dir` - `write_job_reports` clears each
+member's directory as it writes them, and never the batch's own (which is
+cleared at the start, so the per-job failure reports survive to be read). The run's summary line
 reads `Generated jobset '<name>': N PLT file(s), M PDF(s) … (reports: …)`.
 Failures: `JobSetError` (the gate — every member's conflict listed at once),
 `JobPreparationError` with the member in the stage tag

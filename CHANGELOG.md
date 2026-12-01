@@ -4,6 +4,32 @@
 
 ### Breaking Changes
 
+* **generate:** every run now **recreates its `pdf/` and `generation_report/` directories** as well — the rule that
+  already covered `plt/` now covers all three artifact trees, so a run's proofs and a run's report
+  are exactly that run's. A retired revision's proof is no longer left beside the current one to be
+  handed out as the picture of the job, and `generation_report/` is never the report of a job that
+  has since been renamed out of the set.
+  - **`--keep-old-pdf-dir` / `--keep-old-report-dir`** (CLI + `scripts/run_integration_test.py`)
+    restore the old overwrite-by-name behavior for those trees, alongside `--keep-old-plt-dir`; the
+    three switches are independent and all three are mirrored into `report.json` `job.options`
+  - **The report surface is cleared at the START of the run**, not at write time: the report is the
+    last thing a run writes, so clearing it first is what guarantees the report on disk is this
+    run's — including the failure report of a run that blew up on the way to the plotter, which is
+    the report an operator most needs to read. A jobset clears every member's
+    `<job_id>/generation_report/` with it
+  - **A plotless run leaves `pdf/` alone**: `--no-plots` writes no PDFs, so the wipe is skipped —
+    clearing a directory the run will not refill would destroy proofs for no benefit
+  - **Best-effort, like `plt/`**: a locked file is a logged WARNING naming the tree (it lands in
+    `report.json` `warnings[]`) and the run continues; a symlinked tree is never followed
+  - Plumbing: `plt_optimizer/generate/output_dirs.py` generalizes `reset_plt_dir` into
+    `reset_output_dir(..., tree="plt" | "pdf" | "report")` (+ `reset_pdf_dir` /
+    `reset_report_dir`); `export_per_cutter_plts` takes `clean_pdf_dir: bool = True`;
+    `write_job_reports` takes `clean_report_dir: bool = True`
+  - Pins: `tests/test_output_dirs.py::TestPerTreeHousekeeping`,
+    `tests/test_vectorize_phase3.py::TestPdfDirectoryCleanup`, `tests/test_cli.py` (the three flags
+    end to end), `tests/test_jobset_reports.py::TestMemberReportDirectoryCleanup`,
+    `tests/test_run_integration_report.py` (the runner plumbing)
+
 * **generate:** every run now **recreates its `plt/` output directory** — the previous run's sheets are
   removed once this run's render, packing and relief have succeeded, so what is in `plt/` is exactly
   what this run engraved. A label revised and re-run leaves no superseded sheet behind for the operator

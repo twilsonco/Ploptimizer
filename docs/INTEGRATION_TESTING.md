@@ -78,7 +78,7 @@ around the ones documented below
 cross-job gate with per-member preparation, the pool packing that names which
 jobs share each sheet, and the batch report surface.
 
-### Output directories (`plt/` is recreated each run)
+### Output directories (`plt/`, `pdf/` and `generation_report/` are recreated each run)
 
 Phase 3 removes and recreates the `plt/` directory (per spec under
 `test_output/integration_test/`, one shared directory in jobset mode) before
@@ -86,11 +86,24 @@ writing, so it contains exactly the sheets this run produced - a superseded
 revision of a label cannot be picked up at the plotter. The wipe is deferred to
 the export, i.e. it happens only once this run's render, packing and relief have
 succeeded, so a spec that fails leaves the previous run's sheets untouched.
-`pdf/` and `generation_report/` are never cleared - only same-named files are
-overwritten, so a renamed proof or a note copied in beside them survives.
 
-`--keep-old-plt-dir` (also accepted by `plt-optimizer generate`) keeps the
-previous sheets and goes back to overwriting `plt/` by name only. Clearing is
+`pdf/` follows the same rule, and for the same reason: a proof is the picture of
+the job you hand over, so a retired revision's proof is not left beside the
+current one. The wipe runs after the sheets are on disk, and a run with
+`--no-plots` skips it - clearing a directory the run will not refill would
+destroy proofs for no benefit.
+
+`generation_report/` is cleared at the **start** of the run (the runner clears
+it; the report writer runs at the end and must not wipe the per-job failure
+reports). The report is the last thing a run writes, so clearing it at the start
+is what makes the report on disk this run's - including the report of a run that
+failed on the way to the plotter - and never the report of a job that has since
+been renamed. In jobset mode every member's `<job_id>/generation_report/` is
+cleared with it.
+
+`--keep-old-plt-dir`, `--keep-old-pdf-dir` and `--keep-old-report-dir` (all three
+also accepted by `plt-optimizer generate`) keep the previous contents of that one
+tree and go back to overwriting by name only; they are independent. Clearing is
 best-effort: an `OSError` (a sheet the plotter controller still holds open, a
 read-only share) is reported as a warning and the run continues, writing what it
 can over the old files.

@@ -1223,14 +1223,22 @@ validator on `TextAttributes`).
 
 ### PLT emission, filenames & write-boundary reflow
 
-- **`plt/` is a recreated directory; every other output merges.** `export_per_cutter_plts`
-  takes `clean_plt_dir: bool = True`: the PLT directory (and every per-plate PLT directory)
-  is `rmtree`d and recreated *immediately before its first write*, i.e. after render, packing
-  and relief have succeeded, so a failed run leaves the previous sheets untouched and a
-  successful one leaves no superseded sheet at the plotter. `pdf/` and the report directory
-  are never cleared (overwrite by name only); the CLI's `--keep-old-plt-dir` clears the
-  switch (see `plt_optimizer/cli/AGENTS.md`). Clearing is **best-effort**: `OSError` (a sheet
-  the plotter controller still holds open, a read-only share) is a WARNING returned in
+- **The three artifact trees are recreated directories.** `export_per_cutter_plts`
+  takes `clean_plt_dir: bool = True` and `clean_pdf_dir: bool = True`: the PLT directory (and
+  every per-plate PLT directory) is `rmtree`d and recreated *immediately before its first
+  write*, i.e. after render, packing and relief have succeeded, so a failed run leaves the
+  previous sheets untouched and a successful one leaves no superseded sheet at the plotter;
+  the PDF directory is wiped *after the sheets are on disk* and before the proofs are written,
+  and **skipped entirely when `plots=False`** - a run that writes no PDFs must not empty the
+  proofs it cannot replace (pin: `tests/test_vectorize_phase3.py::TestPdfDirectoryCleanup`).
+  `generation_report/` is not this function's business: the CLI/runner clears the report
+  surface at the **start** of the run (`reset_report_dir(report_dir_for(output_dir), output_dir)`)
+  and a jobset's `write_job_reports(..., clean_report_dir: bool = True)` clears each member's
+  `<job_id>/generation_report/` as it writes them - never the batch's own directory, which
+  would delete the per-job failure reports written on the way there. The CLI's
+  `--keep-old-plt-dir` / `--keep-old-pdf-dir` / `--keep-old-report-dir` clear the three switches
+  independently (see `plt_optimizer/cli/AGENTS.md`). Clearing is **best-effort**: `OSError` (a
+  sheet the plotter controller still holds open, a read-only share) is a WARNING returned in
   `ExportRun.warnings`, never a raised error, because the toolpaths are already computed.
   Path decisions are separated from the filesystem: `_plan_output_dir` is pure (returns the
   PLT/PDF roots, refusing a pre-existing **file** where a directory is wanted, so

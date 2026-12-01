@@ -5,7 +5,8 @@
 ```bash
 plt-optimizer generate <spec.yaml> [-o OUT] [--job-config job-config.json]
                    [--tools tools.json] [--fast-mode] [--no-plots]
-                   [--keep-old-plt-dir] [--default-plots] [-v]
+                   [--keep-old-plt-dir] [--keep-old-pdf-dir]
+                   [--keep-old-report-dir] [--default-plots] [-v]
 ```
 
 - `<spec.yaml>` — the job spec (positional, required).
@@ -19,6 +20,9 @@ plt-optimizer generate <spec.yaml> [-o OUT] [--job-config job-config.json]
 - `--no-plots` — PLTs only, skip PDF previews.
 - `--keep-old-plt-dir` — keep the sheets already in `plt/` (by default the
   directory is recreated, see Outputs).
+- `--keep-old-pdf-dir` — keep the proofs already in `pdf/` (same rule).
+- `--keep-old-report-dir` — keep the files already in `generation_report/`
+  (same rule).
 - `--default-plots` — also write the rapid-travel diagnostic PDFs.
 - `-v/--verbose` — DEBUG logging.
 
@@ -73,16 +77,23 @@ message. Match the class (or the message prefix) and apply the fix:
   downsizes), compressions, descender relief, hole sweeps. Read it before
   blaming the geometry.
 
-**`plt/` is a recreated directory; every other output merges.** By default the
+**`plt/`, `pdf/` and `generation_report/` are recreated directories.** By default the
 `plt/` directory is removed and recreated once this run's render, packing and
 relief have succeeded, so the sheets in it are exactly this run's output: a label
 revised and re-run leaves no superseded sheet behind, and a run that fails leaves
-the last good sheets untouched. `pdf/` and `generation_report/` are never cleared
-— only same-named files are overwritten, so a proof you renamed beside them
-survives. `--keep-old-plt-dir` keeps the previous sheets too (overwrite by name
-only), which is the switch to reach for when re-running one label of a batch you
-have already partly engraved. Clearing is best-effort: a sheet the plotter
-controller still holds open is a WARNING and the run continues.
+the last good sheets untouched. `pdf/` follows the same rule — a proof is the
+picture of the job you hand over, so a retired revision's proof is not left beside
+the current one — wiped after the sheets are on disk, and skipped entirely by a
+`--no-plots` run, which writes no PDFs and would otherwise empty the proofs it
+cannot replace. `generation_report/` is cleared at the **start** of the run, so
+the report you read is this run's (including the failure report of a run that
+blew up) and never the report of a job that has since been renamed; in a batch
+every member's `<job_id>/generation_report/` is cleared with it.
+`--keep-old-plt-dir` / `--keep-old-pdf-dir` / `--keep-old-report-dir` keep the
+previous contents of that one tree (overwrite by name only) and are independent —
+the first is the switch to reach for when re-running one label of a batch you have
+already partly engraved. Clearing is best-effort: a sheet the plotter controller
+still holds open is a WARNING and the run continues.
 
 ## Determinism
 
