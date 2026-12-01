@@ -2185,6 +2185,103 @@ class TestRoundLabelPacking:
         assert centre_distance >= 2.0 + kerf - 1e-9
 
 
+class TestRoundLabelPlateBounds:
+    """Round labels are placed **on** the plate in every fill-order mode.
+
+    ``rows`` / ``rows-simple`` map to the ellipse packer's ``PREFER_HEIGHT``
+    scrap direction, where the scan walks the plate's height axis first. Binding
+    the axis BOUNDS to the scan roles (instead of to the plate) transposes the
+    plate -- x bounded by the plate's height, y by its width, each axis inset by
+    the other's half extent -- and engraved round labels off the material at
+    ``y = -1.9375`` on a 24x16 sheet.
+    """
+
+    @staticmethod
+    def _boxes(plates: list[PackedPlate]) -> list[tuple[str, float, float, float, float]]:
+        """Placed labels as ``(label_id, x_min, y_min, x_max, y_max)``, plate frame."""
+        return [
+            (packed.label_id, packed.x, packed.y, packed.x + packed.width, packed.y + packed.height)
+            for plate in plates
+            for packed in plate.labels
+        ]
+
+    @classmethod
+    def _assert_on_material(cls, plates: list[PackedPlate]) -> None:
+        """Fail with the offending box when a placed label leaves its plate."""
+        placed = cls._boxes(plates)
+        assert placed, "the fixture must place at least one label"
+        for plate in plates:
+            for packed in plate.labels:
+                box = (
+                    round(packed.x, 4),
+                    round(packed.y, 4),
+                    round(packed.x + packed.width, 4),
+                    round(packed.y + packed.height, 4),
+                )
+                assert packed.x >= -1e-9, f"{packed.label_id} hangs off the left edge: {box}"
+                assert packed.y >= -1e-9, f"{packed.label_id} hangs off the bottom edge: {box}"
+                assert packed.x + packed.width <= plate.width + 1e-9, (
+                    f"{packed.label_id} passes the right edge: {box} > plate {plate.width}"
+                )
+                assert packed.y + packed.height <= plate.height + 1e-9, (
+                    f"{packed.label_id} passes the top edge: {box} > plate {plate.height}"
+                )
+
+    @pytest.mark.parametrize("layout", list(LayoutMode))
+    def test_round_label_stays_on_the_material_in_every_layout(self, layout: LayoutMode) -> None:
+        plates = generate_layout(
+            [_make_round_label("wide", 6.0, 2.0)],
+            [PlateSpec(id="p0", width=24.0, height=16.0)],
+            layout=layout,
+        )
+        self._assert_on_material(plates)
+
+    @pytest.mark.parametrize("layout", list(LayoutMode))
+    def test_round_cohort_stays_on_the_material_in_every_layout(self, layout: LayoutMode) -> None:
+        plates = generate_layout(
+            [_make_round_label("c", 4.0, 2.0, count=6)],
+            [PlateSpec(id="p0", width=24.0, height=16.0)],
+            layout=layout,
+        )
+        assert sum(len(plate.labels) for plate in plates) == 6
+        self._assert_on_material(plates)
+
+    @pytest.mark.parametrize("layout", list(LayoutMode))
+    def test_mixed_rect_and_round_cohort_stays_on_the_material(self, layout: LayoutMode) -> None:
+        """The shared-pool pass (rectangles + ellipses) never leaves the sheet."""
+        plates = generate_layout(
+            [
+                _make_label("rect-a", 6.0, 2.0),
+                _make_round_label("round-a", 6.0, 2.0),
+                _make_round_label("round-b", 4.0, 4.0, count=3),
+            ],
+            [PlateSpec(id="p0", width=24.0, height=16.0)],
+            layout=layout,
+        )
+        self._assert_on_material(plates)
+
+    def test_rows_layout_grows_round_labels_along_the_width(self) -> None:
+        """``rows`` minimizes used height: ellipses fill the WIDTH in one row."""
+        plates = generate_layout(
+            [_make_round_label("c", 4.0, 2.0, count=4)],
+            [PlateSpec(id="p0", width=24.0, height=16.0)],
+            layout=LayoutMode.ROWS,
+        )
+
+        # The kerf the round pass keeps between labels is the group's widest
+        # effective hole cutter; the packer insets each axis by half of it.
+        kerf = _make_round_label("c", 4.0, 2.0).effective_hole_cutter_diameter
+        assert kerf > 0.0
+        boxes = self._boxes(plates)
+        used_w = max(box[3] for box in boxes)
+        used_h = max(box[4] for box in boxes)
+        # One row tall: a single 2in ellipse plus the half-kerf edge inset, and
+        # the four labels run along the plate's width.
+        assert used_h == pytest.approx(2.0 + kerf / 2.0, abs=1e-6)
+        assert used_w > 12.0
+        self._assert_on_material(plates)
+
+
 class TestKerfBufferedRoundPacking:
     """The inter-label round kerf is the ENGRAVED border width.
 

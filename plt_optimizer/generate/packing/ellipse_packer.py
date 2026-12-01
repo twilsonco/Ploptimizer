@@ -570,6 +570,12 @@ class EllipsePacker:
         column scores worse, and every later column scores worse than this
         one -- so the first hit is the orientation's optimum.
 
+        "Primary" and "secondary" are **scan roles, not axes**: the scrap
+        direction picks which plate axis is walked first, and each axis keeps
+        the bounds of its own plate dimension. Conflating the two transposes
+        the plate (x bounded by the plate's height, y by its width) and places
+        ellipses off the material.
+
         Feasibility is decided by :class:`_PlacementIndex`: a vectorized
         center-distance prefilter proves most candidates disjoint without
         touching GEOS, and only a candidate that survives it is translated
@@ -598,10 +604,16 @@ class EllipsePacker:
             half_w, half_h = semi_x + clearance / 2.0, semi_y + clearance / 2.0
             radius_in = _polygon_inscribed_factor(self.num_points) * min(half_w, half_h)
             radius_out = max(half_w, half_h)
-            primary = self._axis_range(self.plate_w, half_w)
-            secondary = self._axis_range(self.plate_h, half_h)
-            secondary_scan = np.asarray(secondary)
+            # Each axis is bounded (and inset) by ITS OWN plate dimension and
+            # half extent; the scrap direction only decides which axis the
+            # scan walks first.
+            x_positions = self._axis_range(self.plate_w, half_w)
+            y_positions = self._axis_range(self.plate_h, half_h)
             prefer_width = mode is ScrapDirection.PREFER_WIDTH
+            primary, secondary = (
+                (x_positions, y_positions) if prefer_width else (y_positions, x_positions)
+            )
+            secondary_scan = np.asarray(secondary)
             for primary_pos in primary:
                 # One vectorized classification for the whole column:
                 # `collide[i]` proves candidate i collides (inscribed

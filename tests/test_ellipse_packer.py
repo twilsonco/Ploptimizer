@@ -173,6 +173,103 @@ class TestScrapDirection:
         assert result.used_width_in == pytest.approx(1.0 + DEFAULT_CLEARANCE_IN / 2.0, abs=1e-6)
 
 
+class TestPlateBounds:
+    """Every placement stays inside the plate, in both scrap directions.
+
+    The scrap direction picks which plate axis the scan walks FIRST; the axis
+    BOUNDS always come from the plate. Binding the bounds to the scan roles
+    transposes the plate (x bounded by the plate's height, y by its width, each
+    axis inset by the other's half extent), which placed round labels partly
+    off the material under a ``rows`` layout.
+    """
+
+    @staticmethod
+    def _assert_in_bounds(result: EllipsePackingResult, width: float, height: float) -> None:
+        """Fail with the offending box when a placement leaves the plate."""
+        assert result.placed, "the fixture must place at least one ellipse"
+        for placed in result.placed:
+            box = (
+                placed.center_x - placed.semi_x,
+                placed.center_y - placed.semi_y,
+                placed.center_x + placed.semi_x,
+                placed.center_y + placed.semi_y,
+            )
+            assert box[0] >= -1e-9, f"{placed.item_id} hangs off the left edge: {box}"
+            assert box[1] >= -1e-9, f"{placed.item_id} hangs off the bottom edge: {box}"
+            assert box[2] <= width + 1e-9, f"{placed.item_id} passes the right edge: {box}"
+            assert box[3] <= height + 1e-9, f"{placed.item_id} passes the top edge: {box}"
+
+    @pytest.mark.parametrize("mode", [ScrapDirection.PREFER_WIDTH, ScrapDirection.PREFER_HEIGHT])
+    @pytest.mark.parametrize("frame", [(24.0, 16.0), (16.0, 24.0), (20.0, 20.0)])
+    @pytest.mark.parametrize("semi", [(3.0, 1.0), (1.0, 3.0), (1.5, 1.5)])
+    def test_every_orientation_stays_inside_the_plate(
+        self, mode: ScrapDirection, frame: tuple[float, float], semi: tuple[float, float]
+    ) -> None:
+        width, height = frame
+        result = pack_ellipses(
+            width, height, [EllipseSpec("e", semi[0], semi[1])], mode, clearance=0.125
+        )
+        self._assert_in_bounds(result, width, height)
+
+    @pytest.mark.parametrize("mode", [ScrapDirection.PREFER_WIDTH, ScrapDirection.PREFER_HEIGHT])
+    def test_rows_mode_bounds_are_the_plate_not_the_scan_role(self, mode: ScrapDirection) -> None:
+        """The low-edge inset of each axis is that axis' own half extent.
+
+        A 6x2 ellipse (semi 3.0 x 1.0) in a 24x16 frame starts at the low
+        corner, so its box sits ``clearance / 2`` off BOTH plate edges. The
+        transposed scan inset y by the width extent and x by the height
+        extent, which put the box at x = -1.9375 (off the material).
+        """
+        result = pack_ellipses(24.0, 16.0, [EllipseSpec("wide", 3.0, 1.0)], mode, clearance=0.125)
+
+        placed = result.placed[0]
+        assert placed.center_x - placed.semi_x == pytest.approx(0.0625, abs=1e-9)
+        assert placed.center_y - placed.semi_y == pytest.approx(0.0625, abs=1e-9)
+        self._assert_in_bounds(result, 24.0, 16.0)
+
+    def test_rows_mode_cohort_fills_one_row_along_the_width(self) -> None:
+        """``PREFER_HEIGHT`` grows along the plate's WIDTH and stays one row tall."""
+        specs = [EllipseSpec(f"e{i}", 3.0, 1.0) for i in range(3)]
+        result = pack_ellipses(24.0, 16.0, specs, ScrapDirection.PREFER_HEIGHT, clearance=0.125)
+
+        self._assert_in_bounds(result, 24.0, 16.0)
+        assert len(result.placed) == 3
+        # One row: every center shares one y, and the used height is the
+        # ellipse's own 2in extent plus the half-kerf edge inset.
+        assert len({round(placed.center_y, 6) for placed in result.placed}) == 1
+        assert result.used_height_in == pytest.approx(2.0 + 0.125 / 2.0, abs=1e-6)
+        # The three 6in ellipses run along the plate's WIDTH, kerf apart.
+        assert result.used_width_in > 3 * 6.0
+        centers = sorted(placed.center_x for placed in result.placed)
+        assert all(b - a >= 6.0 + 0.125 - 1e-9 for a, b in zip(centers, centers[1:]))
+
+    def test_rows_mode_keeps_inside_the_plate_next_to_occupancy(self) -> None:
+        """A rectangular occupancy seed does not push an ellipse off the plate."""
+        result = pack_ellipses(
+            24.0,
+            16.0,
+            [EllipseSpec("wide", 3.0, 1.0)],
+            ScrapDirection.PREFER_HEIGHT,
+            clearance=0.125,
+            occupancy=[(0.0625, 0.0625, 6.0625, 2.0625)],
+        )
+
+        self._assert_in_bounds(result, 24.0, 16.0)
+
+    def test_rotation_only_fit_stays_inside_a_narrow_plate(self) -> None:
+        """An ellipse that fits only standing up is rotated, not shifted off-edge."""
+        result = pack_ellipses(
+            4.0,
+            16.0,
+            [EllipseSpec("wide", 3.0, 1.0)],
+            ScrapDirection.PREFER_HEIGHT,
+            clearance=0.125,
+        )
+
+        self._assert_in_bounds(result, 4.0, 16.0)
+        assert result.placed[0].rotation_deg == 90
+
+
 class TestRotation:
     """Sideways orientation is chosen when it packs tighter."""
 
