@@ -304,15 +304,39 @@ class TestGenerateSubcommand:
         assert parser.parse_args(["spec.yaml"]).default_plots is False
         assert parser.parse_args(["spec.yaml", "--default-plots"]).default_plots is True
 
-    def test_generate_keep_old_plt_dir_flag(self) -> None:
-        """The plt/ wipe is the default; --keep-old-plt-dir opts out of it."""
+    def test_generate_keep_old_output_dir_flags(self) -> None:
+        """Every artifact directory is wiped by default; each flag opts out.
+
+        The three switches are independent: keeping the old sheets is not a
+        reason to keep the old proofs, and all three default to the wipe.
+        """
         from plt_optimizer.cli.generate import setup_parser
 
         parser = argparse.ArgumentParser()
         setup_parser(parser)
 
-        assert parser.parse_args(["spec.yaml"]).keep_old_plt_dir is False
-        assert parser.parse_args(["spec.yaml", "--keep-old-plt-dir"]).keep_old_plt_dir is True
+        defaults = parser.parse_args(["spec.yaml"])
+        assert defaults.keep_old_plt_dir is False
+        assert defaults.keep_old_pdf_dir is False
+        assert defaults.keep_old_report_dir is False
+
+        for flag, attribute in (
+            ("--keep-old-plt-dir", "keep_old_plt_dir"),
+            ("--keep-old-pdf-dir", "keep_old_pdf_dir"),
+            ("--keep-old-report-dir", "keep_old_report_dir"),
+        ):
+            parsed = parser.parse_args(["spec.yaml", flag])
+            assert getattr(parsed, attribute) is True
+            others = [
+                name
+                for name in (
+                    "keep_old_plt_dir",
+                    "keep_old_pdf_dir",
+                    "keep_old_report_dir",
+                )
+                if name != attribute
+            ]
+            assert all(getattr(parsed, name) is False for name in others)
 
     def test_sanitize_job_id(self) -> None:
         """Job names transliterate and reduce to letters, digits, underscores."""
@@ -1192,6 +1216,8 @@ class TestGenerateRun:
         job_config: Optional[Path] = None,
         fast_mode: bool = False,
         keep_old_plt_dir: bool = False,
+        keep_old_pdf_dir: bool = False,
+        keep_old_report_dir: bool = False,
     ) -> argparse.Namespace:
         """Build an argparse.Namespace matching generate's expected attributes.
 
@@ -1208,6 +1234,10 @@ class TestGenerateRun:
             fast_mode: Value for --fast-mode.
             keep_old_plt_dir: Value for --keep-old-plt-dir (False keeps the
                 default: the plt/ directory is recreated by the run).
+            keep_old_pdf_dir: Value for --keep-old-pdf-dir (False keeps the
+                default: the pdf/ directory is recreated by the run).
+            keep_old_report_dir: Value for --keep-old-report-dir (False keeps
+                the default: generation_report/ is recreated by the run).
 
         Returns:
             Namespace consumable by generate.run().
@@ -1222,6 +1252,8 @@ class TestGenerateRun:
             job_config=job_config,
             fast_mode=fast_mode,
             keep_old_plt_dir=keep_old_plt_dir,
+            keep_old_pdf_dir=keep_old_pdf_dir,
+            keep_old_report_dir=keep_old_report_dir,
         )
 
     @staticmethod
@@ -1693,17 +1725,16 @@ class TestGenerateRun:
         assert (report_dir / "report.json").is_file()
         assert (report_dir / "summary.txt").is_file()
 
-    def test_plt_directory_is_recreated_by_default(
+    def test_output_directories_are_recreated_by_default(
         self,
         tmp_path: Path,
     ) -> None:
-        """A run removes the previous run's sheets before writing its own.
+        """A run removes the previous run's sheets, proofs and report.
 
-        The shop tunes a label and re-runs, then carries ``plt/`` to the
-        plotter: a superseded sheet left in that directory can be engraved by
-        mistake, so the directory is recreated. ``pdf/`` and
-        ``generation_report/`` keep the merge behavior (proofs and notes a
-        human copied in are not housekeeping's business).
+        The shop tunes a label, re-runs, then carries ``plt/`` to the plotter,
+        hands over ``pdf/`` and reads ``generation_report/``: a superseded
+        artifact in any of the three can be used by mistake, so all three
+        directories are recreated by the run.
         """
         from plt_optimizer.cli.generate import run
 
@@ -1711,19 +1742,45 @@ class TestGenerateRun:
         out = tmp_path / "out"
         (out / "plt").mkdir(parents=True)
         (out / "plt" / "stale.plt").write_text("IN;SP1;PU;SP;EA;\n", encoding="utf-8")
-        (out / "pdf").mkdir()
+        (out / "pdf").mkdir(parents=True)
         (out / "pdf" / "stale.pdf").write_text("proof\n", encoding="utf-8")
-        (out / "generation_report").mkdir()
-        (out / "generation_report" / "notes.txt").write_text("kept\n", encoding="utf-8")
+        (out / "generation_report").mkdir(parents=True)
+        (out / "generation_report" / "notes.txt").write_text("stale\n", encoding="utf-8")
 
-        assert run(self._args(spec_file, output=out)) == 0
+        # PDFs are written, so the proofs are housekeeping's business (a
+        # plotless run leaves them alone - see the test below).
+        assert run(self._args(spec_file, output=out, no_plots=False)) == 0
 
         report = json.loads((out / "generation_report" / "report.json").read_text("utf-8"))
         written = sorted(Path(path).name for path in report["outputs"]["plt_files"])
         assert written and written == sorted(p.name for p in (out / "plt").iterdir())
+        assert report["outputs"]["pdf_files"]
         assert report["job"]["options"]["keep_old_plt_dir"] is False
-        assert (out / "pdf" / "stale.pdf").exists()
-        assert (out / "generation_report" / "notes.txt").exists()
+        assert report["job"]["options"]["keep_old_pdf_dir"] is False
+        assert report["job"]["options"]["keep_old_report_dir"] is False
+        assert not (out / "plt" / "stale.plt").exists()
+        assert not (out / "pdf" / "stale.pdf").exists()
+        assert not (out / "generation_report" / "notes.txt").exists()
+
+    def test_a_plotless_run_leaves_the_previous_proofs(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """A run that writes no PDFs does not empty ``pdf/`` to match.
+
+        Clearing a directory the run will not refill would destroy proofs for
+        no benefit, so the wipe is skipped together with the PDF stage.
+        """
+        from plt_optimizer.cli.generate import run
+
+        spec_file = self._write_spec(tmp_path)
+        out = tmp_path / "out"
+        (out / "pdf").mkdir(parents=True)
+        (out / "pdf" / "earlier.pdf").write_text("proof\n", encoding="utf-8")
+
+        assert run(self._args(spec_file, output=out, no_plots=True)) == 0
+
+        assert (out / "pdf" / "earlier.pdf").exists()
 
     def test_keep_old_plt_dir_keeps_the_previous_sheets(
         self,
@@ -1744,6 +1801,46 @@ class TestGenerateRun:
         assert "stale.plt" in names
         assert {Path(path).name for path in report["outputs"]["plt_files"]} <= names
         assert report["job"]["options"]["keep_old_plt_dir"] is True
+
+    def test_keep_old_pdf_dir_keeps_the_previous_proofs(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """``--keep-old-pdf-dir`` overwrites proofs by name and leaves the rest."""
+        from plt_optimizer.cli.generate import run
+
+        spec_file = self._write_spec(tmp_path)
+        out = tmp_path / "out"
+        (out / "pdf").mkdir(parents=True)
+        (out / "pdf" / "earlier.pdf").write_text("proof\n", encoding="utf-8")
+
+        assert run(self._args(spec_file, output=out, keep_old_pdf_dir=True)) == 0
+
+        report = json.loads((out / "generation_report" / "report.json").read_text("utf-8"))
+        assert report["job"]["options"]["keep_old_pdf_dir"] is True
+        assert (out / "pdf" / "earlier.pdf").exists()
+
+    def test_keep_old_report_dir_keeps_the_previous_report_files(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """``--keep-old-report-dir`` overwrites the report by name and leaves the rest.
+
+        This is the historical merge behavior, kept for a shop that accumulates
+        notes in the report directory between runs.
+        """
+        from plt_optimizer.cli.generate import run
+
+        spec_file = self._write_spec(tmp_path)
+        out = tmp_path / "out"
+        (out / "generation_report").mkdir(parents=True)
+        (out / "generation_report" / "notes.txt").write_text("kept\n", encoding="utf-8")
+
+        assert run(self._args(spec_file, output=out, keep_old_report_dir=True)) == 0
+
+        report = json.loads((out / "generation_report" / "report.json").read_text("utf-8"))
+        assert report["job"]["options"]["keep_old_report_dir"] is True
+        assert (out / "generation_report" / "notes.txt").exists()
 
     def test_report_is_written_for_a_failed_job(
         self,

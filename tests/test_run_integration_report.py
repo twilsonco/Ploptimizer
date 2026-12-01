@@ -680,6 +680,83 @@ class TestJobsetModeArgs:
                 f"{runner.__name__} no longer translates --keep-old-plt-dir for phase 3"
             )
 
+    def test_keep_old_pdf_dir_reaches_the_export(self, script: Any) -> None:
+        """The proof switch travels the same path: runner -> phase 3 -> export."""
+        phase3 = inspect.getsource(script.phase_3_vectorization_and_export)
+        assert "clean_pdf_dir=clean_pdf_dir," in phase3, (
+            "phase 3 no longer forwards its proof switch to export_per_cutter_plts"
+        )
+        signature = inspect.signature(script.phase_3_vectorization_and_export)
+        assert signature.parameters["clean_pdf_dir"].default is True
+
+        for runner in (script._run_single_spec, script._run_single_jobset):
+            source = inspect.getsource(runner)
+            assert "clean_pdf_dir=not KEEP_OLD_PDF_DIR" in source, (
+                f"{runner.__name__} no longer translates --keep-old-pdf-dir for phase 3"
+            )
+
+    def test_keep_old_report_dir_reaches_the_report_writers(self, script: Any) -> None:
+        """The report switch clears the report surface and reaches every writer.
+
+        Text-pinned like the export checks above, for the same reason. The
+        clearing itself is the runner's: the report writers need no switch
+        because the directory is emptied before the run starts, and the report
+        is written last - so a run that blows up leaves its failure report as
+        the report. Only the batch's per-member report directories are written
+        by a library function that takes the switch.
+        """
+        for runner in (script._run_single_spec, script._run_single_jobset):
+            source = inspect.getsource(runner)
+            assert "if not KEEP_OLD_REPORT_DIR:" in source, (
+                f"{runner.__name__} no longer honors --keep-old-report-dir"
+            )
+            assert "reset_report_dir(report_dir_for(output_dir), output_dir)" in source, (
+                f"{runner.__name__} no longer clears the run's report directory"
+            )
+
+        batch = inspect.getsource(script.phase_5j_jobset_report)
+        assert "clean_report_dir=not KEEP_OLD_REPORT_DIR" in batch, (
+            "the batch report no longer translates --keep-old-report-dir for the "
+            "members' report directories"
+        )
+
+    def test_usage_lists_every_keep_old_flag(
+        self, script: Any, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """The usage text names all three housekeeping switches."""
+        assert script.main(["--help"]) == 0
+        out = capsys.readouterr().out
+        for flag in ("--keep-old-plt-dir", "--keep-old-pdf-dir", "--keep-old-report-dir"):
+            assert flag in out, f"usage text does not document {flag}"
+
+    @pytest.mark.parametrize(
+        ("flag", "attribute"),
+        [
+            ("--keep-old-plt-dir", "keep_old_plt_dir"),
+            ("--keep-old-pdf-dir", "keep_old_pdf_dir"),
+            ("--keep-old-report-dir", "keep_old_report_dir"),
+        ],
+    )
+    def test_each_keep_old_flag_is_independent(
+        self,
+        script: Any,
+        monkeypatch: pytest.MonkeyPatch,
+        flag: str,
+        attribute: str,
+    ) -> None:
+        """One flag keeps one directory; the other two still wipe."""
+        monkeypatch.setattr(script, "_run_single_spec", lambda *a, **k: 0, raising=False)
+        assert script.main([flag, "tests_deps/test123_spec.yaml"]) == 0
+
+        options = script._report_options()
+        assert options[attribute] is True
+        others = [
+            name
+            for name in ("keep_old_plt_dir", "keep_old_pdf_dir", "keep_old_report_dir")
+            if name != attribute
+        ]
+        assert [name for name in others if options[name] is not False] == []
+
     def test_no_plots_returns_no_phase_4_paths(
         self, script: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

@@ -1,8 +1,10 @@
-"""Tests for :mod:`plt_optimizer.generate.output_dirs` (the PLT-directory wipe).
+"""Tests for :mod:`plt_optimizer.generate.output_dirs` (output-directory wipes).
 
-These pin the housekeeping rule the shop depends on: a run's ``plt/`` holds
-exactly that run's sheets, so a superseded sheet can never be picked up at the
-plotter - and a directory that cannot be cleared (a locked file, a read-only
+These pin the housekeeping rule the shop depends on: a run's ``plt/``, ``pdf/``
+and ``generation_report/`` each hold exactly that run's artifacts, so a
+superseded sheet can never be picked up at the plotter, a retired proof is never
+handed out as the current one, and a stale run's report is never read as this
+run's - and a directory that cannot be cleared (a locked file, a read-only
 share) warns instead of failing a job that would otherwise engrave fine.
 """
 
@@ -10,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import Optional, cast
 
@@ -17,7 +20,10 @@ import pytest
 
 from plt_optimizer.generate.output_dirs import (
     _remove_tree_best_effort,
+    reset_output_dir,
+    reset_pdf_dir,
     reset_plt_dir,
+    reset_report_dir,
 )
 from plt_optimizer.utils.logging import TextLogger
 
@@ -42,6 +48,120 @@ def _seed_plt_dir(root: Path) -> Path:
     (plt / "notes.txt").write_text("not a sheet\n", encoding="utf-8")
     (plt / "sub" / "deep.plt").write_text("IN;SP1;PU;SP;EA;\n", encoding="utf-8")
     return plt
+
+
+def _seed_tree(root: Path, name: str) -> Path:
+    """Create ``root/name`` holding two files and a nested subdirectory."""
+    tree = root / name
+    (tree / "sub").mkdir(parents=True)
+    (tree / "first.txt").write_text("one\n", encoding="utf-8")
+    (tree / "second.txt").write_text("two\n", encoding="utf-8")
+    (tree / "sub" / "deep.txt").write_text("three\n", encoding="utf-8")
+    return tree
+
+
+_Reset = Callable[[Path, Path, TextLogger | None], int]
+
+#: (helper, directory name, noun used in its messages) for each artifact tree.
+_PER_TREE_CASES = [
+    pytest.param(reset_plt_dir, "plt", "PLT", id="plt"),
+    pytest.param(reset_pdf_dir, "pdf", "PDF", id="pdf"),
+    pytest.param(reset_report_dir, "generation_report", "report", id="report"),
+]
+
+
+class TestPerTreeHousekeeping:
+    """Each artifact tree follows the same rule: it holds only this run's files.
+
+    One parametrized contract for the three trees (``plt/``, ``pdf/``,
+    ``generation_report/``), because the shop's habit is the same for all of
+    them - re-run, then use the directory - and the only difference is which
+    artifact is at stake when a survivor is picked up.
+    """
+
+    @pytest.mark.parametrize(("reset", "directory", "noun"), _PER_TREE_CASES)
+    def test_the_whole_tree_is_removed(
+        self, tmp_path: Path, reset: _Reset, directory: str, noun: str
+    ) -> None:
+        """Every file and subdirectory of the tree goes, and is counted."""
+        tree = _seed_tree(tmp_path, directory)
+        assert reset(tree, tmp_path) == 3
+        assert not tree.exists()
+
+    @pytest.mark.parametrize(("reset", "directory", "noun"), _PER_TREE_CASES)
+    def test_only_the_runners_tree_is_touched(
+        self, tmp_path: Path, reset: _Reset, directory: str, noun: str
+    ) -> None:
+        """Clearing one tree never reaches into the other two."""
+        trees = {name: _seed_tree(tmp_path, name) for name in ("plt", "pdf", "generation_report")}
+        reset(trees[directory], tmp_path)
+        assert not trees[directory].exists()
+        assert all(trees[name].is_dir() for name in trees if name != directory)
+
+    @pytest.mark.parametrize(("reset", "directory", "noun"), _PER_TREE_CASES)
+    def test_a_failed_wipe_names_the_tree(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        reset: _Reset,
+        directory: str,
+        noun: str,
+    ) -> None:
+        """The warning says which tree survived, so the operator can act."""
+        tree = _seed_tree(tmp_path, directory)
+        logger = _RecordingLogger()
+
+        def _refuse(path: Path, *args: object, **kwargs: object) -> None:
+            raise PermissionError(13, "The process cannot access the file", str(path))
+
+        monkeypatch.setattr("plt_optimizer.generate.output_dirs.shutil.rmtree", _refuse)
+        removed = reset(tree, tmp_path, cast(TextLogger, logger))
+
+        assert removed == 3
+        assert len(logger.warnings) == 1
+        assert f"Could not fully clear the {noun} directory" in logger.warnings[0]
+        assert str(tree) in logger.warnings[0]
+
+    @pytest.mark.parametrize(("reset", "directory", "noun"), _PER_TREE_CASES)
+    def test_the_run_root_is_never_deleted(
+        self, tmp_path: Path, reset: _Reset, directory: str, noun: str
+    ) -> None:
+        """A tree that IS the output root is refused for every tree."""
+        (tmp_path / "keep.me").write_text("kept\n", encoding="utf-8")
+        logger = _RecordingLogger()
+
+        assert reset(tmp_path, tmp_path, cast(TextLogger, logger)) == 0
+        assert (tmp_path / "keep.me").exists()
+        assert logger.warnings and "own output root" in logger.warnings[0]
+
+    @pytest.mark.parametrize(("reset", "directory", "noun"), _PER_TREE_CASES)
+    def test_a_symlinked_tree_is_never_followed(
+        self, tmp_path: Path, reset: _Reset, directory: str, noun: str
+    ) -> None:
+        """A tree that is a link to an archive is refused, not emptied."""
+        if os.name == "nt":
+            pytest.skip("creating a symlink needs privileges on Windows")
+        archive = tmp_path / "archive"
+        archive.mkdir()
+        (archive / "old.txt").write_text("kept\n", encoding="utf-8")
+        link = tmp_path / directory
+        link.symlink_to(archive, target_is_directory=True)
+        logger = _RecordingLogger()
+
+        assert reset(link, tmp_path, cast(TextLogger, logger)) == 0
+        assert link.is_symlink()
+        assert (archive / "old.txt").exists()
+        assert logger.warnings and "symbolic link" in logger.warnings[0]
+
+    def test_reset_output_dir_defaults_to_the_plt_wording(self, tmp_path: Path) -> None:
+        """The shared entry point's default tree is ``plt`` (the historical one)."""
+        tree = _seed_tree(tmp_path, "plt")
+        logger = _RecordingLogger()
+
+        assert reset_output_dir(tree, tmp_path, cast(TextLogger, logger), tree="plt") == 3
+
+        assert not tree.exists()
+        assert not logger.warnings
 
 
 class TestResetPltDir:

@@ -1028,3 +1028,159 @@ class TestPltDirectoryCleanup:
 
         assert (out / "plt" / "stale.plt").exists()
         assert (out / "plt" / "sub" / "deep.plt").exists()
+
+
+class TestPdfDirectoryCleanup:
+    """A run's ``pdf/`` is its own: the previous run's proofs are removed first.
+
+    Proofs are what leaves the shop as the picture of the job, so a retired
+    revision's PDF must not sit beside the current one. The switch is
+    ``clean_pdf_dir`` (the CLI's ``--keep-old-pdf-dir``). Two details make the
+    rule non-obvious: a run with ``plots=False`` writes no PDFs, so clearing
+    the directory would destroy proofs for no benefit; and the wipe runs after
+    the PLT sheets are on disk, so a job that cannot pack never touches the
+    proofs at all.
+    """
+
+    SPEC = """job:
+  name: Proof Job
+  plates:
+    - id: p1
+      width: 24.0
+      height: 12.0
+      left_clearance: 0.25
+      top_clearance: 0.25
+  labels:
+    - id: l1
+      count: 1
+      width: 3.0
+      height: 1.0
+      content:
+        - text: HELLO
+          text_height: 0.5
+"""
+
+    def _export(self, tmp_path: Path, **kwargs: Any) -> PerCutterExport:
+        """Run the export on a one-label job into ``tmp_path/out``.
+
+        PDFs are on by default (they are the subject of this class); pass
+        ``plots=False`` for the plotless case.
+        """
+        from plt_optimizer.generate.resolution import resolve_job_spec
+
+        spec_file = tmp_path / "spec.yaml"
+        spec_file.write_text(self.SPEC, encoding="utf-8")
+        job = parse_yaml(spec_file)
+        kwargs.setdefault("plots", True)
+        return export_per_cutter_plts(
+            resolve_job_spec(job),
+            job.plates,
+            output_dir=tmp_path / "out",
+            job_id="j",
+            optimize=False,
+            **kwargs,
+        )
+
+    def _seed_stale_output(self, tmp_path: Path) -> Path:
+        """Drop a previous run's sheets, proofs and report notes in place."""
+        out = tmp_path / "out"
+        (out / "plt").mkdir(parents=True)
+        (out / "plt" / "stale.plt").write_text("IN;SP1;PU;SP;EA;\n", encoding="utf-8")
+        (out / "pdf").mkdir()
+        (out / "pdf" / "stale.pdf").write_text("proof\n", encoding="utf-8")
+        (out / "generation_report").mkdir()
+        (out / "generation_report" / "notes.txt").write_text("kept\n", encoding="utf-8")
+        return out
+
+    def test_a_plot_run_leaves_only_its_own_proofs(self, tmp_path: Path) -> None:
+        """``pdf/`` ends up exactly the set of previews this run wrote."""
+        out = self._seed_stale_output(tmp_path)
+
+        result = self._export(tmp_path)
+
+        assert result.pdf_paths
+        names = sorted(p.name for p in (out / "pdf").iterdir())
+        assert names == sorted(p.name for p in result.pdf_paths)
+        assert not (out / "pdf" / "stale.pdf").exists()
+
+    def test_a_plotless_run_leaves_the_existing_proofs(self, tmp_path: Path) -> None:
+        """A run that writes no PDFs does not empty ``pdf/`` to match.
+
+        Clearing a directory the run will not refill destroys proofs for no
+        benefit, so the wipe is skipped together with the PDF stage.
+        """
+        out = self._seed_stale_output(tmp_path)
+
+        result = self._export(tmp_path, plots=False)
+
+        assert result.plt_paths
+        assert not result.pdf_paths
+        assert [p.name for p in (out / "pdf").iterdir()] == ["stale.pdf"]
+
+    def test_keep_old_pdf_dir_keeps_the_merge_behavior(self, tmp_path: Path) -> None:
+        """``clean_pdf_dir=False`` overwrites proofs by name and keeps the rest."""
+        out = self._seed_stale_output(tmp_path)
+
+        result = self._export(tmp_path, clean_pdf_dir=False)
+
+        assert (out / "pdf" / "stale.pdf").exists()
+        names = {p.name for p in (out / "pdf").iterdir()}
+        assert {p.name for p in result.pdf_paths} <= names
+
+    def test_the_pdf_switch_is_independent_of_the_plt_switch(self, tmp_path: Path) -> None:
+        """Keeping the old sheets does not keep the old proofs."""
+        out = self._seed_stale_output(tmp_path)
+
+        self._export(tmp_path, clean_plt_dir=False, clean_pdf_dir=True)
+
+        assert (out / "plt" / "stale.plt").exists()
+        assert not (out / "pdf" / "stale.pdf").exists()
+
+    def test_an_unremovable_pdf_directory_does_not_fail_the_run(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A locked pdf/ warns; the sheets and the new proofs are still written."""
+
+        def _refuse(path: object, *args: object, **kwargs: object) -> None:
+            raise PermissionError(13, "The process cannot access the file", str(path))
+
+        # Captured on the module logger, not with caplog - see the PLT test.
+        messages: list[str] = []
+
+        class _Capture(logging.Handler):
+            def emit(self, record: logging.LogRecord) -> None:
+                messages.append(record.getMessage())
+
+        handler = _Capture(level=logging.WARNING)
+        module_logger = logging.getLogger("plt_optimizer.generate.output_dirs")
+        module_logger.addHandler(handler)
+        try:
+            monkeypatch.setattr("plt_optimizer.generate.output_dirs.shutil.rmtree", _refuse)
+            out = self._seed_stale_output(tmp_path)
+
+            result = self._export(tmp_path)
+        finally:
+            module_logger.removeHandler(handler)
+
+        assert result.plt_paths and result.pdf_paths
+        assert {p.name for p in result.pdf_paths} <= {p.name for p in (out / "pdf").iterdir()}
+        assert any("Could not fully clear the PDF directory" in m for m in messages), messages
+
+    def test_the_pdf_wipe_waits_for_the_sheets(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A job that cannot pack leaves the previous proofs untouched too."""
+        out = self._seed_stale_output(tmp_path)
+
+        def _refuse(*args: object, **kwargs: object) -> None:
+            raise RuntimeError("packing refused")
+
+        monkeypatch.setattr(
+            "plt_optimizer.generate.packing.layout.generate_layout_with_bounds", _refuse
+        )
+
+        with pytest.raises(RuntimeError, match="packing refused"):
+            self._export(tmp_path)
+
+        assert (out / "pdf" / "stale.pdf").exists()
+        assert (out / "plt" / "stale.plt").exists()

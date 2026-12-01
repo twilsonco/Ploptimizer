@@ -37,6 +37,7 @@ from plt_optimizer.generate.jobset import (
     JobSetPlan,
     ResolvedJobContext,
 )
+from plt_optimizer.generate.output_dirs import reset_report_dir
 from plt_optimizer.generate.usage_stats import (
     KIND_TEXT,
     PLATE_FRAME_LABEL,
@@ -596,6 +597,7 @@ def write_job_reports(
     tools: Optional[Mapping[str, Any]] = None,
     options: Optional[Mapping[str, Any]] = None,
     timings: Any = None,
+    clean_report_dir: bool = True,
 ) -> JobsetReports:
     """Write every member's own report over the shared run.
 
@@ -614,6 +616,11 @@ def write_job_reports(
         tools: The cutter inventory block (identical in every report).
         options: The CLI options block (identical in every report).
         timings: The stage-timing collector of the batch run.
+        clean_report_dir: If True (the default), each member's own report
+            directory is removed and recreated immediately before that member's
+            report is written, so ``OUT/<job_id>/generation_report/`` holds
+            exactly this run's report (``--keep-old-report-dir`` on the CLI
+            passes False and keeps the merge behavior).
 
     Returns:
         The :class:`JobsetReports` record of what was written.
@@ -627,6 +634,8 @@ def write_job_reports(
         usage = build_job_usage(plan, export, context, job_config=job_config)
         usage_by_job[record.key] = usage
         report_dir = output_dir / record.job_id / "generation_report"
+        if clean_report_dir:
+            reset_report_dir(report_dir, output_dir, None)
         document = build_report(
             name=record.name,
             job_id=record.job_id,

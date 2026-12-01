@@ -25,11 +25,12 @@ A jobset YAML (or a directory of them) runs the same pipeline in batch mode:
     python scripts/run_integration_test.py --jobset examples/job_specs/job_sets
     python scripts/run_integration_test.py --jobset   # every set in that directory
 
-``--keep-old-plt-dir`` (also accepted by ``plt-optimizer generate``) keeps the
-sheets already in the ``plt/`` output director(ies). Without it the ``plt/``
-directory is removed and recreated for the run, so it holds exactly this run's
-output; ``pdf/`` and ``generation_report/`` are never cleared, only overwritten
-by name.
+``--keep-old-plt-dir``, ``--keep-old-pdf-dir`` and ``--keep-old-report-dir``
+(also accepted by ``plt-optimizer generate``) keep the sheets, proofs and
+reports already in the output director(ies). Without them the ``plt/``, ``pdf/``
+and ``generation_report/`` directories are removed and recreated for the run, so
+each holds exactly this run's output; a run that writes no PDFs (``--no-plots``)
+leaves the existing ``pdf/`` untouched.
 """
 
 from __future__ import annotations
@@ -83,8 +84,21 @@ WRITE_PLOTS = True
 # before writing its sheets, so the directory holds exactly that run's output
 # and a superseded sheet cannot be picked up at the plotter. Off keeps the
 # historical merge behavior: same-named files are overwritten, the rest of the
-# directory survives. ``pdf/`` and ``generation_report/`` are never cleared.
+# directory survives.
 KEEP_OLD_PLT_DIR = False
+
+# The same switch for the PDF proofs, turned off by ``--keep-old-pdf-dir``: a
+# run's ``pdf/`` is its own set. A run with ``--no-plots`` writes no PDFs and
+# leaves the existing proofs untouched.
+KEEP_OLD_PDF_DIR = False
+
+# The same switch for the report surface (``report.json``, ``summary.txt``,
+# ``jobset.json`` and the per-job reports), turned off by
+# ``--keep-old-report-dir``. On (the default) the report directories are cleared
+# at the start of a run, so they are that run's report - including the failure
+# report of a run that blew up - and the report of a job that has since been
+# renamed is never read as the current one.
+KEEP_OLD_REPORT_DIR = False
 
 # Import pipeline components
 from plt_optimizer.core.units import units_to_inches
@@ -99,6 +113,7 @@ from plt_optimizer.generate.generation_report import (
 from plt_optimizer.generate.job_config import JobConfig, load_job_config
 from plt_optimizer.generate.label_renderer import measure_line_vertical_extents
 from plt_optimizer.generate.layout_report import format_layout_report
+from plt_optimizer.generate.output_dirs import reset_report_dir
 from plt_optimizer.generate.packing.layout import PackedPlate, generate_layout
 from plt_optimizer.generate.resolution import (
     ResolvedLabel,
@@ -241,6 +256,8 @@ def _report_options() -> dict[str, object]:
         "plots": WRITE_PLOTS,
         "no_plots": not WRITE_PLOTS,
         "keep_old_plt_dir": KEEP_OLD_PLT_DIR,
+        "keep_old_pdf_dir": KEEP_OLD_PDF_DIR,
+        "keep_old_report_dir": KEEP_OLD_REPORT_DIR,
         "default_plots": GENERATE_DEFAULT_PLOTS,
         "fast_mode": False,
     }
@@ -718,6 +735,7 @@ def phase_5j_jobset_report(
         tools=tools,
         options=options,
         timings=stage_timings,
+        clean_report_dir=not KEEP_OLD_REPORT_DIR,
     )
     jobset_block = build_jobset_block(
         plan, export_result, reports, output_dir=export_result.output_dir, root_usage=usage
@@ -820,6 +838,7 @@ def phase_3_vectorization_and_export(
     provenance: Any | None = None,
     plots: bool = True,
     clean_plt_dir: bool = True,
+    clean_pdf_dir: bool = True,
 ) -> PerCutterExport:
     """Phase 3: Export per-cutter PLT files using the clean Phase 3 pipeline.
 
@@ -887,8 +906,11 @@ def phase_3_vectorization_and_export(
         plots: Write the simple-outline PDF previews alongside the PLTs
             (``--no-plots`` turns them off; toolpaths are unaffected).
         clean_plt_dir: Remove ``<output_dir>/plt`` before writing this run's
-            sheets (``--keep-old-plt-dir`` turns the wipe off). ``pdf/`` and
-            ``generation_report/`` are never cleared by either mode.
+            sheets (``--keep-old-plt-dir`` turns the wipe off).
+        clean_pdf_dir: Remove ``<output_dir>/pdf`` before writing this run's
+            previews (``--keep-old-pdf-dir`` turns the wipe off). A run with
+            ``plots=False`` writes no PDFs and leaves the existing proofs
+            untouched.
 
     Returns:
         The :class:`PerCutterExport` with written PLT/PDF paths and the
@@ -936,6 +958,7 @@ def phase_3_vectorization_and_export(
         optimize=True,
         plots=plots,
         clean_plt_dir=clean_plt_dir,
+        clean_pdf_dir=clean_pdf_dir,
         allow_rotation=allow_rotation,
         layout=layout,
         default_plate_size=default_plate_size,
@@ -1297,6 +1320,10 @@ def _run_single_spec(spec_override: Path | None) -> int:
     if not job_yaml.is_absolute():
         job_yaml = REPO_ROOT / job_yaml
     output_dir = _resolve_output_dir(job_yaml, spec_override)
+    # Report-directory housekeeping at the top of the run, like the generate
+    # CLI: the report surface is this run's, including a failure report.
+    if not KEEP_OLD_REPORT_DIR:
+        reset_report_dir(report_dir_for(output_dir), output_dir)
     job: JobSpec | None = None
     job_config: JobConfig | None = None
     inventory: list[float] = []
@@ -1354,6 +1381,7 @@ def _run_single_spec(spec_override: Path | None) -> int:
             stage_timings=stage_timings,
             plots=WRITE_PLOTS,
             clean_plt_dir=not KEEP_OLD_PLT_DIR,
+            clean_pdf_dir=not KEEP_OLD_PDF_DIR,
         )
 
         # Phase 3.5: Coordinate Validation (on the written per-cutter PLTs)
@@ -1583,6 +1611,10 @@ def _run_single_jobset(jobset_yaml: Path) -> int:
     if not jobset_yaml.is_absolute():
         jobset_yaml = REPO_ROOT / jobset_yaml
     output_dir = _resolve_output_dir(jobset_yaml, jobset_yaml)
+    # Report-directory housekeeping at the top of the batch run (the members'
+    # own report directories are cleared in write_job_reports).
+    if not KEEP_OLD_REPORT_DIR:
+        reset_report_dir(report_dir_for(output_dir), output_dir)
     job_config: JobConfig | None = None
     batch_spec: JobSpec | None = None
     plan: JobSetPlan | None = None
@@ -1646,6 +1678,7 @@ def _run_single_jobset(jobset_yaml: Path) -> int:
             provenance=plan.provenance,
             plots=WRITE_PLOTS,
             clean_plt_dir=not KEEP_OLD_PLT_DIR,
+            clean_pdf_dir=not KEEP_OLD_PDF_DIR,
         )
 
         # Phase 3.5/3.6: coordinate validation and the applied layout report
@@ -1806,9 +1839,11 @@ def _run_directory(spec_paths: list[Path], runner: Any, title: str) -> int:
 def _usage() -> str:
     """Return the command-line usage text."""
     return (
-        "Usage: run_integration_test.py [--no-plots] [--keep-old-plt-dir] [PATH]\n"
+        "Usage: run_integration_test.py [--no-plots] [--keep-old-plt-dir]\n"
+        "       [--keep-old-pdf-dir] [--keep-old-report-dir] [PATH]\n"
         "       run_integration_test.py --jobset [--no-plots] "
-        "[--keep-old-plt-dir] [PATH]\n"
+        "[--keep-old-plt-dir]\n"
+        "       [--keep-old-pdf-dir] [--keep-old-report-dir] [PATH]\n"
         "\n"
         "  PATH         A job spec YAML (or a directory of them) - or, with\n"
         "               --jobset, a jobset YAML (or a directory of them).\n"
@@ -1824,8 +1859,20 @@ def _usage() -> str:
         "               Keep the existing plt/ directory: overwrite only the\n"
         "               files this run writes. Without it the directory is\n"
         "               removed and recreated, so plt/ holds exactly this\n"
-        "               run's sheets. pdf/ and generation_report/ are never\n"
-        "               cleared either way.\n"
+        "               run's sheets.\n"
+        "  --keep-old-pdf-dir\n"
+        "               Keep the existing pdf/ directory: overwrite only the\n"
+        "               files this run writes. Without it the directory is\n"
+        "               removed and recreated, so pdf/ holds exactly this\n"
+        "               run's previews (a --no-plots run writes none and\n"
+        "               leaves the existing pdf/ untouched).\n"
+        "  --keep-old-report-dir\n"
+        "               Keep the existing generation_report/ director(ies):\n"
+        "               overwrite only the report files this run writes.\n"
+        "               Without it the report surface - the run's own and\n"
+        "               every member's <job_id>/generation_report/ - is\n"
+        "               cleared at the start of the run, so it is exactly\n"
+        "               this run's report.\n"
         "  -h, --help   Show this message.\n"
     )
 
@@ -1847,9 +1894,11 @@ def main(argv: list[str] | None = None) -> int:
             ``jobset``), or the default directory
             ``examples/job_specs/job_sets`` when no path is given.
 
-            ``--no-plots`` turns every PDF off and ``--keep-old-plt-dir``
-            turns the default ``plt/`` wipe off (see :data:`WRITE_PLOTS` and
-            :data:`KEEP_OLD_PLT_DIR`).
+            ``--no-plots`` turns every PDF off and ``--keep-old-plt-dir`` /
+            ``--keep-old-pdf-dir`` / ``--keep-old-report-dir`` turn the
+            ``plt/`` / ``pdf/`` / ``generation_report/`` wipes off (see
+            :data:`WRITE_PLOTS`, :data:`KEEP_OLD_PLT_DIR`,
+            :data:`KEEP_OLD_PDF_DIR` and :data:`KEEP_OLD_REPORT_DIR`).
 
     Returns:
         Exit code (0 for success, 1 if any run failed).
@@ -1862,11 +1911,22 @@ def main(argv: list[str] | None = None) -> int:
 
     jobset_mode = "--jobset" in argv
     positional = [
-        item for item in argv if item not in ("--jobset", "--no-plots", "--keep-old-plt-dir")
+        item
+        for item in argv
+        if item
+        not in (
+            "--jobset",
+            "--no-plots",
+            "--keep-old-plt-dir",
+            "--keep-old-pdf-dir",
+            "--keep-old-report-dir",
+        )
     ]
-    global WRITE_PLOTS, KEEP_OLD_PLT_DIR
+    global WRITE_PLOTS, KEEP_OLD_PLT_DIR, KEEP_OLD_PDF_DIR, KEEP_OLD_REPORT_DIR
     WRITE_PLOTS = "--no-plots" not in argv
     KEEP_OLD_PLT_DIR = "--keep-old-plt-dir" in argv
+    KEEP_OLD_PDF_DIR = "--keep-old-pdf-dir" in argv
+    KEEP_OLD_REPORT_DIR = "--keep-old-report-dir" in argv
     unknown = [item for item in positional if item.startswith("-")]
     if unknown:
         print(f"Unrecognized option(s): {', '.join(unknown)}\n", file=sys.stderr)

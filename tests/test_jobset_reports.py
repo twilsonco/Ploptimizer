@@ -19,6 +19,7 @@ contract under test (Layer 5 of the jobset plan):
 """
 
 import json
+import logging
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
@@ -849,3 +850,97 @@ class TestManifestHelperEdgeCases:
 
         assert isinstance(document["jobs"], List)
         assert not (out / "generation_report" / MANIFEST_NAME).exists()
+
+
+class TestMemberReportDirectoryCleanup:
+    """A batch run's report surface is its own, every member included.
+
+    ``OUT/<job_id>/generation_report/`` is where the shop looks up one label's
+    numbers, so a report left behind by a run of a job that has since been
+    renamed out of the set reads as this run's. ``clean_report_dir`` (the CLI's
+    ``--keep-old-report-dir``) is the opt-out, and a locked report directory is
+    a warning, never a failed batch - the sheets are already engraved.
+    """
+
+    @staticmethod
+    def _seed_stale_reports(batch: Dict[str, Any]) -> List[str]:
+        """Plant a previous run's note in every report directory of the output."""
+        out = batch["out"]
+        job_ids = [context.record.job_id for context in batch["plan"].contexts]
+        assert job_ids
+        for job_id in job_ids:
+            report_dir = out / job_id / "generation_report"
+            report_dir.mkdir(parents=True, exist_ok=True)
+            (report_dir / "notes.txt").write_text("stale\n", encoding="utf-8")
+        run_report_dir = out / "generation_report"
+        run_report_dir.mkdir(parents=True, exist_ok=True)
+        (run_report_dir / "notes.txt").write_text("stale\n", encoding="utf-8")
+        return job_ids
+
+    def test_a_run_clears_every_member_report_directory(self, batch: Dict[str, Any]) -> None:
+        """Each member's report directory holds exactly this run's report."""
+        plan, export, out = batch["plan"], batch["export"], batch["out"]
+        job_ids = self._seed_stale_reports(batch)
+
+        reports = write_job_reports(plan, export, output_dir=out)
+
+        assert reports.job_reports
+        for job_id in job_ids:
+            report_dir = out / job_id / "generation_report"
+            assert (report_dir / "report.json").exists()
+            assert not (report_dir / "notes.txt").exists()
+
+        # The batch's own report directory is the CLI's / runner's business:
+        # it is cleared at the start of the run, never here, because this writer
+        # runs at the end and clearing then would delete the per-job failure
+        # reports written on the way there.
+        assert (out / "generation_report" / "notes.txt").exists()
+
+    def test_keep_old_report_dir_keeps_the_member_reports(self, batch: Dict[str, Any]) -> None:
+        """``clean_report_dir=False`` overwrites reports by name and keeps the rest."""
+        plan, export, out = batch["plan"], batch["export"], batch["out"]
+        job_ids = self._seed_stale_reports(batch)
+
+        reports = write_job_reports(plan, export, output_dir=out, clean_report_dir=False)
+
+        assert reports.job_reports
+        for job_id in job_ids:
+            report_dir = out / job_id / "generation_report"
+            assert (report_dir / "report.json").exists()
+            assert (report_dir / "notes.txt").exists()
+        assert (out / "generation_report" / "notes.txt").exists()
+
+    def test_a_locked_member_report_directory_does_not_fail_the_batch(
+        self,
+        batch: Dict[str, Any],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """An unremovable member report directory warns and the run completes."""
+
+        def _refuse(path: object, *args: object, **kwargs: object) -> None:
+            raise PermissionError(13, "The process cannot access the file", str(path))
+
+        # Captured on the module logger, not with caplog - see the note in
+        # tests/test_vectorize_phase3.py about the package logger's propagate.
+        messages: List[str] = []
+
+        class _Capture(logging.Handler):
+            def emit(self, record: logging.LogRecord) -> None:
+                messages.append(record.getMessage())
+
+        handler = _Capture(level=logging.WARNING)
+        module_logger = logging.getLogger("plt_optimizer.generate.output_dirs")
+        module_logger.addHandler(handler)
+        try:
+            monkeypatch.setattr("plt_optimizer.generate.output_dirs.shutil.rmtree", _refuse)
+            plan, export, out = batch["plan"], batch["export"], batch["out"]
+            job_ids = self._seed_stale_reports(batch)
+
+            reports = write_job_reports(plan, export, output_dir=out)
+        finally:
+            module_logger.removeHandler(handler)
+
+        assert reports.job_reports
+        for job_id in job_ids:
+            assert (out / job_id / "generation_report" / "report.json").exists()
+        assert any("Could not fully clear the report directory" in m for m in messages), messages
