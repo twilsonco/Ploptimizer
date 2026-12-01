@@ -1008,6 +1008,14 @@ class JobDefaults(BaseModel):
             "whole layout at once (the historical behaviour)."
         ),
     )
+    label_spacing: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Default air kept between neighbouring labels on a plate, inches "
+            "(job layer; 0.0 packs labels flush). Cascades job -> plate."
+        ),
+    )
     borders_holes_output: Optional[BordersHolesOutput] = Field(
         default=None,
         description=(
@@ -1461,6 +1469,7 @@ _JOB_LAYER_FIELDS: tuple[str, ...] = (
     "layout",
     "rotation_preference",
     "plate_fill",
+    "label_spacing",
     "borders_holes_output",
     "replacement_text_delimiter",
     "replacement_text_file_comment_string",

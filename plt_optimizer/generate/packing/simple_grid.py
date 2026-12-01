@@ -119,6 +119,7 @@ def pack_simple_grid(
     materials: Optional[Mapping[str, Optional[str]]] = None,
     tool_options: Optional[ToolOptionBlock] = None,
     tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
+    label_spacing: float = 0.0,
 ) -> list[PackedPlate]:
     """Grid-fill entries onto plates in strict content order.
 
@@ -150,6 +151,25 @@ def pack_simple_grid(
             :attr:`~plt_optimizer.generate.packing.layout.PackedPlate.tool_options`).
         tool_options_map: Optional bin-id to plate block mapping (falls back to
             ``tool_options``).
+        label_spacing: Minimum air, inches, to keep between labels and between
+            labels and the plate edge (see
+            :attr:`plt_optimizer.generate.schema.JobSpec.label_spacing`). See
+            the Note below for the geometry. ``0.0`` (the default) keeps the
+            historical flush grid bit-identical.
+
+    Note:
+        **Spacing.** The grid runs in a grown frame, matching the convention of
+        the ``rectpack`` path (see
+        :func:`~plt_optimizer.generate.packing.layout._pack_best`): every
+        label's cell gains the spacing on both axes, the plate's limits gain
+        HALF a spacing (exactly what the packer's bin gains), and every
+        placement is pulled back by half a spacing. A band therefore holds ``k``
+        labels while ``k * (size + spacing) <= plate + spacing / 2``, the last
+        label's ink ends inside the plate, and the engraved result is the same
+        convention on both engines -- full spacing between neighbouring ink, at
+        least half a spacing at the plate edge -- so a job's spacing survives a
+        ``layout`` change and both engines fill the same number of labels per
+        band.
 
     Returns:
         The non-empty ``PackedPlate`` objects, in bin declaration order,
@@ -166,6 +186,12 @@ def pack_simple_grid(
     clearance_map: Mapping[str, tuple[float, float]] = clearances or {}
     material_map: Mapping[str, Optional[str]] = materials or {}
     tool_options_by_bin: Mapping[str, Optional[ToolOptionBlock]] = tool_options_map or {}
+    # Cell padding, the placement inset it implies, and the plate-limit growth
+    # that keeps the grid's per-band count equal to the packer's (see the Note
+    # above).
+    pad = max(label_spacing, 0.0)
+    half_pad = pad / 2.0
+    limit_pad = pad / 2.0
     # Content order is the fill order, with declared ranks jumping the queue.
     remaining: list[_RectEntry] = sorted(entries, key=_placement_rank)
     plates: list[PackedPlate] = []
@@ -210,11 +236,11 @@ def pack_simple_grid(
             # -- the width that fixes a column's size, the height that
             # fixes a row's size.
             if column_major:
-                band_size, band_limit = height, plate_height
-                cross_size, cross_limit = width, plate_width
+                band_size, band_limit = height + pad, plate_height + limit_pad
+                cross_size, cross_limit = width + pad, plate_width + limit_pad
             else:
-                band_size, band_limit = width, plate_width
-                cross_size, cross_limit = height, plate_height
+                band_size, band_limit = width + pad, plate_width + limit_pad
+                cross_size, cross_limit = height + pad, plate_height + limit_pad
 
             if secondary + band_size > band_limit + _FIT_EPS:
                 # The label no longer fits the current band: close it
@@ -228,7 +254,11 @@ def pack_simple_grid(
                 # plate is full, remaining labels cascade to the next.
                 break
 
-            x, y = (main, secondary) if column_major else (secondary, main)
+            x, y = (
+                (main + half_pad, secondary + half_pad)
+                if column_major
+                else (secondary + half_pad, main + half_pad)
+            )
             _place(plate, remaining[index], x, y, left_clearance, top_clearance)
             secondary += band_size
             extent = max(extent, cross_size)

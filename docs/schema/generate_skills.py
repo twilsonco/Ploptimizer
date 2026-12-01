@@ -1301,6 +1301,7 @@ THEMES: Tuple[Theme, ...] = (
             "pinning labels to one plate",
             "choosing rows vs columns layout",
             "getting a fully saturated first plate",
+            "spacing labels apart on a plate",
         ),
         keywords=(
             "plates",
@@ -1309,6 +1310,7 @@ THEMES: Tuple[Theme, ...] = (
             "rotation",
             "rotation_preference",
             "plate_fill",
+            "label_spacing",
             "material",
             "material_weight_per_square_inch",
             "clearance",
@@ -1324,6 +1326,7 @@ THEMES: Tuple[Theme, ...] = (
             "allow_rotation",
             "rotation_preference",
             "plate_fill",
+            "label_spacing",
             "borders_holes_output",
             "left_clearance",
             "top_clearance",
@@ -1354,6 +1357,18 @@ THEMES: Tuple[Theme, ...] = (
             "whole sheets; `global` ranks the whole layout at once (the historical "
             "behaviour, and the way to reproduce an older plate map). Plate material is "
             "ranked first in both, so a full plate 1 never costs an extra sheet.",
+            "`label_spacing` is the air between neighbouring labels, inches (default "
+            "0.0 = labels touch): neighbours keep the full value edge-to-edge and the "
+            "outermost labels sit half of it inside the plate's clearance rectangle, so "
+            "it composes with `left_clearance` / `top_clearance` (a plate's keep-out "
+            "edge) and a label's own `margin` (air inside the label) instead of "
+            "replacing them. "
+            "Every fill order honours it, so a `plate_fill` or `layout` change never "
+            "loses the spacing, and a pool of plates declaring different values packs at "
+            "the largest (one pass packs at one spacing). A job with round labels reads it "
+            "as a MINIMUM edge gap: the ellipse packer already separates borders by the "
+            "engraved border width its cutters need, and the declared spacing is added to "
+            "that kerf, so it can only widen the gap, never cut into a cut.",
             "`text_chunk_mode: word` routes each word as its own rapid-travel node (better "
             "travel, more chunk boundaries); `line` (default) is one node per line.",
             "`left_clearance` / `top_clearance` are per-plate keep-out strips (e.g. a "

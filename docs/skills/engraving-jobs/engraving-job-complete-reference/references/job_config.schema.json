@@ -1148,6 +1148,20 @@
       "default": null,
       "description": "Default plate-fill ranking (job layer): 'plate_major' saturates the first plate at equal plate material (and lets the matching flush grid compete as a layout candidate), 'global' ranks the whole layout at once (the historical behaviour)."
     },
+    "label_spacing": {
+      "anyOf": [
+        {
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Default air kept between neighbouring labels on a plate, inches (job layer; 0.0 packs labels flush). Cascades job -> plate.",
+      "title": "Label Spacing"
+    },
     "borders_holes_output": {
       "anyOf": [
         {

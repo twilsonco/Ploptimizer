@@ -414,6 +414,7 @@ class TestJobsetPoolGate:
             ),
             allow_rotation=True,
             default_plate_clearance=None,
+            label_spacing=0.0,
         )
 
     def test_agreement_is_silent(self) -> None:

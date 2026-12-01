@@ -85,6 +85,7 @@ from plt_optimizer.generate.resolution import (
 )
 from plt_optimizer.generate.schema import (
     DEFAULT_BORDERS_HOLES_OUTPUT,
+    DEFAULT_LABEL_SPACING,
     DEFAULT_LAYOUT_MODE,
     TEXT_COLOR_ABBREVIATIONS,
     BordersHolesOutput,
@@ -1766,6 +1767,7 @@ def export_per_cutter_plts(
     default_plate_clearance: Optional[tuple[float, float]] = None,
     rotation_preference: Optional[RotationPreference] = None,
     plate_fill: Optional[PlateFill] = None,
+    label_spacing: Optional[float] = None,
     job_spec: Optional[JobSpec] = None,
     job_config: Optional[JobConfig] = None,
     available_cutters: Optional[list[float]] = None,
@@ -1888,6 +1890,14 @@ def export_per_cutter_plts(
             :func:`plt_optimizer.generate.packing.layout._plate_fill_rank_key`).
             ``None`` (the default) reads :attr:`JobSpec.plate_fill` from
             ``job_spec``, falling back to the default when no spec is given.
+        label_spacing: Air kept between neighbouring labels on a plate, inches
+            (see :attr:`JobSpec.label_spacing`). ``None`` (the default) reads
+            :attr:`JobSpec.label_spacing` from ``job_spec`` -- which already
+            carries the ``job-config.json`` job-layer default -- falling back to
+            :data:`~plt_optimizer.generate.schema.DEFAULT_LABEL_SPACING` (0.0,
+            the historical flush packing) when no spec is given. Per-plate
+            overrides are carried by the plates themselves (the schema cascades
+            job -> plate), so this argument is only the job-level value.
         job_spec: Optional JobSpec for applying tool option headers to
             generated PLT files. When provided, tool options (engraver
             parameters like cutting velocity, spindle speed, etc.) are
@@ -2120,6 +2130,11 @@ def export_per_cutter_plts(
                 if plate_fill is not None
                 else (job_spec.plate_fill if job_spec is not None else None)
                 or PlateFill.PLATE_MAJOR
+            ),
+            label_spacing=(
+                label_spacing
+                if label_spacing is not None
+                else (job_spec.label_spacing if job_spec is not None else DEFAULT_LABEL_SPACING)
             ),
         )
 

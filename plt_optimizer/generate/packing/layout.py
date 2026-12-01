@@ -77,6 +77,10 @@ logger = logging.getLogger(__name__)
 DEFAULT_PLATE_WIDTH: float = 24.0
 DEFAULT_PLATE_HEIGHT: float = 16.0
 
+# Air kept between neighbouring labels on a plate (``JobSpec.label_spacing``,
+# inches). 0.0 is the historical behaviour: labels pack edge to edge.
+DEFAULT_LABEL_SPACING: float = 0.0
+
 # Inter-label kerf used by the round (ellipse) packing pipeline when the
 # labels carry no boundary/hole cutter information (see
 # :func:`_round_clearance`). Matches the ellipse packer's default.
@@ -405,8 +409,17 @@ def _extract_packed_plates(
     materials: Optional[Mapping[str, Optional[str]]] = None,
     tool_options: Optional[ToolOptionBlock] = None,
     tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
+    label_spacing: float = 0.0,
 ) -> list[PackedPlate]:
     """Translate ``rectpack`` results into typed ``PackedPlate`` objects.
+
+    The packer ran in the inflated frame of :func:`_pack_best` (every rectangle
+    offered ``label_spacing`` wider/taller, every bin grown by half of it), so
+    this pass maps back to real plate space: a placement shifts right/down by
+    half the spacing (the air it shares with the plate edge) and its box loses
+    the full spacing, and a plate's size gives back the half spacing its bin was
+    grown by. At the default 0.0 the mapping is the identity -- bit-identical
+    output.
 
     Args:
         packer: A ``rectpack.Packer`` that has already executed ``pack()``.
@@ -442,6 +455,9 @@ def _extract_packed_plates(
             group's label block). Constrained-mode passes use it so a plate
             that declares its own options keeps them; bins missing from the
             mapping fall back to ``tool_options``.
+        label_spacing: Air in effect for this pack, inches (see
+            :attr:`PlateSpec.label_spacing`). ``0.0`` (the default) leaves the
+            packer's coordinates untouched.
 
     When ``transpose`` is set, each plate's instance ids are re-assigned
     onto the packed slots in text-oriented reading order before returning
@@ -455,6 +471,10 @@ def _extract_packed_plates(
     """
     clearance_map: Mapping[str, tuple[float, float]] = clearances or {}
     material_map: Mapping[str, Optional[str]] = materials or {}
+    # Half the air belongs to the gap a label shares with its neighbour (and
+    # with the plate edge); the full spacing is the pad the pack rects carry.
+    pad = max(label_spacing, 0.0)
+    half_pad = pad / 2.0
     tool_options_by_bin: Mapping[str, Optional[ToolOptionBlock]] = tool_options_map or {}
     final_plates: list[PackedPlate] = []
     # Global pre-pack content-order index per instance id (4th rid element),
@@ -474,8 +494,8 @@ def _extract_packed_plates(
             # real plate dimensions.
             plate = PackedPlate(
                 plate_id=bin_obj.bid,
-                width=bin_obj.height,
-                height=bin_obj.width,
+                width=bin_obj.height - half_pad,
+                height=bin_obj.width - half_pad,
                 left_clearance=left_clearance,
                 top_clearance=top_clearance,
                 material=bin_material,
@@ -484,8 +504,8 @@ def _extract_packed_plates(
         else:
             plate = PackedPlate(
                 plate_id=bin_obj.bid,
-                width=bin_obj.width,
-                height=bin_obj.height,
+                width=bin_obj.width - half_pad,
+                height=bin_obj.height - half_pad,
                 left_clearance=left_clearance,
                 top_clearance=top_clearance,
                 material=bin_material,
@@ -506,7 +526,9 @@ def _extract_packed_plates(
             # rotation is exactly a real-space rotation (a 90-degree swap
             # composed with the transpose is again a 90-degree swap), so
             # comparing against the packer-space width stays correct.
-            was_rotated = not math.isclose(rect.width, pack_width, rel_tol=1e-9)
+            # The pack width rides in the rid payload as a REAL dimension, so
+            # the inflated rect width is deflated back before the comparison.
+            was_rotated = not math.isclose(rect.width - pad, pack_width, rel_tol=1e-9)
 
             # Packer coordinates are offsets from the usable area's
             # top-left corner; the emitted plate frame is y-down (the
@@ -520,20 +542,20 @@ def _extract_packed_plates(
                 # then apply the clearance shift in real plate space.
                 packed_label = PackedLabel(
                     label_id=rect_id,
-                    x=rect.y + left_clearance,
-                    y=rect.x + top_clearance,
-                    width=rect.height,
-                    height=rect.width,
+                    x=rect.y + half_pad + left_clearance,
+                    y=rect.x + half_pad + top_clearance,
+                    width=rect.height - pad,
+                    height=rect.width - pad,
                     rotated=was_rotated,
                     source_label=source_label,
                 )
             else:
                 packed_label = PackedLabel(
                     label_id=rect_id,
-                    x=rect.x + left_clearance,
-                    y=rect.y + top_clearance,
-                    width=rect.width,
-                    height=rect.height,
+                    x=rect.x + half_pad + left_clearance,
+                    y=rect.y + half_pad + top_clearance,
+                    width=rect.width - pad,
+                    height=rect.height - pad,
                     rotated=was_rotated,
                     source_label=source_label,
                 )
@@ -725,26 +747,67 @@ def _reorder_ids_for_reader_order(
     return reassigned
 
 
-def _count_rotated(packer: _Packer) -> int:
+def _count_rotated(packer: _Packer, label_spacing: float = DEFAULT_LABEL_SPACING) -> int:
     """Count rectangles the packer placed in a rotated orientation.
 
     Compares each placed rectangle's width against the *packing* width
     carried in its ``rid`` payload (the same baseline used by
-    :func:`_extract_packed_plates`).
+    :func:`_extract_packed_plates`). The rid width is a real dimension, so a
+    pack run with a ``label_spacing`` first deflates the inflated rect.
 
     Args:
         packer: A ``rectpack.Packer`` that has already executed ``pack()``.
+        label_spacing: Air in effect for this pack, inches.
 
     Returns:
         Number of rectangles placed rotated 90 degrees.
     """
+    pad = max(label_spacing, 0.0)
     rotated = 0
     for bin_obj in packer:
         for rect in bin_obj:
             pack_width = rect.rid[2]
-            if not math.isclose(rect.width, pack_width, rel_tol=1e-9):
+            if not math.isclose(rect.width - pad, pack_width, rel_tol=1e-9):
                 rotated += 1
     return rotated
+
+
+def _assert_spacing_fits(
+    rectangles_with_rid: Sequence[tuple[float, float, Any]],
+    bin_specs: Sequence[tuple[float, float, str]],
+    label_spacing: float,
+) -> None:
+    """Fail fast when a plate's air leaves no room for the smallest label.
+
+    In the inflated frame a label is ``width + S`` wide and a plate offers
+    ``plate + S/2``, so a label packs while it is at most ``plate - S/2`` wide:
+    a plate has to carry the air it asked for. A label that clears no plate is
+    reported here, because the generic "labels do not fit" error from the packer
+    points at label size, not at the spacing that consumed the room.
+
+    Args:
+        rectangles_with_rid: The labels offered to the packer (real sizes).
+        bin_specs: The ``(width, height, bid)`` plates of this run.
+        label_spacing: Air in effect, inches (only called when > 0).
+
+    Raises:
+        LayoutFitError: If the smallest label does not fit any plate once the
+            plate has to carry half the air.
+    """
+    if not rectangles_with_rid or not bin_specs:
+        return
+    min_width = min(rect[0] for rect in rectangles_with_rid)
+    min_height = min(rect[1] for rect in rectangles_with_rid)
+    half = label_spacing / 2.0
+    if all(
+        min_width + label_spacing > width + half or min_height + label_spacing > height + half
+        for width, height, _bid in bin_specs
+    ):
+        raise LayoutFitError(
+            f"label_spacing {label_spacing:g}in leaves no room for the smallest "
+            f"label ({min_width:g} x {min_height:g}in): a plate needs at least "
+            f"{min_width + half:g} x {min_height + half:g}in."
+        )
 
 
 def _pack_best(
@@ -754,6 +817,7 @@ def _pack_best(
     layout: LayoutMode = LayoutMode.ROWS,
     rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
     plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> _Packer:
     """Run several packing heuristics and return the packer with the best fit.
 
@@ -813,6 +877,17 @@ def _pack_best(
             :attr:`plt_optimizer.generate.schema.JobSpec.plate_fill`).
             ``PlateFill.GLOBAL`` reproduces the historical ranking exactly, and
             is the only mode that skips the per-candidate plan measurement.
+        label_spacing: Air kept between neighbouring labels, inches
+            (see :attr:`plt_optimizer.generate.schema.JobSpec.label_spacing`).
+            The pack runs in an INFLATED frame: every rectangle is offered
+            ``label_spacing`` wider/taller and every bin is grown by S/2 (the air
+            at the plate's outer edge), so the air a label needs becomes real
+            free space a guillotine packer cannot slide through. Neighbour gaps
+            come out exactly S; plate-edge gaps come out S/2, and ink stays
+            inside the declared plate.
+            Every geometry ranking metric measures the inflated plan, so
+            "cheaper material" means the material the job really consumes.
+            0.0 (the default) is the identity: bit-identical packing.
 
     Returns:
         The best-performing configured ``rectpack.Packer`` that successfully
@@ -829,6 +904,20 @@ def _pack_best(
 
     packer_rects = _transpose_entries(rectangles_with_rid, transpose)
     packer_bins = [(h, w, bid) for w, h, bid in bin_specs] if transpose else bin_specs
+
+    # Build the inflated frame (see the ``label_spacing`` docstring). Padding a
+    # rect on both axes applies to both orientations, so rotation stays
+    # orientation-agnostic. Each bin grows by HALF the spacing: a label pays the
+    # full air between neighbours (the pad its rect carries) and only half of it
+    # at the plate's outer edge, which is the geometry
+    # :func:`_extract_packed_plates` maps back. The ``rid`` payload keeps the
+    # real dimensions, which is what rotation detection and the deflated
+    # placements compare against.
+    pad = max(label_spacing, 0.0)
+    if pad > 0.0:
+        packer_rects = [(w + pad, h + pad, rid) for w, h, rid in packer_rects]
+        packer_bins = [(w + pad / 2.0, h + pad / 2.0, bid) for w, h, bid in packer_bins]
+        _assert_spacing_fits(rectangles_with_rid, bin_specs, pad)
 
     best_packer: Optional[_Packer] = None
     best_packed: int = -1
@@ -859,8 +948,8 @@ def _pack_best(
             packer.pack()
 
             total_packed = sum(len(b) for b in packer)
-            footprint = _plate_footprint(packer)
-            rotations = _count_rotated(packer)
+            footprint = _plate_footprint(packer, pad)
+            rotations = _count_rotated(packer, pad)
             height_fill, width_fill = _fill_axis_extents(packer, transpose)
             # ``columns`` fills each plate top-to-bottom, so its fill axis is the
             # plate height; ``rows`` fills left-to-right, so it is the plate
@@ -878,7 +967,7 @@ def _pack_best(
             best_full = best_packer is not None and best_packed == len(rectangles_with_rid)
             candidate_key: Tuple[Any, ...] = (
                 _plate_fill_rank_key(
-                    _plan_metrics_from_packer(packer, transpose), rotation_preference
+                    _plan_metrics_from_packer(packer, transpose, pad), rotation_preference
                 )
                 if plate_fill is PlateFill.PLATE_MAJOR
                 else _fill_rank_key(
@@ -917,6 +1006,7 @@ def _rectpack_plates(
     tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
     rotation_preference: RotationPreference,
     plate_fill: PlateFill,
+    label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> list[PackedPlate]:
     """Pack rectangles with the ``rectpack`` ensemble and extract plates.
 
@@ -937,6 +1027,8 @@ def _rectpack_plates(
             ``tool_options``).
         rotation_preference: Ranking preference for rotation counts.
         plate_fill: Ranking policy for plate saturation.
+        label_spacing: Air between neighbouring labels, inches (forwarded to
+            the pack and the extraction that maps it back).
 
     Returns:
         The non-empty ``PackedPlate`` objects, in plate order.
@@ -951,6 +1043,7 @@ def _rectpack_plates(
         layout=layout,
         rotation_preference=rotation_preference,
         plate_fill=plate_fill,
+        label_spacing=label_spacing,
     )
     return _extract_packed_plates(
         packer,
@@ -960,6 +1053,7 @@ def _rectpack_plates(
         materials=materials,
         tool_options=tool_options,
         tool_options_map=tool_options_map,
+        label_spacing=label_spacing,
     )
 
 
@@ -975,6 +1069,7 @@ def _pack_group(
     tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
     rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
     plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> list[PackedPlate]:
     """Pack rectangles onto one group of same-mode plates and extract plates.
 
@@ -1020,6 +1115,9 @@ def _pack_group(
             the awkward remainder is optimized per plate, while mixed-size jobs
             whose order tiles nothing keep the ``rectpack`` plan because the
             ranking decides.
+        label_spacing: Air between neighbouring labels, inches. Forwarded to
+            the pack, the flush-grid path (which lays the air out as real row
+            and column gaps) and the plan ranking.
 
     Returns:
         The non-empty ``PackedPlate`` objects produced by this packing pass.
@@ -1038,6 +1136,7 @@ def _pack_group(
             materials=materials,
             tool_options=tool_options,
             tool_options_map=tool_options_map,
+            label_spacing=label_spacing,
         )
 
     packer = _pack_best(
@@ -1047,6 +1146,7 @@ def _pack_group(
         layout=layout,
         rotation_preference=rotation_preference,
         plate_fill=plate_fill,
+        label_spacing=label_spacing,
     )
     rect_plates = _extract_packed_plates(
         packer,
@@ -1056,6 +1156,7 @@ def _pack_group(
         materials=materials,
         tool_options=tool_options,
         tool_options_map=tool_options_map,
+        label_spacing=label_spacing,
     )
 
     grid_plates: list[PackedPlate] = []
@@ -1081,6 +1182,7 @@ def _pack_group(
             materials=materials,
             tool_options=tool_options,
             tool_options_map=tool_options_map,
+            label_spacing=label_spacing,
         )
 
         # The grid is strict about content order: the first label that no longer
@@ -1107,17 +1209,22 @@ def _pack_group(
                 tool_options_map=tool_options_map,
                 rotation_preference=rotation_preference,
                 plate_fill=plate_fill,
+                label_spacing=label_spacing,
             )
             grid_plates = [*grid_plates, *tail_plates]
 
     if sum(len(plate.labels) for plate in grid_plates) < len(rectangles_with_rid):
         return rect_plates
     fill_is_height = layout is LayoutMode.COLUMNS
+    # Both plans are measured in the inflated frame (their placements/plates are
+    # the real geometry), so the ranking sees the air they consume.
     grid_key = _plate_fill_rank_key(
-        _plan_metrics_from_plates(grid_plates, fill_is_height=fill_is_height), rotation_preference
+        _plan_metrics_from_plates(grid_plates, fill_is_height=fill_is_height),
+        rotation_preference,
     )
     rect_key = _plate_fill_rank_key(
-        _plan_metrics_from_plates(rect_plates, fill_is_height=fill_is_height), rotation_preference
+        _plan_metrics_from_plates(rect_plates, fill_is_height=fill_is_height),
+        rotation_preference,
     )
     return grid_plates if grid_key < rect_key else rect_plates
 
@@ -1562,6 +1669,7 @@ def _pack_pinned_entries(
     clearances: Mapping[str, tuple[float, float]],
     rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
     plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> list[PackedPlate]:
     """Pack plate-pinned entries, one exclusive single-plate pass each.
 
@@ -1666,6 +1774,8 @@ def _pack_pinned_entries(
             tool_options=pinned_tool_options,
             rotation_preference=plate.rotation_preference or rotation_preference,
             plate_fill=plate.plate_fill or plate_fill,
+            # A pinned pass is exactly one plate, so its own declaration wins.
+            label_spacing=_group_label_spacing([plate], label_spacing),
         )
         placed_ids = {packed.label_id for packed_plate in plates for packed in packed_plate.labels}
         leftover = [entry for entry in entries if entry[2][0] not in placed_ids]
@@ -1689,6 +1799,7 @@ def _pack_entries_with_pinners(
     default_plate_clearance: Optional[tuple[float, float]],
     rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
     plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> tuple[list[PackedPlate], list[_RectEntry]]:
     """Pack entries, dispatching round labels to the adjacent ellipse pipeline.
 
@@ -1734,6 +1845,7 @@ def _pack_entries_with_pinners(
         default_plate_clearance,
         rotation_preference,
         plate_fill,
+        label_spacing,
     )
     if not round_entries:
         # Rectangular-only job: the historical one-pipeline behavior,
@@ -1749,6 +1861,7 @@ def _pack_entries_with_pinners(
         default_plate_clearance,
         _plate_clearances(provided_plates),
         occupancy,
+        label_spacing=label_spacing,
     )
 
     # Merge round placements into the plates sharing their id; round-only
@@ -1806,6 +1919,7 @@ def _pack_rect_entries_with_pinners(
     default_plate_clearance: Optional[tuple[float, float]],
     rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
     plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> tuple[list[PackedPlate], list[_RectEntry]]:
     """Pack entries honoring plate pinning, then material-partitioned packing.
 
@@ -1861,6 +1975,7 @@ def _pack_rect_entries_with_pinners(
         all_clearances,
         rotation_preference,
         plate_fill,
+        label_spacing,
     )
 
     unpinned_entries = (
@@ -1936,6 +2051,7 @@ def _pack_rect_entries_with_pinners(
                 tool_options_map=pool_tool_options,
                 rotation_preference=_group_rotation_preference(pool, rotation_preference),
                 plate_fill=_group_plate_fill(pool, plate_fill),
+                label_spacing=_group_label_spacing(pool, label_spacing),
             )
             if group_leftover:
                 display = _group_display_material(entries)
@@ -1975,6 +2091,7 @@ def _pack_rect_entries_with_pinners(
                 tool_options=group_tool_options,
                 rotation_preference=rotation_preference,
                 plate_fill=plate_fill,
+                label_spacing=label_spacing,
             )
             unpinned_plates.extend(plates)
             leftover.extend(group_leftover)
@@ -1982,7 +2099,7 @@ def _pack_rect_entries_with_pinners(
     return pinned_plates + unpinned_plates, leftover
 
 
-def _plate_footprint(packer: _Packer) -> float:
+def _plate_footprint(packer: _Packer, label_spacing: float = DEFAULT_LABEL_SPACING) -> float:
     """Compute the total used material area across a packed result.
 
     For each non-empty plate, computes the bounding box of its placed labels
@@ -1994,10 +2111,15 @@ def _plate_footprint(packer: _Packer) -> float:
 
     Args:
         packer: A ``rectpack.Packer`` that has already executed ``pack()``.
+        label_spacing: Air in effect, inches. The envelope is measured in the
+            inflated frame, so half of it (the air at the plate's outer edge) is
+            taken back off each axis: the metric stays the REAL ink box, which is
+            what keeps a spacing from changing which plan wins.
 
     Returns:
         The sum over non-empty bins of the used bounding-box area.
     """
+    half = max(label_spacing, 0.0) / 2.0
     footprint = 0.0
     for bin_obj in packer:
         if len(bin_obj) == 0:
@@ -2007,7 +2129,7 @@ def _plate_footprint(packer: _Packer) -> float:
         for rect in bin_obj:
             max_x = max(max_x, rect.x + rect.width)
             max_y = max(max_y, rect.y + rect.height)
-        footprint += max_x * max_y
+        footprint += max(max_x - half, 0.0) * max(max_y - half, 0.0)
     return footprint
 
 
@@ -2176,7 +2298,9 @@ class _PlanMetrics:
     rotations: int
 
 
-def _plan_metrics_from_packer(packer: _Packer, transpose: bool) -> _PlanMetrics:
+def _plan_metrics_from_packer(
+    packer: _Packer, transpose: bool, label_spacing: float = DEFAULT_LABEL_SPACING
+) -> _PlanMetrics:
     """Measure a ``rectpack`` result as a layout plan.
 
     Plates are walked in bin order (the order they were declared), so the fill
@@ -2192,11 +2316,19 @@ def _plan_metrics_from_packer(packer: _Packer, transpose: bool) -> _PlanMetrics:
         transpose: Whether the pack ran in the transposed (``columns``) frame.
             Only documents the frame the ratios are taken in -- the fill axis is
             the packer X axis either way.
+        label_spacing: Air in effect, inches. The pack ran in the inflated frame
+            of :func:`_pack_best`, so every extent is deflated back to real plate
+            space (half the air off each plate edge, the full air off every
+            slot): a plan measured here reports the same geometry
+            :func:`_plan_metrics_from_plates` reports for the plates it produced,
+            which is what keeps a spacing from changing which plan wins.
 
     Returns:
         The plan's ranking metrics.
     """
     del transpose  # Documented above: the fill axis is the packer's X axis.
+    pad = max(label_spacing, 0.0)
+    half = pad / 2.0
     sheet_area = 0.0
     bbox_area = 0.0
     bands: list[int] = []
@@ -2211,15 +2343,22 @@ def _plan_metrics_from_packer(packer: _Packer, transpose: bool) -> _PlanMetrics:
         for rect in bin_obj:
             right = max(right, rect.x + rect.width)
             bottom = max(bottom, rect.y + rect.height)
-        fill = right / bin_obj.width
-        sheet_area += bin_obj.width * bin_obj.height
+        # Deflate the frame: half the air is the plate's own outer edge, the full
+        # air is the pad every slot carries (see :func:`_extract_packed_plates`).
+        plate_width = max(bin_obj.width - half, 0.0)
+        plate_height = max(bin_obj.height - half, 0.0)
+        right = max(right - half, 0.0)
+        bottom = max(bottom - half, 0.0)
+        fill = right / plate_width if plate_width > 0.0 else 0.0
+        sheet_area += plate_width * plate_height
         bbox_area += right * bottom
         bands.append(int(round(fill / PLATE_FILL_BAND)))
         fills.append(fill)
-        crosses.append(bottom / bin_obj.height)
+        crosses.append(bottom / plate_height if plate_height > 0.0 else 0.0)
+        usable = plate_width * plate_height
         areas.append(
-            sum(rect.width * rect.height for rect in bin_obj) / (bin_obj.width * bin_obj.height)
-            if bin_obj.width * bin_obj.height > 0
+            sum((rect.width - pad) * (rect.height - pad) for rect in bin_obj) / usable
+            if usable > 0
             else 0.0
         )
     return _PlanMetrics(
@@ -2229,12 +2368,14 @@ def _plan_metrics_from_packer(packer: _Packer, transpose: bool) -> _PlanMetrics:
         cross_axis=min(crosses) if crosses else 0.0,
         area_fills=tuple(areas),
         bbox_area=bbox_area,
-        rotations=_count_rotated(packer),
+        rotations=_count_rotated(packer, label_spacing),
     )
 
 
 def _plan_metrics_from_plates(
-    plates: Sequence[PackedPlate], *, fill_is_height: bool = False
+    plates: Sequence[PackedPlate],
+    *,
+    fill_is_height: bool = False,
 ) -> _PlanMetrics:
     """Measure a produced plate list as a layout plan.
 
@@ -2260,19 +2401,24 @@ def _plan_metrics_from_plates(
     crosses: list[float] = []
     areas: list[float] = []
     rotations = 0
+    # The placements and plate sizes are already REAL geometry: a spacing reaches
+    # a grid plan through the pitch of its placements, exactly as it reaches a
+    # rectpack plan through the deflated extraction, so both rank identically.
     for plate in plates:
         if not plate.labels:
             continue
+        plate_width = plate.width
+        plate_height = plate.height
         right = max(label.x + label.width for label in plate.labels)
         bottom = max(label.y + label.height for label in plate.labels)
-        fill = bottom / plate.height if fill_is_height else right / plate.width
-        cross = right / plate.width if fill_is_height else bottom / plate.height
-        sheet_area += plate.width * plate.height
+        fill = bottom / plate_height if fill_is_height else right / plate_width
+        cross = right / plate_width if fill_is_height else bottom / plate_height
+        sheet_area += plate_width * plate_height
         bbox_area += right * bottom
         bands.append(int(round(fill / PLATE_FILL_BAND)))
         fills.append(fill)
         crosses.append(cross)
-        usable = plate.width * plate.height
+        usable = plate_width * plate_height
         areas.append(
             sum(label.width * label.height for label in plate.labels) / usable
             if usable > 0
@@ -2357,6 +2503,30 @@ def _group_plate_fill(plates: Sequence[PlateSpec], fallback: PlateFill) -> Plate
         if only is not None:
             return only
     return fallback
+
+
+def _group_label_spacing(plates: Sequence[PlateSpec], fallback: float) -> float:
+    """Return the label spacing one packing pool must use, inches.
+
+    A spacing is a MINIMUM, so a pool that declares several uses the widest one:
+    that satisfies every plate in the pool, while the narrowest would silently
+    ignore the plate that asked for more air (this is why the rule differs from
+    :func:`_group_plate_fill`, where a mode has no "widest wins" reading). The
+    schema cascade fills every plate's ``label_spacing`` from the job, so a pool
+    normally has one answer already; a pool with no declaration at all uses
+    ``fallback``, the value the caller passed for the run.
+
+    Args:
+        plates: The plates of one packing pool.
+        fallback: Spacing to use when no plate of the pool declares one.
+
+    Returns:
+        The spacing to pack with, inches (never negative).
+    """
+    declared = [plate.label_spacing for plate in plates if plate.label_spacing is not None]
+    if not declared:
+        return max(fallback, 0.0)
+    return max(declared)
 
 
 def _split_shape_entries(
@@ -2482,7 +2652,9 @@ def _pack_round_entries_on_plate(
     return plate, leftover
 
 
-def _round_clearance(entries: Sequence[_RectEntry]) -> float:
+def _round_clearance(
+    entries: Sequence[_RectEntry], label_spacing: float = DEFAULT_LABEL_SPACING
+) -> float:
     """Return the inter-label kerf for one round packing pass, inches.
 
     Ellipse borders are cut by the boundary/hole tool, so two adjacent
@@ -2492,14 +2664,20 @@ def _round_clearance(entries: Sequence[_RectEntry]) -> float:
     ellipse packer's 1/16in default when the labels carry no cutter
     information.
 
+    A declared ``label_spacing`` is a FLOOR: round labels never pack tighter
+    than the kerf their cutters need, and the spec value can only widen the gap.
+
     Args:
         entries: The round entries of one pass.
+        label_spacing: Air declared for the run, inches (a floor).
 
     Returns:
         The kerf/spacing clearance, inches.
     """
     cutters = [entry[2][1].effective_hole_cutter_diameter for entry in entries]
-    return max(cutters, default=DEFAULT_ROUND_CLEARANCE_IN)
+    kerf = max(cutters, default=DEFAULT_ROUND_CLEARANCE_IN)
+    # The declared air can only widen the kerf the cutters need (never narrow it).
+    return max(kerf, max(label_spacing, 0.0))
 
 
 def _scrap_direction(layout: LayoutMode) -> ScrapDirectionValue:
@@ -2532,6 +2710,7 @@ def _pack_round_entries_with_pinners(
     default_plate_clearance: Optional[tuple[float, float]],
     clearances: Mapping[str, tuple[float, float]],
     occupancy: Mapping[str, Sequence[tuple[float, float, float, float]]],
+    label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> tuple[list[PackedPlate], list[_RectEntry]]:
     """Pack all round entries through the adjacent ellipse pipeline.
 
@@ -2567,7 +2746,9 @@ def _pack_round_entries_with_pinners(
 
     is_constrained = provided_plates is not None and len(provided_plates) > 0
     plate_by_id = {plate.id: plate for plate in provided_plates or []}
-    clearance = _round_clearance(round_entries)
+    clearance = _round_clearance(
+        round_entries, _group_label_spacing(list(provided_plates or []), label_spacing)
+    )
     mode = _scrap_direction(layout)
 
     def _clearance_of(plate_id: str, plate: Optional[PlateSpec]) -> tuple[float, float]:
@@ -2724,6 +2905,7 @@ def _pack_groups(
     tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
     rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
     plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> tuple[list[PackedPlate], list[_RectEntry]]:
     """Pack rectangles through sequential same-mode plate groups.
 
@@ -2775,6 +2957,7 @@ def _pack_groups(
             tool_options_map,
             rotation_preference=rotation_preference,
             plate_fill=plate_fill,
+            label_spacing=label_spacing,
         )
         if not plates:
             continue
@@ -2794,6 +2977,7 @@ def generate_layout(
     default_plate_clearance: Optional[tuple[float, float]] = None,
     rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
     plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    label_spacing: Optional[float] = None,
 ) -> list[PackedPlate]:
     """Pack resolved labels onto physical plates.
 
@@ -2826,6 +3010,12 @@ def generate_layout(
         rotation_preference: Ranking preference between packings that fit --
             the ``layout`` fill order (default, historical) or the fewest
             rotated labels (see :func:`_fill_rank_key`).
+        label_spacing: Air kept between neighbouring labels, inches
+            (``JobSpec.label_spacing``). ``None`` (the default) means the caller
+            declares no job-level value, so plates declaring their own
+            :attr:`~plt_optimizer.generate.schema.PlateSpec.label_spacing` keep
+            it; when set, a plate's own declaration still wins. 0.0 packs labels
+            edge to edge, the historical behaviour.
 
     Returns:
         A list of ``PackedPlate`` objects containing all successfully
@@ -2867,6 +3057,7 @@ def generate_layout(
         default_plate_size=default_plate_size,
         default_plate_clearance=default_plate_clearance,
         rotation_preference=rotation_preference,
+        label_spacing=(label_spacing if label_spacing is not None else DEFAULT_LABEL_SPACING),
     )
 
     # Verify all labels were packed.
@@ -2904,6 +3095,7 @@ def generate_layout_with_bounds(
     rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
     plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
     tool_pens: Optional[Mapping[ToolPenKey, int]] = None,
+    label_spacing: Optional[float] = None,
 ) -> tuple[list[PackedPlate], dict[str, RenderedLabel]]:
     """Pack resolved labels onto plates using rendered dimensions.
 
@@ -2948,6 +3140,9 @@ def generate_layout_with_bounds(
             rotated labels (see :func:`_fill_rank_key`). Round (ellipse)
             labels are unaffected: they place through the ellipse packer,
             which never rotates.
+        label_spacing: Air kept between neighbouring labels, inches
+            (``JobSpec.label_spacing``); a plate's own declaration wins over it.
+            0.0 packs edge to edge, the historical behaviour.
 
     Returns:
         A tuple of:
@@ -2996,6 +3191,7 @@ def generate_layout_with_bounds(
         default_plate_clearance=default_plate_clearance,
         rotation_preference=rotation_preference,
         plate_fill=plate_fill,
+        label_spacing=(label_spacing if label_spacing is not None else DEFAULT_LABEL_SPACING),
     )
 
     # Verify all labels were packed.

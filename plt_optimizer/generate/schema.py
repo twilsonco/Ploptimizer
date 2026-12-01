@@ -456,6 +456,16 @@ class PlateFill(str, Enum):
 DEFAULT_PLATE_FILL: PlateFill = PlateFill.PLATE_MAJOR
 
 
+# Default air kept between neighbouring labels on a plate, inches. `0.0` is
+# the historical flush packing (labels touch). This is the label-to-label
+# spacing knob: plate-edge air is `left_clearance`/`top_clearance`, air inside
+# one label is its own `margin`/`h_margin`/`v_margin`, hole-to-text air is
+# `hole_text_collision_distance` -- none of them spaces one label away from its
+# neighbour. Shop-level defaults live in `job-config.json` (see
+# `JobDefaults.label_spacing`).
+DEFAULT_LABEL_SPACING: float = 0.0
+
+
 class BordersHolesOutput(str, Enum):
     """Enumeration of how a label's border and drill-hole strokes are written.
 
@@ -3065,6 +3075,17 @@ class PlateSpec(BaseModel):
             "policy, so a pool of plates must agree."
         ),
     )
+    label_spacing: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Per-plate inter-label spacing override in inches (None = inherit "
+            "the job value): air kept between neighbouring labels. One "
+            "packing pass packs with exactly one spacing, so a pool of plates "
+            "must agree (a mixed pool packs at the largest value). See the "
+            "job-level `label_spacing`."
+        ),
+    )
     material: Optional[str] = Field(
         default=None,
         description=(
@@ -3540,6 +3561,26 @@ class JobSpec(LabelAttributes):
             "plan."
         ),
     )
+    label_spacing: float = Field(
+        default=DEFAULT_LABEL_SPACING,
+        ge=0.0,
+        description=(
+            "Air kept between neighbouring labels on a plate, inches "
+            "(default 0.0 = labels touch, the historical packing). Applies in "
+            "both x and y, to every fill order, and to round labels (as a "
+            "minimum edge gap: the ellipse packer separates borders by the "
+            "width its cutters need and the declared spacing can only widen "
+            "that). Neighbouring labels "
+            "keep the full value edge-to-edge; the outermost labels sit half "
+            "of it inside the plate's clearance rectangle. This is the "
+            "label-to-label knob -- plate-edge air is `left_clearance` / "
+            "`top_clearance` and air inside one label is its own `margin` / "
+            "`h_margin` / `v_margin`. Cascades "
+            "job -> plate; one packing pass packs with exactly one spacing, "
+            "so a pool of plates (and a jobset's shared sheets) uses the "
+            "largest declared value."
+        ),
+    )
     left_clearance: Optional[float] = Field(
         default=None,
         ge=0.0,
@@ -3811,6 +3852,31 @@ class JobSpec(LabelAttributes):
         for plate in self.plates:
             if "plate_fill" not in plate.model_fields_set:
                 updated_plates.append(plate.model_copy(update={"plate_fill": self.plate_fill}))
+            else:
+                updated_plates.append(plate)
+        self.plates = updated_plates
+        return self
+
+    @model_validator(mode="after")
+    def _apply_job_level_label_spacing(self) -> JobSpec:
+        """Cascade the job-level inter-label spacing onto plates that omit it.
+
+        Mirrors :meth:`_apply_job_level_plate_fill`: an explicit plate value
+        always wins, plates that omit `label_spacing` inherit the job-level
+        value, so a packing pass reads the plate value and never has to look
+        the job value up (one pass packs with exactly one spacing).
+
+        Returns:
+            Self for method chaining.
+        """
+        if self.plates is None:
+            return self
+        updated_plates: list[PlateSpec] = []
+        for plate in self.plates:
+            if "label_spacing" not in plate.model_fields_set:
+                updated_plates.append(
+                    plate.model_copy(update={"label_spacing": self.label_spacing})
+                )
             else:
                 updated_plates.append(plate)
         self.plates = updated_plates

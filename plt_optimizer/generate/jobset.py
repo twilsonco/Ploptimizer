@@ -816,6 +816,38 @@ def _gate_pool_setting_warnings(contexts: Sequence[ResolvedJobContext]) -> list[
             "wins for the whole pool"
         )
 
+    def _member_spacing(context: ResolvedJobContext) -> float:
+        """The spacing this member asks for: job value, plate overrides included.
+
+        A member that declares nothing (a missing attribute, a non-numeric stub)
+        reads as the 0.0 default, so a test double never looks like a request.
+        """
+
+        def read(owner: object) -> float:
+            value = getattr(owner, "label_spacing", None)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return 0.0
+            return float(value)
+
+        declared = [read(context.spec)]
+        plates = getattr(context.spec, "plates", None) or []
+        declared.extend(read(plate) for plate in plates)
+        return max(declared)
+
+    # Unlike the settings above, a spacing is never resolved by "first member
+    # wins": one packing pass can only keep one distance, and the largest
+    # declaration is the only value that honours every member's request.
+    spacings = [_member_spacing(ctx) for ctx in contexts]
+    widest = max(spacings)
+    if widest > 0.0 and min(spacings) < widest:
+        values = ", ".join(
+            f"{ctx.record.display_name}={spacing}" for ctx, spacing in zip(contexts, spacings)
+        )
+        warnings.append(
+            f"label_spacing differs across jobset members ({values}); "
+            f"shared material packs at the largest value ({widest})"
+        )
+
     return warnings
 
 
