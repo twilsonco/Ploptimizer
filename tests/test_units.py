@@ -4,6 +4,9 @@ These tests pin the *derivation* of the plotter scale (so an accidental edit to
 the metric constants is caught), the decoupled Z scale, and the rounding
 contract of the conversion helpers. They also pin the reference-file evidence
 itself: the EngraveLab grid sheet's coordinates are exact multiples of 1016.
+
+The grid sheet is read from ``tests_deps/test_rect_grid13sheet0.plt`` (frozen
+fixture, byte-identical to the ``examples/`` sample of the same name).
 """
 
 from __future__ import annotations
@@ -24,7 +27,10 @@ from plt_optimizer.core.units import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-REFERENCE_GRID = REPO_ROOT / "examples" / "test_rect_grid13sheet0.txt"
+# The frozen fixture, not the ``examples/`` sample it was copied from: this is
+# the evidence for the 1016 device scale (root AGENTS.md section 4), so it must
+# not live in mutable, user-facing sample material.
+REFERENCE_GRID = REPO_ROOT / "tests_deps" / "test_rect_grid13sheet0.plt"
 
 
 class TestScaleDerivation:

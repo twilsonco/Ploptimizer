@@ -19,7 +19,7 @@ The pipeline historically emitted 1000 units/inch (a convenient "1 unit =
 
 Reference proof, from EngraveLab-produced files kept in this repo:
 
-* ``examples/test_rect_grid13sheet0.txt`` -- every coordinate is an exact
+* ``tests_deps/test_rect_grid13sheet0.plt`` -- every coordinate is an exact
   multiple of 1016. The grid cells are ``3048 x 2032`` with lines at
   2032/3048/4064/6096/8128/9144/10160/12192, i.e. exactly 2/3/4/6/8/9/10/12
   inches. At 1000 units/inch a 3x2in cell would read 3000x2000.
