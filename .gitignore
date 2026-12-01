@@ -11,7 +11,7 @@ __pycache__/
 .deltabox/
 
 .venv/
-.uv-cache/
+*.uv-cache/
 
 
 build
