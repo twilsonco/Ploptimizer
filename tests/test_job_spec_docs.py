@@ -268,7 +268,14 @@ class TestFontDocumentation:
 
 
 class TestExampleSpecsParse:
-    """Every checked-in example job spec must parse against the schema."""
+    """Every checked-in example job spec must parse against the schema.
+
+    Smoke test over user-facing samples: assert self-consistency, never byte
+    equality with a generated artifact. This is the sanctioned use of
+    ``examples/`` in a test — the shipped samples ARE the subject under test —
+    so editing a sample cannot redden it, and neither can deleting one: the
+    parametrization skips when the directory is missing or empty.
+    """
 
     @staticmethod
     def _example_job_specs() -> list[Path]:
@@ -279,7 +286,8 @@ class TestExampleSpecsParse:
             Jobset documents (root ``jobset:``) are excluded — they are
             parsed by ``parse_jobset_yaml`` and covered by
             ``tests/test_jobset_*.py``; ``parse_yaml`` refuses them by
-            design with a pointer to ``generate --jobset``.
+            design with a pointer to ``generate --jobset``. An empty list
+            (directory deleted) skips the parametrized tests.
         """
         from plt_optimizer.generate.jobset import is_jobset_file
 
@@ -293,6 +301,9 @@ class TestExampleSpecsParse:
     )
     def test_example_parses(self, spec_path: Path) -> None:
         """examples/job_specs/*.yaml validate through parse_yaml().
+
+        Self-consistency only: the sample is the subject, so an operator edit
+        changes which fixtures run, never what a fixture must contain.
 
         Args:
             spec_path: The example YAML file (parametrized).
@@ -315,7 +326,8 @@ class TestExampleSpecsParse:
 
         Exercises the artifact as a *machine-usable* contract (the workflow
         documented in docs/schema/README.md), catching e.g. broken ``$ref``
-        pointers that ``parse_yaml`` alone would not surface.
+        pointers that ``parse_yaml`` alone would not surface. Checks the
+        sample against the schema only — no generated artifact is compared.
 
         Args:
             spec_path: The example YAML file (parametrized).
