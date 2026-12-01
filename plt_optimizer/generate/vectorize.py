@@ -3125,7 +3125,12 @@ def _write_simple_plots(
             plate_no,
             combined,
             pdf_dir / f"{_plate_prefix(plate_no)}all_{job_id}.pdf",
-            _combined_title(name, plate_no, result.tool_notes_by_plate.get(plate_no, "")),
+            _combined_title(
+                name,
+                plate_no,
+                result.tool_notes_by_plate.get(plate_no, ""),
+                material=result.material_by_plate.get(plate_no),
+            ),
             overlays.get(plate_no, ()),
         )
         panels.append(
@@ -3186,7 +3191,11 @@ def _write_simple_plots(
                 content,
                 pdf_dir / f"{_plate_prefix(plate_no)}all_{member_id}.pdf",
                 _combined_title(
-                    _display(owner), plate_no, result.tool_notes_by_plate.get(plate_no, ""), shared
+                    _display(owner),
+                    plate_no,
+                    result.tool_notes_by_plate.get(plate_no, ""),
+                    shared,
+                    material=result.material_by_plate.get(plate_no),
                 ),
                 (),
             )
@@ -3194,7 +3203,13 @@ def _write_simple_plots(
     return pdf_paths
 
 
-def _combined_title(name: str, plate_no: int, tool_note: str = "", shared: str = "") -> str:
+def _combined_title(
+    name: str,
+    plate_no: int,
+    tool_note: str = "",
+    shared: str = "",
+    material: str | None = None,
+) -> str:
     """Title of one whole-sheet (``all_*``) proof.
 
     Args:
@@ -3206,15 +3221,25 @@ def _combined_title(name: str, plate_no: int, tool_note: str = "", shared: str =
             sheet is NOT engraved with the job defaults (optional).
         shared: The comma-joined names of the jobs sharing the sheet, for a
             jobset per-job proof on a shared plate (optional).
+        material: The plate's stock material name (see
+            :attr:`PerCutterExport.material_by_plate`), named inside the same
+            parentheses as the plate (``"(plate 1, ACM)"``) so the sheet a
+            human signs records WHICH stock it was proved on -- the material is
+            the fact an operator re-checks against the offcut in hand, and a
+            jobset sheet mixes stocks. ``None``/``""`` (a material-agnostic
+            plate) leaves the plate clause alone (optional).
 
     Returns:
         The title, keeping the historical ``"PLT Toolpath Visualization"``
         fallback when no job name is configured.
     """
     base = name or "PLT Toolpath Visualization"
+    # The material rides INSIDE the plate parentheses: it qualifies the sheet,
+    # the same clause the shop reads as "this plate", not the job.
+    plate_clause = f"plate {plate_no}, {material}" if material else f"plate {plate_no}"
     suffix = f", sheet shared with {shared}" if shared else ""
     tool_suffix = f" -- tool options: {tool_note}" if tool_note else ""
-    return f"{base} (plate {plate_no}{suffix}){tool_suffix}"
+    return f"{base} ({plate_clause}{suffix}){tool_suffix}"
 
 
 def write_default_plots(
@@ -3293,7 +3318,12 @@ def write_default_plots(
                 result.material_by_plate.get(plate_no),
             )
             pdf_path = pdf_dir / f"{prefix}all_{job_id}_default.pdf"
-            title = _combined_title(name, plate_no, result.tool_notes_by_plate.get(plate_no, ""))
+            title = _combined_title(
+                name,
+                plate_no,
+                result.tool_notes_by_plate.get(plate_no, ""),
+                material=result.material_by_plate.get(plate_no),
+            )
             plot_plt_document(
                 document,
                 output_path=pdf_path,

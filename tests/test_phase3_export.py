@@ -1272,6 +1272,95 @@ class TestMaterialDemoExample:
         assert len(uv_txt) == 2  # plain + magenta deep layer
 
 
+class TestProofTitleMaterial:
+    """Every plate-proof title names the sheet's stock beside its plate number.
+
+    The proof is the sheet a human signs, and the offcut in hand is the fact
+    they re-check against it - and a mixed-stock job (like every jobset sheet)
+    mixes materials - so the combined ``all_*`` proof title carries the plate's
+    material in the same parentheses as the plate
+    (``"Material Demo (plate 2, wk(uv))"``). A material-agnostic plate names no
+    stock and keeps the historical title.
+    """
+
+    @staticmethod
+    def _titles(tmp_path: Path, yaml_path: str, job_id: str, name: str) -> Dict[str, str]:
+        """Export a fixture with the plotter faked out; titles by PDF name."""
+        from unittest.mock import patch
+
+        job = parse_yaml(yaml_path)
+        labels = resolve_job_spec(job)
+        captured: Dict[str, str] = {}
+
+        def _record(*args: Any, **kwargs: Any) -> None:
+            output_path = kwargs.get("output_path", args[1] if len(args) > 1 else "")
+            captured[Path(str(output_path)).name] = str(kwargs.get("title", ""))
+
+        with patch(
+            "plt_optimizer.diagnostics.plotter.plot_physical_strokes", side_effect=_record
+        ), patch("plt_optimizer.diagnostics.plotter.plot_plt_document", side_effect=_record):
+            export_per_cutter_plts(
+                labels,
+                job.plates,
+                output_dir=tmp_path,
+                job_id=job_id,
+                name=name,
+                optimize=False,
+                plots=True,
+            )
+        return captured
+
+    def test_a_mixed_stock_job_names_every_sheet_material(self, tmp_path: Path) -> None:
+        """One plate per stock: each sheet's proof names its own material."""
+        captured = self._titles(
+            tmp_path, "tests_deps/material_demo_job.yaml", "md", "Material Demo"
+        )
+
+        combined = {n: t for n, t in captured.items() if n.startswith(("wk_all_", "wk_uv_all_"))}
+        assert combined == {
+            "wk_all_md.pdf": "Material Demo (plate 1, wk)",
+            "wk_uv_all_md.pdf": "Material Demo (plate 2, wk(uv))",
+        }
+
+    def test_a_material_agnostic_plate_names_no_material(self, tmp_path: Path) -> None:
+        """An unstocked sheet keeps the pre-material title, byte for byte."""
+        captured = self._titles(tmp_path, "tests_deps/test123_spec.yaml", "t123", "T123")
+
+        combined = {n: t for n, t in captured.items() if n.startswith("all_")}
+        assert combined == {"all_t123.pdf": "T123 (plate 1)"}
+
+    def test_the_opt_in_color_plots_carry_the_same_material(self, tmp_path: Path) -> None:
+        """``write_default_plots`` titles its combined sheets the same way."""
+        from unittest.mock import patch
+
+        from plt_optimizer.generate.vectorize import write_default_plots
+
+        job = parse_yaml("tests_deps/material_demo_job.yaml")
+        result = export_per_cutter_plts(
+            resolve_job_spec(job),
+            job.plates,
+            output_dir=tmp_path,
+            job_id="md",
+            optimize=False,
+            plots=False,
+        )
+
+        captured: Dict[str, str] = {}
+
+        def _record(*args: Any, **kwargs: Any) -> None:
+            output_path = kwargs.get("output_path", args[1] if len(args) > 1 else "")
+            captured[Path(str(output_path)).name] = str(kwargs.get("title", ""))
+
+        with patch("plt_optimizer.diagnostics.plotter.plot_plt_document", side_effect=_record):
+            write_default_plots(tmp_path, "md", result, name="Material Demo")
+
+        combined = {n: t for n, t in captured.items() if "all_" in n}
+        assert combined == {
+            "wk_all_md_default.pdf": "Material Demo (plate 1, wk)",
+            "wk_uv_all_md_default.pdf": "Material Demo (plate 2, wk(uv))",
+        }
+
+
 class TestCutterSizeDemoExample:
     """Regression tests for tests_deps/cutter_size_job.yaml.
 

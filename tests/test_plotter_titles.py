@@ -133,6 +133,56 @@ class TestMaxTitleChars:
         assert 0.3 < TITLE_CHAR_WIDTH_RATIO < 0.8
 
 
+class TestCombinedProofTitle:
+    """The whole-sheet proof title: job, plate, stock, neighbours, tool options.
+
+    A proof is the sheet a human signs, and the stock in hand is the fact they
+    re-check against it, so the material rides INSIDE the plate parentheses
+    (``"My Job (plate 1, ACM)"``) - it qualifies the sheet, not the job.
+    """
+
+    @staticmethod
+    def _title(*args: Any, **kwargs: Any) -> str:
+        """Call the proof writer's title builder (imported lazily: plot-only module)."""
+        from plt_optimizer.generate.vectorize import _combined_title
+
+        return _combined_title(*args, **kwargs)
+
+    def test_the_material_sits_next_to_the_plate_name(self) -> None:
+        assert self._title("My Job", 1, material="ACM") == "My Job (plate 1, ACM)"
+
+    def test_a_material_agnostic_plate_keeps_the_bare_plate(self) -> None:
+        """An unstocked (or unset) plate names no material: title unchanged."""
+        assert self._title("My Job", 2) == "My Job (plate 2)"
+        assert self._title("My Job", 2, material=None) == "My Job (plate 2)"
+        assert self._title("My Job", 2, material="") == "My Job (plate 2)"
+
+    def test_the_material_precedes_the_jobs_sharing_the_sheet(self) -> None:
+        """The plate clause stays one group: plate, stock, then the neighbours."""
+        title = self._title("Member", 3, "", "Alpha, Beta", "wk(uv)")
+        assert title == "Member (plate 3, wk(uv), sheet shared with Alpha, Beta)"
+
+    def test_the_tool_option_note_stays_outside_the_parentheses(self) -> None:
+        title = self._title("My Job", 1, "VS 0.5 (borders/holes)", "", "ACM")
+        assert title == "My Job (plate 1, ACM) -- tool options: VS 0.5 (borders/holes)"
+
+    def test_an_unnamed_job_falls_back_and_still_names_the_stock(self) -> None:
+        assert self._title("", 1, material="ACM") == "PLT Toolpath Visualization (plate 1, ACM)"
+
+    def test_a_material_bearing_plate_proof_title_fits_a_narrow_figure(self) -> None:
+        """The real string a mixed-stock jobset plate produces, on a small render."""
+        fig = plt.figure(figsize=(8, 6))
+        ax = fig.add_subplot(111)
+        title = self._title(
+            "CoolSys Lift Tags", 2, "VS 0.5 (borders/holes)", "Alpha, Beta", "wk(uv)"
+        )
+
+        set_title_fitted(ax, fig, title)
+
+        assert _title_width(fig, ax.title) <= _axes_width(fig, ax) * 1.02
+        plt.close(fig)
+
+
 class TestSetTitleFitted:
     """Every plot goes through the fitter, so a title stays inside its axes."""
 
