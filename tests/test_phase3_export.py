@@ -623,7 +623,7 @@ class TestDeviceScaleRegression:
     def test_three_by_two_cell_matches_reference_grid(self) -> None:
         """A 3x2in label spans 3048 x 2032 units, like the EngraveLab sheet.
 
-        ``examples/test_rect_grid13sheet0.txt`` (EngraveLab reference output)
+        ``tests_deps/test_rect_grid13sheet0.plt`` (EngraveLab reference output)
         draws its 3x2in grid cells as exactly 3048 x 2032 units -- the proof
         that the shop's plotter runs at 1016 units/inch. Our emission must
         agree, cell for cell.
