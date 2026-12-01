@@ -1012,8 +1012,9 @@ class JobDefaults(BaseModel):
         default=None,
         ge=0.0,
         description=(
-            "Default air kept between neighbouring labels on a plate, inches "
-            "(job layer; 0.0 packs labels flush). Cascades job -> plate."
+            "Default air kept between neighbouring labels, and between the "
+            "labels and the plate border, inches (job layer; 0.0 packs labels "
+            "flush). Cascades job -> plate."
         ),
     )
     borders_holes_output: Optional[BordersHolesOutput] = Field(
