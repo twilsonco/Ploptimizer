@@ -156,7 +156,11 @@ jobset:
 
 Each member keeps its own cascade, fonts, cutter compensation, holes and
 label geometry: the front half of the pipeline runs per job, and only packing
-and emission are shared. On a shared plate emission is **per tool** - one
+and emission are shared. Members may declare different label `type`s: a
+rectangular member and a round member pack on the same sheet, each label keeping
+its own shape and its cohort's spacing rule (rectangles get the `label_spacing`
+pad, round labels the cutter clearance), so mixing shapes is never a reason to
+run the jobs separately. On a shared plate emission is **per tool** - one
 borders-and-holes file for every job using that cutter, one text file per cutter
 and colour - so a cutter never walks the sheet once per job. Jobs sharing a tool
 are routed together; a layer splits per job only when the tool's parameters
@@ -231,7 +235,10 @@ is itself a jobset (jobsets do not nest), or fails to parse. It **warns** (the
 run continues) when pool-wide settings disagree - `allow_rotation` and the
 job-level plate clearance take the first member in file order - and names the
 sheet geometries several members declare (those sheets pool, and the warning
-lists the owners). A `plate_id` pin the pool cannot honour is named and
+lists the owners). Members that claim different `plates[].type` values for one of
+those sheets get a line naming the shapes: the plate-level `type` is inert (shape
+is resolved per label), so the claim changes nothing. A `plate_id` pin the pool
+cannot honour is named and
 dropped, so the label packs in the pool instead of silently reserving a sheet.
 Pre-flight a batch with `python scripts/validate_job_spec.py batch.yaml`, which
 accepts both spec kinds (exit 0 on warnings, 1 on a gate error).

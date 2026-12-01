@@ -1,0 +1,27 @@
+# Jobset member fixture: the RECT cohort of the mixed-shape set. Two
+# rectangular labels on a 24x16 sheet with a declared label_spacing, so the
+# rect packer's pad (S/2 per side) is measurable edge-to-edge. Pairs with
+# jobset_shape_b.yaml, whose labels are all `type: round`.
+job:
+  name: Jobset Shape Rect
+  layout: columns
+  label_spacing: 0.125
+  plates:
+    - id: plate1
+      width: 24.0
+      height: 16.0
+  labels:
+    - id: rect-a
+      type: rect
+      width: 6.0
+      height: 2.0
+      content:
+        - text: RECT A
+          text_height: 0.6
+    - id: rect-b
+      type: rect
+      width: 4.0
+      height: 2.0
+      content:
+        - text: RECT B
+          text_height: 0.6

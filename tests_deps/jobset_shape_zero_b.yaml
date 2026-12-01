@@ -1,0 +1,26 @@
+# Jobset member fixture: the round cohort with label_spacing 0.0. Ellipses
+# still must not be closer than the kerf floor (the cutter diameter plus its
+# buffer that the label resolves to).
+job:
+  name: Jobset Shape Zero Round
+  layout: columns
+  label_spacing: 0.0
+  plates:
+    - id: plate1
+      width: 24.0
+      height: 16.0
+  labels:
+    - id: round-a
+      type: round
+      width: 6.0
+      height: 2.0
+      content:
+        - text: ROUND A
+          text_height: 0.6
+    - id: round-b
+      type: round
+      width: 4.0
+      height: 2.0
+      content:
+        - text: ROUND B
+          text_height: 0.6

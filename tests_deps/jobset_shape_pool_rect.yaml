@@ -1,0 +1,19 @@
+# Jobset member fixture: the rect member of the separate-pool set. Its sheet
+# geometry (24x16) matches no other member, so nothing pools with it - the
+# negative control for the shared-sheet warning.
+job:
+  name: Jobset Shape Pool Rect
+  layout: columns
+  label_spacing: 0.125
+  plates:
+    - id: plate1
+      width: 24.0
+      height: 16.0
+  labels:
+    - id: rect-a
+      type: rect
+      width: 6.0
+      height: 2.0
+      content:
+        - text: RECT A
+          text_height: 0.6

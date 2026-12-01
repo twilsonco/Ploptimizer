@@ -1,0 +1,21 @@
+# Jobset member fixture: the second all-round member (ellipses). Same sheet
+# geometry and `type: round` plate claim as jobset_shape_all_round_rect.yaml,
+# so the pair mixes ellipse sizes but never mixes shapes.
+job:
+  name: Jobset Shape AllRound Ellipse
+  layout: columns
+  label_spacing: 0.125
+  plates:
+    - id: plate1
+      width: 24.0
+      height: 16.0
+      type: round
+  labels:
+    - id: ellipse-a
+      type: round
+      width: 4.0
+      height: 2.0
+      count: 2
+      content:
+        - text: ELLIPSE A
+          text_height: 0.6

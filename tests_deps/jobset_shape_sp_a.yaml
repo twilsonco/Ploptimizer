@@ -1,0 +1,26 @@
+# Jobset member fixture: the rect cohort of the split-spacing mixed-shape set
+# (label_spacing 1.0 vs jobset_shape_sp_b.yaml's 0.125). A spacing is a
+# minimum, so the shared sheet must pack at the widest declaration.
+job:
+  name: Jobset Shape Sp Rect
+  layout: columns
+  label_spacing: 1.0
+  plates:
+    - id: plate1
+      width: 24.0
+      height: 16.0
+  labels:
+    - id: rect-a
+      type: rect
+      width: 6.0
+      height: 2.0
+      content:
+        - text: RECT A
+          text_height: 0.6
+    - id: rect-b
+      type: rect
+      width: 4.0
+      height: 2.0
+      content:
+        - text: RECT B
+          text_height: 0.6

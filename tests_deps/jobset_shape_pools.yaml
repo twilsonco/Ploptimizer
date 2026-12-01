@@ -1,0 +1,7 @@
+# Jobset fixture: mixed shapes on sheets of DIFFERENT geometry. Nothing
+# pools, so the gate must stay silent about shared sheets and plate types.
+jobset:
+  name: Jobset Shape Pools
+  jobs:
+    - job: jobset_shape_pool_rect.yaml
+    - job: jobset_shape_pool_round.yaml

@@ -1,0 +1,7 @@
+# Jobset fixture: two members claiming one sheet geometry with different
+# plate-level `type` values (see jobset_plateshape_a.yaml).
+jobset:
+  name: Jobset Plate Shape Batch
+  jobs:
+    - job: jobset_plateshape_a.yaml
+    - job: jobset_plateshape_b.yaml

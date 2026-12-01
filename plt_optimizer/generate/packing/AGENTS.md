@@ -516,7 +516,14 @@ boundary, and the rectangular path imports nothing new.
   first; a grid scan whose outer loop walks the primary axis ascending and
   stops at the first fit — the extent score is minimized by the first hit, and
   the inner secondary scan breaks at that first hit too;
-  both 0°/90° orientations evaluated, circles dedupe to one),
+  both 0°/90° orientations evaluated, circles dedupe to one; **primary and
+  secondary are SCAN ROLES, not axes** — each axis keeps the bounds and the inset
+  of ITS OWN plate dimension (`x` by `plate_w` and the buffered half-width, `y`
+  by `plate_h` and the buffered half-height) and `ScrapDirection` only decides
+  which axis the scan walks first, so binding the roles to the axes transposes
+  the plate — `x` bounded by the plate's height, `y` by its width — and engraves
+  off the material:
+  `tests/test_ellipse_packer.py::TestPlateBounds`),
   `ScrapDirection.PREFER_WIDTH` (minimize used width → clean vertical scrap
   strip; the `columns` fill order) / `PREFER_HEIGHT` (the `rows` fill order),
   and the `occupancy` parameter (rectangular placements, buffered by
@@ -599,6 +606,38 @@ boundary, and the rectangular path imports nothing new.
   `TestLabelShapeResolution`/`TestRoundLabelCircleFilling`/
   `TestEllipseContentInset` (`tests/test_resolution.py`), and the ellipse
   distance classes (`tests/test_collision_detection.py`).
+
+### Mixed-Shape Pools (rect and round labels in one pool)
+
+One pool can hold both shapes at once: a jobset merges a rectangular member and a
+round member onto shared material (see
+[`../AGENTS.md`](../AGENTS.md), "Jobsets: several job specs on one pool of
+plates"), and a single job mixes them by label. The dispatcher keeps both cohorts
+on the same sheet:
+
+- **Rectangles first, ellipses second.** `_pack_entries_with_pinners` runs the
+  rectangular pipeline unchanged, then runs the ellipse pass seeded with every
+  rectangle as `occupancy` (buffered by `clearance / 2`), so an ellipse never
+  overlaps a rectangle. A pool with no round labels returns the rectangular
+  result untouched.
+- **Each cohort keeps its own spacing rule.** Rectangles get the `label_spacing`
+  pad in rectpack (`_pack_best`); round labels get the group's kerf as the ellipse
+  clearance (`_round_clearance` = `max(kerf, label_spacing)`), which insets the
+  plate frame by `clearance / 2` on every side and separates every pair of
+  outlines collision-exactly. Two ellipses' SLOT BOXES may therefore sit closer
+  than `clearance` — a slot box's corner is empty material — the contract is on
+  the OUTLINES, and `_round_clearance` never lets `label_spacing` tighten below
+  the kerf.
+- **One scrap direction for the pool.** The ellipse scan direction comes from
+  `layout` (`columns` → `PREFER_WIDTH`, `rows` → `PREFER_HEIGHT`) and applies to
+  every plate in the pool. The plate-level `plates[].type` is inert in packing
+  (shape is resolved per label) and never picks a scan direction; a jobset whose
+  members claim different plate types for one sheet is reported by the gate
+  (`generate/jobset.py`), not branched on.
+- **Unit tests**: `tests/test_jobset_mixed_shapes.py` (every label placed once, on
+  the material, outlines disjoint, per-cohort spacing, unbounded pools),
+  `tests/test_ellipse_packer.py::TestPlateBounds` (scan roles) and
+  `tests/test_layout.py::TestRoundLabelPlateBounds` (every fill order).
 
 ### Rounded-Rectangle Borders (`rounded_rectangle_fraction`)
 

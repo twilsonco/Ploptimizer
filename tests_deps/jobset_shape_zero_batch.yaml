@@ -1,0 +1,6 @@
+# Jobset fixture: mixed shapes at label_spacing 0.0 (kerf floor only).
+jobset:
+  name: Jobset Shape Zero Batch
+  jobs:
+    - job: jobset_shape_zero_a.yaml
+    - job: jobset_shape_zero_b.yaml

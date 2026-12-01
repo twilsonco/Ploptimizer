@@ -1,0 +1,22 @@
+# Jobset member fixture: a member whose labels are ALL `type: round`
+# (circles), on a plate that also declares `type: round`. The baseline of
+# jobset_shape_all_round.yaml: a jobset with no shape mixing at all must not
+# produce a single shape-related gate line (tests/test_jobset_mixed_shapes.py).
+job:
+  name: Jobset Shape AllRound Circle
+  layout: columns
+  label_spacing: 0.125
+  plates:
+    - id: plate1
+      width: 24.0
+      height: 16.0
+      type: round
+  labels:
+    - id: circle-a
+      type: round
+      width: 3.0
+      height: 3.0
+      count: 2
+      content:
+        - text: CIRCLE A
+          text_height: 0.6

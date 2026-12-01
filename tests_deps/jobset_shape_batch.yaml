@@ -1,0 +1,8 @@
+# Jobset fixture: a rect member and a round member on one shared sheet.
+# Label shape is a per-label property, so mixing cohorts is supported and the
+# gate must not reject it (see tests/test_jobset_mixed_shapes.py).
+jobset:
+  name: Jobset Shape Batch
+  jobs:
+    - job: jobset_shape_a.yaml
+    - job: jobset_shape_b.yaml

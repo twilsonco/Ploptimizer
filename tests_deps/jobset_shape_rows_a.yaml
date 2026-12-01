@@ -1,0 +1,18 @@
+# Jobset member fixture: the rect cohort of the rows-simple mixed-shape set.
+# The flush grid must place ellipses and rectangles side by side.
+job:
+  name: Jobset Shape Rows Rect
+  layout: rows-simple
+  label_spacing: 0.125
+  plates:
+    - id: plate1
+      width: 24.0
+      height: 16.0
+  labels:
+    - id: rect-a
+      type: rect
+      width: 6.0
+      height: 2.0
+      content:
+        - text: RECT A
+          text_height: 0.6

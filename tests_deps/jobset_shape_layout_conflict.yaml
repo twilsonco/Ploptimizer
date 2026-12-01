@@ -1,0 +1,8 @@
+# Jobset fixture: a rect member on `columns` and a round member on
+# `rows-simple`. The fill order is one pool-wide setting, so this set is
+# rejected for its LAYOUT - the mixed shapes are never the reason.
+jobset:
+  name: Jobset Shape Layout Conflict
+  jobs:
+    - job: jobset_shape_a.yaml
+    - job: jobset_shape_rows_b.yaml

@@ -1,0 +1,19 @@
+# Jobset member fixture: claims the shared 8x8 sheet as a RECT plate. Labels
+# are rectangular in both members, so the plate-level `type` is the only
+# shape claim in the set - and packing ignores it (label shape is resolved
+# per label), which is what the gate warning reports.
+job:
+  name: Jobset Plate Shape Rect
+  layout: columns
+  plates:
+    - id: plate1
+      width: 8.0
+      height: 8.0
+      type: rect
+  labels:
+    - id: rect-a
+      width: 3.0
+      height: 2.0
+      content:
+        - text: RECT A
+          text_height: 0.6

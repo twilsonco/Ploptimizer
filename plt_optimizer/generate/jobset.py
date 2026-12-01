@@ -66,6 +66,7 @@ from plt_optimizer.generate.resolution import ResolvedLabel
 from plt_optimizer.generate.schema import (
     JobSetSpec,
     JobSpec,
+    LabelShape,
     LayoutMode,
     PlateSpec,
 )
@@ -76,6 +77,10 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
     from plt_optimizer.utils.stage_timing import StageTimings
 
 LOG = logging.getLogger(__name__)
+
+# Declaration order of :class:`LabelShape`, used to render shape names in a
+# stable, schema-defined order in gate warnings.
+_SHAPE_ORDER: tuple[LabelShape, ...] = tuple(LabelShape)
 
 # Separator of the composite id form ``"{job_key}::{id}"``.
 ID_SEPARATOR = "::"
@@ -859,7 +864,11 @@ def _gate_shared_sheet_warnings(contexts: Sequence[ResolvedJobContext]) -> list[
 
     Returns:
         One line per ``(width, height, material)`` geometry declared by more
-        than one member, in stable geometry order.
+        than one member, in stable geometry order, each followed immediately
+        by a plate-type line when the members sharing that geometry declared
+        conflicting ``plates[].type`` values. An unset ``type`` (``None``) is
+        not a declaration and never contributes, so a set that omits the field
+        (the shop default) stays quiet.
     """
     # Owner labels are the display names, qualified with the composite key
     # when two members share a name (a job-key collision, which the caller
@@ -873,15 +882,23 @@ def _gate_shared_sheet_warnings(contexts: Sequence[ResolvedJobContext]) -> list[
         return f"{name}[{ctx.record.key}]" if name_counts[name] > 1 else name
 
     geometry_owners: dict[tuple[float, float, Optional[str]], list[str]] = {}
+    # A plate's own ``type`` is inert - label shape is resolved per label
+    # before packing - so members that claim different shapes for one geometry
+    # silently lose every claim but the pool. Collected per geometry so the
+    # disagreement is at least reported; ``None`` (unset) is not a claim.
+    geometry_plate_types: dict[tuple[float, float, Optional[str]], set[LabelShape]] = {}
     for ctx in contexts:
         for plate in ctx.plates or ():
             geometry = (plate.width, plate.height, plate.material)
             geometry_owners.setdefault(geometry, []).append(owner_label(ctx))
+            if plate.type is not None:
+                geometry_plate_types.setdefault(geometry, set()).add(plate.type)
 
     warnings: list[str] = []
-    for (width, height, material), owners in sorted(
+    for geometry, owners in sorted(
         geometry_owners.items(), key=lambda item: (item[0][0], item[0][1], item[0][2] or "")
     ):
+        width, height, material = geometry
         if len(owners) > 1:
             warnings.append(
                 f"{width:g}x{height:g}in"
@@ -890,6 +907,17 @@ def _gate_shared_sheet_warnings(contexts: Sequence[ResolvedJobContext]) -> list[
                 + ", ".join(owners)
                 + " - these sheets are packed as one pool"
             )
+            plate_types = geometry_plate_types.get(geometry, set())
+            if len(plate_types) > 1:
+                warnings.append(
+                    f"{width:g}x{height:g}in"
+                    + (f" {material}" if material else "")
+                    + " plates are pooled with different plate types ("
+                    + ", ".join(
+                        shape.value for shape in sorted(plate_types, key=_SHAPE_ORDER.index)
+                    )
+                    + ") - the plate-level 'type' is resolved per label, so packing ignores it"
+                )
     return warnings
 
 

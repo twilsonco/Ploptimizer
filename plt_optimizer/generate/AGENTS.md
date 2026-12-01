@@ -1266,6 +1266,19 @@ section. The pipeline-level rules this package owns:
   as they would alone - then merges the labels and the union of the members' plates into
   ONE pool and packs it in a single `generate_layout_with_bounds` call. The layout and
   packing engines know nothing about jobsets.
+- **Members may declare different shapes; mixing is never a gate condition.** A
+  member's labels carry their own `type` (`rect` / `round`), resolved per label, and the
+  merged pool is dispatched by label shape inside packing
+  ([`packing/AGENTS.md`](packing/AGENTS.md), "Mixed-Shape Pools"), so a rectangular member
+  and a round member engrave on one sheet - each cohort with its own spacing rule. The
+  only shape field the gate reports is the PLATE-level `plates[].type` (`PlateSpec.type`),
+  which is inert in the pipeline: when members claim different values for one
+  `(width, height, material)` geometry, `_gate_shared_sheet_warnings` adds one line right
+  after that sheet's sharing line ("… plates are pooled with different plate types
+  (rect, round) - the plate-level 'type' is resolved per label, so packing ignores it").
+  An unset `type` is not a claim (the shop default stays silent), and hard errors stay
+  reserved for what the merge cannot honour at all (a layout disagreement, a duplicate
+  plate id). Pinned by `tests/test_jobset_mixed_shapes.py`.
 - **Composite ids are internal, and `JobProvenance` is the only way out.** Members'
   labels are namespaced `<job_key>::<label_id>` and their plates `<job_key>::<plate_id>`
   (auto-allocated sheets come back as `plate:<n>::<job_key>`) so two jobs may both declare

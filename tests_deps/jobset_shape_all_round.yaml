@@ -1,0 +1,8 @@
+# Jobset fixture: both members are all-round and claim the same sheet
+# geometry with the same plate `type`. The sheet-pooling line still fires
+# (it is about shared material), no plate-type line may.
+jobset:
+  name: Jobset Shape All Round
+  jobs:
+    - job: jobset_shape_all_round_rect.yaml
+    - job: jobset_shape_all_round_round.yaml

@@ -1,0 +1,27 @@
+# Jobset member fixture: the ROUND cohort of the mixed-shape set. Same sheet
+# geometry and label_spacing as jobset_shape_a.yaml, ellipse labels of the
+# same sizes, so rect<->rect, rect<->round and round<->round contacts all
+# appear on one pooled sheet.
+job:
+  name: Jobset Shape Round
+  layout: columns
+  label_spacing: 0.125
+  plates:
+    - id: plate1
+      width: 24.0
+      height: 16.0
+  labels:
+    - id: round-a
+      type: round
+      width: 6.0
+      height: 2.0
+      content:
+        - text: ROUND A
+          text_height: 0.6
+    - id: round-b
+      type: round
+      width: 4.0
+      height: 2.0
+      content:
+        - text: ROUND B
+          text_height: 0.6

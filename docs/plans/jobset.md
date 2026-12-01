@@ -55,6 +55,16 @@ a jobset.
 | `generation_report/` + `summary.txt`, each with its own `usage` | the plate proofs `pdf/*_all_*` (with a per-job overlay) |
 | its own label/plate ids (namespaced in the run's internals) | the run-level tool options, the shop config, the inventory |
 
+Shape is per label, and the pool mixes shapes freely.** A member whose labels are
+`type: round` packs on the same sheet as a member whose labels are `rect` (the
+pool is split by label shape inside the packing pass; see
+`plt_optimizer/generate/packing/AGENTS.md`, "Mixed-Shape Pools"), each cohort
+keeping its own spacing rule. Mixing is not a gate condition. The one shape field
+that is batch-wide is the PLATE-level `plates[].type`, and packing ignores it -
+shape is resolved per label - so members claiming different plate types for one
+sheet geometry get a warning naming them (see the gate below), and nothing else
+changes.
+
 **Emission is per tool, not per job.** A plate that carries several jobs is
 written as one segment per **tool-layer**: the plate's structural strokes are
 bucketed by (boundary/hole cutter, kerf-buffered width, `tool_options` header
@@ -129,6 +139,11 @@ label list, or a user-facing summary — every consumer calls `base_id` first
 - several members declare the same `(width, height, material)` sheet geometry —
   those sheets are pooled, and the line names the owners (qualified by composite
   key when two members share a display name);
+- members that claim **different `plates[].type` values** for one of those shared
+  geometries — the line names the shapes and says the claim is inert (`type` is
+  resolved per label, so packing ignores it); an unset `type` is not a claim, so a
+  set that omits the field (the shop default) stays quiet, and identical claims
+  never repeat it;
 - two members whose names sanitize to the same job key — the second gains a
   numeric suffix, which is visible in its file names;
 - a `plate_id` pin the pool cannot honour (its plate is not in the merged list,

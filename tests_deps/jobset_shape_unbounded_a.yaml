@@ -1,0 +1,14 @@
+# Jobset member fixture: a rect member with NO `plates:` - the shared pool
+# allocates default sheets for every member's labels.
+job:
+  name: Jobset Shape Unbounded Rect
+  layout: columns
+  label_spacing: 0.125
+  labels:
+    - id: rect-a
+      type: rect
+      width: 6.0
+      height: 2.0
+      content:
+        - text: RECT A
+          text_height: 0.6

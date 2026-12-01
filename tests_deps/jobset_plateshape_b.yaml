@@ -1,0 +1,17 @@
+# Jobset member fixture: claims the same 8x8 sheet as a ROUND plate,
+# conflicting with jobset_plateshape_a.yaml.
+job:
+  name: Jobset Plate Shape Round
+  layout: columns
+  plates:
+    - id: plate1
+      width: 8.0
+      height: 8.0
+      type: round
+  labels:
+    - id: round-a
+      width: 3.0
+      height: 2.0
+      content:
+        - text: ROUND A
+          text_height: 0.6

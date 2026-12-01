@@ -1,0 +1,8 @@
+# Jobset fixture: mixed shapes under the `rows-simple` fill order. Round
+# labels always keep the ellipse optimization, so this set pins the packer's
+# rows-mode (PREFER_HEIGHT) axis bounds at jobset level.
+jobset:
+  name: Jobset Shape Rows Batch
+  jobs:
+    - job: jobset_shape_rows_a.yaml
+    - job: jobset_shape_rows_b.yaml

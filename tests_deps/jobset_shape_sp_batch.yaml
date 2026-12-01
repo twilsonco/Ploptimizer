@@ -1,0 +1,6 @@
+# Jobset fixture: mixed shapes with a split label_spacing (1.0 / 0.125).
+jobset:
+  name: Jobset Shape Sp Batch
+  jobs:
+    - job: jobset_shape_sp_a.yaml
+    - job: jobset_shape_sp_b.yaml

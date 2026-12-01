@@ -1,0 +1,6 @@
+# Jobset fixture: two unbounded members of different label shapes.
+jobset:
+  name: Jobset Shape Unbounded Batch
+  jobs:
+    - job: jobset_shape_unbounded_a.yaml
+    - job: jobset_shape_unbounded_b.yaml

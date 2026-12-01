@@ -1,0 +1,26 @@
+# Jobset member fixture: the rect cohort with label_spacing 0.0, so the
+# round cohort's spacing is set by the cutter-kerf floor alone (see
+# jobset_shape_zero_b.yaml).
+job:
+  name: Jobset Shape Zero Rect
+  layout: columns
+  label_spacing: 0.0
+  plates:
+    - id: plate1
+      width: 24.0
+      height: 16.0
+  labels:
+    - id: rect-a
+      type: rect
+      width: 6.0
+      height: 2.0
+      content:
+        - text: RECT A
+          text_height: 0.6
+    - id: rect-b
+      type: rect
+      width: 4.0
+      height: 2.0
+      content:
+        - text: RECT B
+          text_height: 0.6

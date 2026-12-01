@@ -1,0 +1,13 @@
+# Jobset member fixture: the round cohort of the unbounded mixed-shape set.
+job:
+  name: Jobset Shape Unbounded Round
+  layout: columns
+  label_spacing: 0.125
+  labels:
+    - id: round-a
+      type: round
+      width: 6.0
+      height: 2.0
+      content:
+        - text: ROUND A
+          text_height: 0.6
