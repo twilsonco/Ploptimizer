@@ -144,7 +144,7 @@
   - The image file is expected to be a raster image format such as PNG, JPEG, or BMP.
   - The image will be transformed into a relief (filled) toolpath with one or more connected components. The image must therefore have edge-detection applied, and have a uniform background color to distinguish the foreground from the background.
   - This will be a large and potentially complex operation, as it involves image processing, edge detection, and conversion to a toolpath. Development will need to take place in multiple phases in order to ensure correctness and efficiency.
-- [ ] Add material to job proof title (in parentheses next to plate name)
+- [ ] Add material to job proof title (in parentheses next to plate name in each preview plot title)
 - [ ] In the generation pipeline, I want all float parameters in the job schema to also accept math expressions (e.g. `5/16`, `sqrt(2)/2`, `sin(pi/4)`) instead of just literal floats.
 - [ ] Overwrite old pdf and generation report directories, and add new generation and `run_integration_test.py` cli args (to accompany `--keep-old-plt-dir`) in order to keep the old dirs.
 - [ ] Check what happens if a jobset contains members with different `type` values (e.g., some `rect` and some `round`). Ensure that the layout generation handles this scenario correctly, either by applying the appropriate spacing rules for each type or by throwing an error if incompatible types are mixed.
