@@ -19,16 +19,6 @@ references/semantics.md``):
   from a random source, so they agree across calls, processes and machines.
 """
 
-# The language server will not re-parse plt_optimizer/generate/resolution.py
-# ("file too large for LSP diagnostics (7375 lines > 5000 limit)"), so its
-# cached view of ``ResolvedLabel`` predates the ``key_source`` field this module
-# pins and reports it as unknown. Verified stale: every other field of the
-# dataclass, including ones declared after ``key_source``, resolves. The type
-# gate this repo enforces (root ``AGENTS.md`` section 1) is ``mypy`` strict on
-# ``plt_optimizer``, which resolves the field; it is present at runtime (these
-# tests read it).
-# pyright: reportAttributeAccessIssue=false
-
 from __future__ import annotations
 
 import json
