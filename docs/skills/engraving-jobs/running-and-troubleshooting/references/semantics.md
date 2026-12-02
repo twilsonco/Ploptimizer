@@ -166,10 +166,54 @@ consumption can be tracked run over run.
   label slot is reported under `unattributed` (`plate_id: "unplaced"` for the
   plate counters) — never silently dumped on the nearest label.
 
+## `usage.layout`: the fingerprint that gates a join
+
+A stable key says nothing about the **geometry** a per-label row was attributed
+through, and `distance.by_label` / `time.by_label` / `by_plate` are attributed
+through the placement slots of that run. Every `layout.by_plate` row therefore
+carries a `fingerprint` of the slots on that plate — which label sits in each one
+(label id + spec id) and that slot's ink rectangle and orientation, the exact
+geometry attribution reads — and `layout.total` carries one for the whole layout
+(`summary.txt` prints the job's on the `layout:` line, as the trailing `[lay_…]`).
+
+**How to use it — it is a gate, not a metric.** Compare `layout.total.fingerprint`
+between two runs *before* comparing per-label rows:
+
+| Fingerprints | The per-label / per-plate rows are… |
+|---|---|
+| **equal** | comparable — the two runs laid the same slots, so a difference in `distance.by_label` is a real consumption change |
+| **different** | **not** comparable — the layout moved, and the diff is a LAYOUT change wearing a consumption change's clothes |
+
+The job total covers every plate's slots **and which plate each slot is on**, so a
+label that migrates to another sheet moves it even when its own slot is identical
+(which is exactly what makes `by_plate` non-comparable). Two labels of identical
+size trading places moves it too: their slots are byte-identical and their travel
+has swapped. A plate row's fingerprint covers that plate's slots and deliberately
+NOT its number, size, stock, clearance strips, or the `plate_fill` that draws them:
+none of those moves a slot, so including them would flag joins that are valid. The
+exclusion is measured, not assumed — changing `plate_fill.material` on a four-plate
+job moves **none** of its 31 fingerprints, while a sheet 1 inch wider moves all 27
+slot rows. Re-running an unchanged job always reproduces both values.
+
+What moves a fingerprint is anything that moves a slot, or moves a label between
+slots: the plate `width` / `height`, `label_spacing`, `allow_rotation`, a content
+edit that changes a label's engraved size (a content edit also mints a new key, so
+the rows are new, not moved), a copy added or removed, a label that changes
+material (so the batch re-packs it), or labels that swap sheet. Packing is
+job-wide, so one of those edits on ONE label usually moves EVERY plate's
+fingerprint, not just the plate that label sits on.
+
+The counter that keeps the totals honest is `unattributed`: it is a real bucket,
+and the reconciliation invariant (`by_cutter` / `by_material` / `by_plate` /
+`by_label` each summing to `distance.total`) is why it must exist. A growing
+`unattributed` means attribution is losing strokes — not that the plotter wasted
+travel.
+
 ## Determinism
 
 Identical spec + `job-config.json` + `tools.json` + version ⇒ identical
 engraving. The pipeline is seeded and ordered deterministically; re-running
-an unchanged job produces byte-equal PLTs and a `usage` block whose keys are the
-same, run over run (see above — the shop's accounting joins on them). If the
-shop reports a label "changed", diff the spec/config, not the run.
+an unchanged job produces byte-equal PLTs and a `usage` block whose keys AND
+layout fingerprints are the same, run over run (see above — the shop's accounting
+joins on the keys and gates the join on the fingerprint). If the shop reports a
+label "changed", diff the spec/config, not the run.

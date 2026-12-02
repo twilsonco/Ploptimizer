@@ -69,6 +69,16 @@ autonomously after modifying the codebase.
 
 ## Known failure patterns
 
+- **Layout fingerprints are digests too: pin the RELATION, never the value.**
+  `usage.layout.by_plate[].fingerprint` / `layout.total.fingerprint`
+  (`usage_stats.py::layout_fingerprint`) gate a join of the slot-attributed
+  `usage` rows, and the useful assertions are relations: equal between two runs
+  of one layout, moved by an edit that moves a slot (spacing, rotation, plate
+  size, a plate swap), unmoved by an edit that does not (plate number, sheet
+  size, stock, clearance strips). One literal is pinned on purpose - the
+  empty-layout value, which is the input to `LAYOUT_FINGERPRINT_SCHEME`, so a
+  scheme bump fails loudly instead of silently re-labelling every report.
+
 - **`job-config.json` is shop-tuned: tests must be ADAPTIVE to its values.**
   The shipped `job-config.json` is hand-tuned for the real shop, and retuning
   it must NEVER break a previously working test - do not pin its numbers.

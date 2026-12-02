@@ -97,6 +97,29 @@ rows also carries its ``spec_id``, so per-design accounting is a join away. A
 plate edit (adding a copy, resizing the sheet) re-keys only the placement rows
 it moves; the spec key of every label already accounted for is unchanged.
 
+Layout fingerprint
+------------------
+
+A stable key says nothing about the GEOMETRY a per-label row was attributed
+through, so ``usage.layout`` also carries a fingerprint of the slot layout:
+:func:`layout_fingerprint` digests every plate number with every placement's slot
+(label id, spec id, device-unit ink rectangle, orientation) in packing order, and
+:func:`plate_fingerprint` digests one plate's slots without its number. Each
+``layout.by_plate`` row carries the plate's fingerprint; ``layout.total`` carries
+the fingerprint of the ATTRIBUTION pool - the slots the strokes were resolved
+against, which for a jobset member is the batch's pool, not the member's own
+renumbered plates.
+
+The contract is a gate, not a metric: two runs whose ``layout.total.fingerprint``
+agree read the same slots, so their ``distance.by_label`` / ``time.by_label`` /
+``by_plate`` rows are comparable run over run. A fingerprint that differs says the
+layout moved (plate size, ``label_spacing``, ``allow_rotation``, a label that
+changed size, a copy added) - and a per-label diff between the two runs is then a
+LAYOUT change, not a consumption change. A plate's own size and material are
+deliberately NOT digested: neither moves a slot, so digesting them would flag
+joins that are valid. See the shop-facing statement in
+``docs/skills/engraving-jobs/running-and-troubleshooting/references/semantics.md``.
+
 See
 ``docs/skills/engraving-jobs/running-and-troubleshooting/references/semantics.md``
 for the shop-facing statement of the same contract.
@@ -104,6 +127,8 @@ for the shop-facing statement of the same contract.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import math
 from collections import Counter
@@ -222,6 +247,28 @@ SLOT_TOL_IN: float = 0.02
 #: :data:`UNATTRIBUTED_CLASS` instead of being silently dumped on the closest
 #: label.
 SLOT_CENTRE_TOL_IN: float = 0.25
+
+#: Scheme tag mixed into every layout fingerprint. Bumping it re-keys every
+#: fingerprint at once, exactly as
+#: :data:`plt_optimizer.generate.resolution.LABEL_ID_SCHEME` does for label ids:
+#: a report whose fingerprint predates the current scheme is a report of a layout
+#: digested under the old one, so a cross-run join must not be attempted.
+LAYOUT_FINGERPRINT_SCHEME: str = "plt-usage-layout/1"
+
+#: Prefix of a fingerprint value, so the token in a report is self-describing
+#: beside a label id (``label_...``) and cannot be pasted into the wrong join.
+LAYOUT_FINGERPRINT_PREFIX: str = "lay_"
+
+#: Hex characters kept from the digest - the same width as a label id. Collision
+#: space is not the goal here; a short, stable token to diff two reports on is.
+LAYOUT_FINGERPRINT_DIGEST_CHARS: int = 8
+
+#: Decimals kept of a slot's DEVICE-UNIT coordinates before digesting. One plotter
+#: unit is 0.025 mm, so this rounds at a thousandth of a plotter step: orders of
+#: magnitude below any packing jitter, and enough to absorb float noise in
+#: :func:`~plt_optimizer.core.units.inches_to_units` without ever merging two
+#: slots an operator could distinguish.
+LAYOUT_FINGERPRINT_DECIMALS: int = 3
 
 #: Placeholder for "no cutter size recorded" in the cutter buckets (a stem the
 #: file-name cap truncated, or a file that does not follow the naming scheme).
@@ -758,6 +805,121 @@ def _slots_for(placements: Sequence[Any], relief_ids: FrozenSet[str] = frozenset
     return slots
 
 
+def _fingerprint_row(placement: Any) -> List[Any]:
+    """Render one placement as the fingerprint digest's atomic row.
+
+    The row is the slot the ATTRIBUTION reads, by construction: the rectangle
+    comes from :func:`placement_ink_rect` and the unit conversion from
+    :func:`~plt_optimizer.core.units.inches_to_units`, the same two calls
+    :func:`_slots_for` / :func:`_slot_rect` use to build the slot a stroke is
+    resolved against. A fingerprint that described geometry other than the
+    attribution's own would gate joins on the wrong fact.
+
+    ``is_relief`` is deliberately not part of the row: relief is a property of
+    the label's content, so a label that starts engraving as relief already has a
+    new spec id (and its rows are new keys, not moved ones).
+
+    Args:
+        placement: The ``PackedLabel`` to render (duck-typed, as everywhere in
+            this module - a placement that cannot say its ids contributes empty
+            strings, which is a fingerprint of what is knowable).
+
+    Returns:
+        ``[label_id, spec_id, x_min, y_min, x_max, y_max, rotated]`` in device
+        plotter units.
+    """
+    source = getattr(placement, "source_label", None)
+    ink_x, ink_y, ink_w, ink_h = placement_ink_rect(placement)
+    x_min = inches_to_units(ink_x)
+    y_min = inches_to_units(ink_y)
+    return [
+        str(getattr(placement, "label_id", "") or ""),
+        str(getattr(source, "id", "") or ""),
+        round(x_min, LAYOUT_FINGERPRINT_DECIMALS),
+        round(y_min, LAYOUT_FINGERPRINT_DECIMALS),
+        round(x_min + inches_to_units(ink_w), LAYOUT_FINGERPRINT_DECIMALS),
+        round(y_min + inches_to_units(ink_h), LAYOUT_FINGERPRINT_DECIMALS),
+        bool(getattr(placement, "rotated", False)),
+    ]
+
+
+def _fingerprint_of(payload: Dict[str, Any]) -> str:
+    """Digest a fingerprint payload as canonical JSON.
+
+    ``sort_keys`` orders the JSON KEYS (so dict insertion order can never move a
+    fingerprint); the slot LISTS keep packing order, because a re-packing that
+    places the same slots in a different order is a different layout - it emits a
+    different travel order.
+
+    Args:
+        payload: The fingerprint input, scheme tag included.
+
+    Returns:
+        :data:`LAYOUT_FINGERPRINT_PREFIX` plus the leading
+        :data:`LAYOUT_FINGERPRINT_DIGEST_CHARS` hex of the SHA-256. Builtin
+        ``hash`` is salted per process and is never used for an identity.
+    """
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return LAYOUT_FINGERPRINT_PREFIX + digest[:LAYOUT_FINGERPRINT_DIGEST_CHARS]
+
+
+def plate_fingerprint(plate: Any) -> str:
+    """Return the fingerprint of one plate's placement slots.
+
+    The plate's NUMBER, size and material are not digested: the row that carries
+    this value already says which plate it is, and none of those facts moves a
+    slot. Digesting them would flag as non-comparable a join that is valid -
+    renumbering the plates of a jobset member, or re-sheeting a job the packer
+    placed identically.
+
+    Args:
+        plate: The packed plate (duck-typed - ``labels`` of ``PackedLabel``).
+
+    Returns:
+        The plate's fingerprint. A plate with no placements has a stable value of
+        its own, so an empty plate is comparable too.
+    """
+    return _fingerprint_of(
+        {
+            "scheme": LAYOUT_FINGERPRINT_SCHEME,
+            "slots": [_fingerprint_row(item) for item in list(getattr(plate, "labels", ()) or ())],
+        }
+    )
+
+
+def layout_fingerprint(plates: Sequence[Any]) -> str:
+    """Return the fingerprint of a run's whole layout.
+
+    Covers every plate's slots AND which plate each slot is on: a label that
+    migrates between plates moves the job fingerprint even when its own slot is
+    byte-identical, which is exactly what makes the ``by_plate`` rows
+    non-comparable.
+
+    Args:
+        plates: The packed plates, in packing order (plate numbers are assigned
+            by position, the same numbering the report's rows use).
+
+    Returns:
+        The layout fingerprint - the gate on joining two runs' per-label /
+        per-plate rows (see the module docstring's *Layout fingerprint*).
+    """
+    return _fingerprint_of(
+        {
+            "scheme": LAYOUT_FINGERPRINT_SCHEME,
+            "plates": [
+                {
+                    "plate": number,
+                    "slots": [
+                        _fingerprint_row(item) for item in list(getattr(plate, "labels", ()) or ())
+                    ],
+                }
+                for number, plate in enumerate(plates, start=1)
+            ],
+        }
+    )
+
+
 def _point_owner(
     frame: Optional[_PlateFrame],
     x: float,
@@ -1217,6 +1379,8 @@ def _material_usage(
 def _layout_usage(
     packed_plates: Sequence[Any],
     material_by_plate: Mapping[int, Optional[str]],
+    *,
+    attribution_fingerprint: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Aggregate how much of each plate the layout actually uses.
 
@@ -1228,13 +1392,26 @@ def _layout_usage(
     on. ``coverage_pct`` is the engraved area over the sheet, the same ratio the
     packing benchmark reports, so the report and the harness agree.
 
+    Each plate row also carries its slot **fingerprint** and the job ``total``
+    carries the fingerprint of the whole layout, so a shop joining two runs' per
+    -label rows can tell whether the two runs laid the plates out identically.
+    See the module docstring's *Layout fingerprint* for the exact contract, and
+    :func:`layout_fingerprint` / :func:`plate_fingerprint` for the digest inputs.
+
     Args:
         packed_plates: The packed plates, in packing order.
         material_by_plate: Stock material name per 1-based plate number.
+        attribution_fingerprint: Fingerprint of the slots the distance
+            attribution resolved strokes against - the slots in the pool passed
+            to :func:`build_usage_stats`. That pool is what a per-label row was
+            attributed through, so it (not ``packed_plates``, which the jobset
+            caller does not pass) is what a cross-run join must compare. Defaults
+            to ``packed_plates`` for direct callers, which pass the same plates
+            to both.
 
     Returns:
         The ``usage.layout`` block: one ``by_plate`` row per plate plus the job
-        ``total`` (plate count, rotated placements, empty material).
+        ``total`` (plate count, rotated placements, empty material, fingerprints).
     """
     by_plate: List[Dict[str, Any]] = []
     total_empty = 0.0
@@ -1276,6 +1453,9 @@ def _layout_usage(
                 "coverage_pct": _round(coverage),
                 "empty_sq_in": _round(empty),
                 "rotated_labels": rotated,
+                # The slots THIS plate presented to the attribution - the gate on
+                # comparing this row across two runs (see ``layout.fingerprint``).
+                "fingerprint": plate_fingerprint(plate),
             }
         )
     sheets = sum(float(row["sheet_sq_in"] or 0.0) for row in by_plate)
@@ -1287,6 +1467,16 @@ def _layout_usage(
             "empty_sq_in": _round(total_empty),
             "coverage_pct": _round(
                 min(100.0, used_total / sheets * 100.0) if sheets > 0.0 else 0.0
+            ),
+            # Fingerprint of the ATTRIBUTION pool, i.e. the slots every per-label
+            # row in this report was resolved against. Equal across two runs =>
+            # their distance.by_label / time.by_label / by_plate rows are
+            # comparable; different => the layout moved and the diff is a layout
+            # change, not a consumption change.
+            "fingerprint": (
+                attribution_fingerprint
+                if attribution_fingerprint is not None
+                else layout_fingerprint(packed_plates)
             ),
         },
         "by_plate": by_plate,
@@ -3271,7 +3461,16 @@ def build_usage_stats(
         "characters": _characters_usage(resolved_labels),
         "holes": _holes_usage(resolved_labels),
         "material": _material_usage(packed_plates, counts_materials, resolved_labels),
-        "layout": _layout_usage(packed_plates, counts_materials),
+        "layout": _layout_usage(
+            packed_plates,
+            counts_materials,
+            # The rows a shop joins across runs (distance.by_label / by_plate) were
+            # attributed through the ATTRIBUTION pool's slots, so that pool - not
+            # the counting pool - is what the join gate must describe. A jobset
+            # member's report passes the batch's pool; for a plain job the two
+            # are the same object.
+            attribution_fingerprint=layout_fingerprint(attr_plates),
+        ),
         "weight": _weight_usage(packed_plates, counts_materials, job_spec),
         "distance": _distance_rows(totals, frames, label_meta),
         "time": _time_rows(
@@ -3414,6 +3613,11 @@ def _layout_lines(usage: Mapping[str, Any]) -> List[str]:
         f"rotated {total.get('rotated_labels', 0)}  "
         f"empty {_fmt3(total.get('empty_sq_in'))} in2"
     ]
+    # The join gate goes on the same line the operator reads the layout from: a
+    # fingerprint nobody sees cannot stop a bad diff, and the per-plate values are
+    # in report.json for the audit that follows.
+    if total.get("fingerprint"):
+        lines[0] += f"  [{total.get('fingerprint')}]"
     lines.extend(
         f"    plate {row.get('plate')}: {row.get('label_instances', 0)} labels  "
         f"coverage {_fmt3(row.get('coverage_pct'))}%  "

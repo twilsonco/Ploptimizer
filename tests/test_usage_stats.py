@@ -920,6 +920,155 @@ class TestLayoutUsage:
         assert row["coverage_pct"] == pytest.approx(100.0)
         assert row["empty_sq_in"] == pytest.approx(0.0)
 
+    def test_plate_fingerprints_are_stable_and_distinct(self) -> None:
+        """Two runs of one layout agree; two layouts do not.
+
+        The fingerprint is the gate on joining ``distance.by_label`` rows across
+        runs, so its whole value is that agreement: identical slot geometry must
+        reproduce it byte for byte, and a plate that laid its slots out
+        differently must not.
+        """
+        first = label("first", width=3.0, height=1.0)
+        second = label("second", width=5.0, height=2.0)
+        moved = label("second", width=5.0, height=2.0)
+        run_a = stats_for(
+            resolved_labels=[first, second],
+            packed_plates=[plate(labels=[placement(first, x=0.0, y=0.0)])],
+            material_by_plate={1: "vinyl"},
+        )["layout"]
+        run_b = stats_for(
+            resolved_labels=[first, second],
+            packed_plates=[plate(labels=[placement(first, x=0.0, y=0.0)])],
+            material_by_plate={1: "vinyl"},
+        )["layout"]
+        run_c = stats_for(
+            resolved_labels=[first, moved],
+            packed_plates=[plate(labels=[placement(moved, x=1.5, y=0.0)])],
+            material_by_plate={1: "vinyl"},
+        )["layout"]
+        assert run_a["total"]["fingerprint"] == run_b["total"]["fingerprint"]
+        assert run_a["by_plate"][0]["fingerprint"] == run_b["by_plate"][0]["fingerprint"]
+        assert run_a["total"]["fingerprint"] != run_c["total"]["fingerprint"]
+        assert str(run_a["by_plate"][0]["fingerprint"]).startswith("lay_")
+
+    def test_fingerprint_tracks_slots_not_the_plate_itself(self) -> None:
+        """Sheet size, material and clearance are NOT digested; slots are.
+
+        None of those three moves the slot a stroke is attributed to, so including
+        them would flag as non-comparable joins that are valid. Rotation and plate
+        membership DO move attribution, so they are in the digest.
+        """
+        first = label("first", width=3.0, height=1.0)
+
+        def layout_of(**kw: Any) -> Any:
+            kwargs: Dict[str, Any] = {"material": "vinyl"}
+            kwargs.update(kw)
+            return stats_for(
+                resolved_labels=[first],
+                packed_plates=[plate(labels=[placement(first)], **kwargs)],
+                material_by_plate={1: kwargs["material"]},
+            )["layout"]
+
+        base = layout_of()
+        assert layout_of(material="acrylic")["total"]["fingerprint"] == base["total"]["fingerprint"]
+        assert (
+            layout_of(width=24.0, height=16.0)["total"]["fingerprint"]
+            == base["total"]["fingerprint"]
+        )
+        assert layout_of(left_clearance=1.0)["total"]["fingerprint"] == base["total"]["fingerprint"]
+        rotated = stats_for(
+            resolved_labels=[first],
+            packed_plates=[plate(labels=[placement(first, rotated=True)])],
+            material_by_plate={1: "vinyl"},
+        )["layout"]
+        assert rotated["total"]["fingerprint"] != base["total"]["fingerprint"]
+
+    def test_fingerprint_sees_which_plate_a_slot_is_on(self) -> None:
+        """The same slot on plate 1 and on plate 2 is a different layout.
+
+        A label that migrates between plates makes the ``by_plate`` rows
+        non-comparable even when its own slot is byte-identical, so the job
+        fingerprint has to cover plate membership, not slots alone.
+        """
+        first = label("first", width=3.0, height=1.0)
+        second = label("second", width=3.0, height=1.0)
+        a, b = placement(first, x=0.0, y=0.0), placement(second, x=4.0, y=0.0)
+        forward = stats_for(
+            resolved_labels=[first, second],
+            packed_plates=[plate(plate_id="p1", labels=[a]), plate(plate_id="p2", labels=[b])],
+            material_by_plate={1: "vinyl", 2: "vinyl"},
+        )["layout"]
+        swapped = stats_for(
+            resolved_labels=[first, second],
+            packed_plates=[plate(plate_id="p1", labels=[b]), plate(plate_id="p2", labels=[a])],
+            material_by_plate={1: "vinyl", 2: "vinyl"},
+        )["layout"]
+        assert forward["total"]["fingerprint"] != swapped["total"]["fingerprint"]
+        # Each plate row describes its own plate, and renumbering moves a row's
+        # fingerprint with its slots - the per-plate value never covers the plate
+        # number, which is what makes a member's report comparable to the batch's.
+        assert forward["by_plate"][0]["fingerprint"] == swapped["by_plate"][1]["fingerprint"]
+
+    def test_fingerprint_sees_labels_trading_slots(self) -> None:
+        """Two same-size labels swapping places moves the gate, geometry aside.
+
+        Their slots are byte-identical as a SET, so a digest of slot rectangles
+        alone would call the two runs comparable - while every ``by_label`` travel
+        row has just swapped owners. The row carries the ids because attribution
+        resolves a stroke to a LABEL, not to a rectangle.
+        """
+        first = label("first", width=3.0, height=1.0)
+        second = label("second", width=3.0, height=1.0)
+        a, b = placement(first, x=0.0, y=0.0), placement(second, x=4.0, y=0.0)
+        plates = [plate(plate_id="p1", labels=[a, b])]
+        swapped_plates = [plate(plate_id="p1", labels=[b, a])]
+        forward = stats_for(
+            resolved_labels=[first, second],
+            packed_plates=plates,
+            material_by_plate={1: "vinyl"},
+        )["layout"]
+        swapped = stats_for(
+            resolved_labels=[first, second],
+            packed_plates=swapped_plates,
+            material_by_plate={1: "vinyl"},
+        )["layout"]
+        assert forward["total"]["fingerprint"] != swapped["total"]["fingerprint"]
+        assert forward["by_plate"][0]["fingerprint"] != swapped["by_plate"][0]["fingerprint"]
+
+    def test_total_fingerprint_describes_the_attribution_pool(self) -> None:
+        """A caller whose strokes were resolved against other slots says so.
+
+        A jobset member's report attributes strokes through the BATCH's slots (the
+        export merged every job into shared files), so the gate must describe that
+        pool, not the member's own renumbered plates. The pool reaches the engine
+        as ``attribution_plates``, which is what the fingerprint digests.
+        """
+        first = label("first", width=3.0, height=1.0)
+        second = label("second", width=3.0, height=1.0)
+        own = plate(plate_id="member", labels=[placement(first, x=0.0, y=0.0)])
+        batch = plate(
+            plate_id="batch",
+            labels=[placement(first, x=0.0, y=0.0), placement(second, x=6.0, y=0.0)],
+        )
+        member = stats_for(
+            resolved_labels=[first],
+            packed_plates=[own],
+            material_by_plate={1: "vinyl"},
+            attribution_plates=[batch],
+        )
+        plain = stats_for(
+            resolved_labels=[first],
+            packed_plates=[own],
+            material_by_plate={1: "vinyl"},
+        )
+        # The gate describes the pool the strokes were attributed through...
+        assert member["layout"]["total"]["fingerprint"] != plain["layout"]["total"]["fingerprint"]
+        # ...while the per-plate row keeps describing the plate it is a row of.
+        assert (
+            member["layout"]["by_plate"][0]["fingerprint"]
+            == plain["layout"]["by_plate"][0]["fingerprint"]
+        )
+
     def test_no_plates_is_zeroed(self) -> None:
         """A run with no packing reports zeros, not a missing block."""
         layout = stats_for()["layout"]
@@ -929,6 +1078,10 @@ class TestLayoutUsage:
             "rotated_labels": 0,
             "empty_sq_in": 0.0,
             "coverage_pct": 0.0,
+            # The fingerprint of a layout with no slots - a pin on the digest's
+            # INPUT, so bumping LAYOUT_FINGERPRINT_SCHEME changes this value
+            # loudly instead of silently re-keying every report.
+            "fingerprint": "lay_c33be080",
         }
 
     def test_summary_lines(self) -> None:
@@ -951,6 +1104,9 @@ class TestLayoutUsage:
         assert len(header) == 1
         assert "1 plate" in header[0]
         assert "rotated 1" in header[0]
+        # The gate is printed where the operator reads the layout - a fingerprint
+        # nobody sees cannot stop a bad diff.
+        assert str(usage["layout"]["total"]["fingerprint"]) in header[0]
         plate_lines = [line for line in lines if line.startswith("    plate 1:")]
         assert len(plate_lines) == 1
         assert "acryl" in plate_lines[0]
@@ -960,6 +1116,24 @@ class TestLayoutUsage:
         usage = stats_for()
         usage.pop("layout")
         assert not [line for line in format_usage_lines(usage) if line.startswith("  layout:")]
+
+    def test_summary_lines_omit_a_fingerprint_that_is_not_there(self) -> None:
+        """A pre-fingerprint block prints the layout line, minus the gate.
+
+        The line degrades by omission rather than printing ``[None]``, so an old
+        report re-rendered by a new build stays readable.
+        """
+        first = label("first", width=4.0, height=2.0)
+        usage = stats_for(
+            resolved_labels=[first],
+            packed_plates=[plate(labels=[placement(first)])],
+            material_by_plate={1: "vinyl"},
+        )
+        del usage["layout"]["total"]["fingerprint"]
+        header = [line for line in format_usage_lines(usage) if line.startswith("  layout:")]
+        assert len(header) == 1
+        assert "lay_" not in header[0]
+        assert "1 plate" in header[0]
 
 
 def make_job(tmp_path: Path) -> Dict[str, Any]:

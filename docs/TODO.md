@@ -1,5 +1,11 @@
 # TODO List
 
+- [ ] Fix `usage.material`: `waste_sq_in` is negative on every multi-plate job
+  - Found while measuring the `usage.layout` fingerprints on `examples/job_specs/2026-09-28 adk.yaml` (4 plates, 12x12): `sheet_sq_in` = **182.86**, `used_sq_in` = **572.57**, `waste_sq_in` = **−389.71**, `utilization_pct` = 313.22%.
+  - Cause: `sheet_sq_in` is summed over UNIQUE sheet sizes (one 12×12 entry) while `used_sq_in` is summed PER PLATE (4 plates' ink). The two sides of a subtraction are counted on different denominators, so `waste` and `utilization` are meaningless as soon as a job packs more than one plate of a size.
+  - Fix: `sheet_sq_in` must multiply each sheet size by the number of plates cut from it. Audit `material.by_material` for the same asymmetry, and check what `usage.material` prints in `summary.txt` for a multi-plate job (the shop reads utilization as a stock-usage number).
+  - Not touched by the 2026-12-02 fingerprint work, which reads none of these fields.
+
 - [ ] Add relief engraving support
   - A ground truth example has been created with EngraveLab and provided:
     - `examples/plt_relief_engraving/A_no_relief.plt` is the toolpath for a capital "A" centered on a 1x1 plate using single-stroke dino font, 1/2" text height (0.44" with a 0.06" cutter).
@@ -146,6 +152,7 @@
   - This will be a large and potentially complex operation, as it involves image processing, edge detection, and conversion to a toolpath. Development will need to take place in multiple phases in order to ensure correctness and efficiency.
 - [ ] Make the `usage` per-label accounting rows survive a RE-LAYOUT, not just a re-run
   - Label identity is content-addressed since the 2026-12-02 entry in `docs/DONE.md`, so two runs of one spec produce the same keys (`usage` leaves that move: the absolute output `path` only — 2 of 349 on `tests_deps/expr_twin_decimal_spec.yaml`, 3 of 646 on `examples/job_specs/2026-09-28 adk.yaml`). What still moves is the attribution step, not the key: `distance.by_label` / `time.by_label` / `by_plate` rows are attributed through placement-slot containment, so a spec edit that moves slots (plate size, `label_spacing`, `allow_rotation`) redistributes distance between labels and between plates.
-  - Shop consequence: joining two runs of an unchanged job is now safe; comparing per-label or per-plate consumption across a job whose sheet or spacing changed is not, and the diff will read as a consumption change when it is a layout change. The per-label row is a property of the run's layout, not of the design.
+  - DONE SINCE THEN (`docs/DONE.md`, 2026-12-02): `usage.layout` carries a slot fingerprint per plate and per job (`layout.by_plate[].fingerprint`, `layout.total.fingerprint`, printed on the `summary.txt` `layout:` line as the trailing `[lay_…]`), so a layout change is now DETECTABLE before it is mistaken for a consumption change — the "the diff will read as a consumption change" consequence below is closed. Contract: `docs/skills/engraving-jobs/running-and-troubleshooting/references/semantics.md` → "`usage.layout`: the fingerprint that gates a join".
+  - STILL OPEN: detection is not compensation. The numbers themselves are still slot-relative, so a joined history across a re-layout has to be re-stated by hand. Making a row comparable ACROSS a layout change means attributing travel to a design identity that survives repacking (per-label nearest-neighbour attribution over each label's own art, or a layout-invariant per-label travel model) — a modelling decision, not a bug fix.
   - Attribution contract to keep: slot containment (pad `SLOT_TOL_IN` = 0.02in), else nearest slot only when the stroke centre is within `SLOT_CENTRE_TOL_IN` = 0.25in, else `unattributed` — an unbounded nearest-slot fallback silently dumps every far-away stroke on the single label of a one-label plate.
   - Preserve the invariant pinned since the 2026-11-16 entry in `docs/DONE.md`: every counter reconciles with `distance.total` — `by_cutter` / `by_material` / `by_plate` / `by_label` each sum to the total.

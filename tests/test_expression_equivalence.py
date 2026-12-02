@@ -340,6 +340,33 @@ class TestTwinOutput:
         assert keys(expr_usage) == keys(decimal_usage)
         assert all(key.startswith("label_") for key in keys(expr_usage)), keys(expr_usage)
 
+    def test_layout_fingerprints_match_between_twins(self, twin: Tuple[_Run, _Run]) -> None:
+        """The join GATE agrees too, not just the keys it guards.
+
+        ``layout.by_plate[].fingerprint`` digests the placement slots that
+        ``distance.by_label`` was attributed through. Two notations of one job
+        pack identically, so the fingerprints must match - which is what licenses
+        an accountant to diff the per-label travel between them at all.
+        """
+        expr, decimal = twin
+
+        def fingerprints(usage: object) -> Dict[str, object]:
+            """``{plate_number: fingerprint}`` from the layout block."""
+            assert isinstance(usage, dict)
+            layout = usage["layout"]
+            assert isinstance(layout, dict)
+            rows = layout["by_plate"]
+            assert isinstance(rows, list)
+            return {str(row["plate"]): row["fingerprint"] for row in rows}
+
+        expr_fingerprints = fingerprints(expr.report["usage"])
+        assert expr_fingerprints == fingerprints(decimal.report["usage"])
+        # A real gate, not a constant: scheme-tagged, and keyed by plate (this job
+        # packs to a single sheet; per-plate distinctness is pinned in
+        # tests/test_usage_stats.py).
+        assert expr_fingerprints, expr_fingerprints
+        assert all(str(value).startswith("lay_") for value in expr_fingerprints.values())
+
     def test_hole_geometry_used_the_evaluated_diameter(self, twin: Tuple[_Run, _Run]) -> None:
         """``holes: 1/16`` drilled 0.0625in, four corners x three copies."""
         expr, _ = twin

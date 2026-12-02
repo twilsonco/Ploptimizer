@@ -104,6 +104,40 @@
     the `5` identity leaves left after the 2026-12-02 seeding fix, are gone. The reconciliation
     invariant is untouched: `by_cutter` / `by_material` / `by_plate` / `by_label` each still sum to
     `distance.total`, and a stroke in no label slot is still `unattributed`.
+  - **`usage.layout` now carries a fingerprint, the gate that tells a stable key when it is lying.
+    A key says nothing about the GEOMETRY a row was measured through**, and
+    `distance.by_label` / `time.by_label` / `by_plate` are attributed through the placement slots of
+    the run that made them, so a sheet-size or spacing edit redistributes travel between labels and
+    plates and the diff reads as a consumption change when it is a layout change. Every
+    `layout.by_plate` row now digests its plate's slots into a `fingerprint` - which label sits in
+    each slot (label id + spec id) plus the slot's ink rectangle in device units (rounded to
+    0.0001in) and its orientation, the exact geometry attribution reads, from the same
+    `placement_ink_rect` call - and `layout.total` digests the whole layout INCLUDING which plate
+    each slot is on, so a label that migrates to another sheet moves the job value. Two labels of
+    identical size trading places moves it too: the slots are byte-identical and the per-label travel
+    has swapped, which is precisely the case the gate exists to catch. `summary.txt`
+    prints it on the `layout:` line, as the trailing `[lay_…]`. Equal fingerprints
+    mean the per-label rows are
+    comparable; different fingerprints mean the layout moved and the diff is not a consumption
+    change. A plate row deliberately excludes its plate's number, size, stock and clearance strips -
+    none of those moves a slot, so including them would block joins that are valid - which is also
+    what makes a jobset member's report comparable to the batch's, plate by plate. `layout.total`
+    digests the pool the strokes were attributed through (a jobset member attributes through the
+    BATCH's slots, because the export merges every job into shared files), so a member's gate
+    describes the layout its numbers came from.
+    - Measured end to end on `examples/job_specs/2026-09-28 adk.yaml` with the real CLI (two runs,
+      then six single-field spec edits, 31 fingerprint leaves compared): a re-run moves **0**; a
+      `plate_width` +1in and a `label_spacing` 0.25→0.5 move **27**; `allow_rotation` true→false
+      moves **23**; a `count` 5→6 and a text edit move **31** (new keys, as identity intends);
+      a `plate_fill` stock change moves **0**, exactly as designed - strips are drawn, no slot moves.
+      The four job-level statistics on the same rows (`coverage_pct`, `empty_sq_in`, `layout_seconds`,
+      `rotated_labels`) move under every one of those, including the no-slot-change cases: they are
+      layout statistics, never join gates - the fingerprints are the gate.
+    - Pins: `tests/test_usage_stats.py::TestLayoutUsage` (a re-run reproduces both values;
+      spacing / rotation / size / plate-swap each move the job value; the plate row is insensitive to
+      sheet size, stock and clearance; the total follows `attribution_plates`), and
+      `tests/test_expression_equivalence.py::TestTwinOutput::test_layout_fingerprints_match_between_twins`
+      (the twins agree on it, so the family is pinned through the twin comparison)
 
 * **optimization:** the generated plate is now byte-reproducible from the same input spec.
   Simulated annealing and the genetic strategy drew from the **unseeded global `random`**, so on
