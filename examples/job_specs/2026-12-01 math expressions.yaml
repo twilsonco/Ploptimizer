@@ -23,7 +23,7 @@
 job:
   name: Math Expressions
   material: kw
-  width: 2**2              # 4.0in
+  width: 2**2+1            # 5.0in
   height: 3 - 1/2          # 2.5in
   text_height: 1/2 + 1/8   # 0.625in
   line_spacing: "sin(pi/4)/2"   # 0.35355339059327373in
@@ -33,6 +33,8 @@ job:
   holes:
     - location: corners
       diameter: 1/16       # 0.0625in
+  # Room for the corner holes, so the sample engraves without a collision pass.
+  hole_margin: 3/8         # 0.375in
   content:
     - text: "MATH"
     # A markup tag argument is a NON-WHITESPACE run, so an expression inside a
@@ -40,8 +42,8 @@ job:
     # one argument (the open tag stays literal text and </scale> fails loud).
     - text: "<scale:3/4>1/2 = 0.5</scale>"
       text_height: 3/8     # 0.375in
-    - text: "sqrt(2) = 1.41421356"
-      text_height: "sqrt(2)/4"   # 0.3535533905932738in
+    - text: "sqrt(2)/2"
+      text_height: "sqrt(2)/4"   # 0.3535533905932738in (1.41421356... / 4)
 
   # `plates:` nests INSIDE the job block (parse_yaml builds the spec from the
   # 'job' root element), and a plate's numbers are fractions too.
