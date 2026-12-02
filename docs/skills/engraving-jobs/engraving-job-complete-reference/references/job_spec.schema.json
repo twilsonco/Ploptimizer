@@ -3946,7 +3946,7 @@
           "anyOf": [
             {
               "items": {
-                "exclusiveMinimum": 0.0,
+                "gt": 0.0,
                 "type": [
                   "number",
                   "string"
@@ -5386,7 +5386,7 @@
           "anyOf": [
             {
               "items": {
-                "exclusiveMinimum": 0.0,
+                "gt": 0.0,
                 "type": [
                   "number",
                   "string"
@@ -7578,7 +7578,7 @@
       "anyOf": [
         {
           "items": {
-            "exclusiveMinimum": 0.0,
+            "gt": 0.0,
             "type": [
               "number",
               "string"

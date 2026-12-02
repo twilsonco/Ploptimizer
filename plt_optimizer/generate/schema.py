@@ -718,7 +718,7 @@ class TextAttributes(BaseModel):
             "resolved cutter diameter)."
         ),
     )
-    line_spacing: Optional[Union[float, Literal["auto"]]] = Field(
+    line_spacing: Optional[Union[ExprFloat, Literal["auto"]]] = Field(
         default=None,
         description=(
             "Extra spacing between text lines in inches, or "
@@ -1799,7 +1799,7 @@ class LabelAttributes(TextAttributes):
             + PLATE_PARITY_TAIL
         ),
     )
-    relief_engraving_cutters: Optional[list[Annotated[float, Field(gt=0.0)]]] = Field(
+    relief_engraving_cutters: Optional[list[Annotated[ExprFloat, Field(gt=0.0)]]] = Field(
         default=None,
         description=(
             "Explicit relief cutter ladder in inches, largest first (e.g. `[0.06, 0.005]`). Each value is used as the exact engraved width of one relief pass: the list completely bypasses `tools.json` (no inventory snap, no `cutter_buffer_text`), so a job reproduces a reference toolpath regardless of the shop inventory. Inert overrides `relief_engraving_quality`. Each diameter must be > 0; a value that cannot fit anywhere is a no-op pass. Cascades job -> plate -> label (never text lines); a lower tier's list replaces the inherited one entirely; unset (`null`) selects the automatic preset behavior."
@@ -3167,7 +3167,7 @@ class PlateSpec(BaseModel):
             "semantics."
         ),
     )
-    relief_engraving_cutters: Optional[list[Annotated[float, Field(gt=0.0)]]] = Field(
+    relief_engraving_cutters: Optional[list[Annotated[ExprFloat, Field(gt=0.0)]]] = Field(
         default=None,
         description=(
             "Explicit relief cutter ladder in inches, largest first; cascades "

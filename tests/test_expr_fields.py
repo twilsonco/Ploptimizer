@@ -20,7 +20,7 @@ production uses (YAML mapping -> model); the constructor is typed ``float``/
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 
 import pytest
 from pydantic import BaseModel, Field, ValidationError
@@ -37,6 +37,8 @@ class Numeric(BaseModel):
     count: ExprInt = 1
     sizes: List[ExprFloat] = Field(default_factory=list)
     counts: List[ExprInt] = Field(default_factory=list)
+    spacing: Optional[Union[ExprFloat, Literal["auto"]]] = None
+    positives: List[Annotated[ExprFloat, Field(gt=0.0)]] = Field(default_factory=list)
 
 
 class Bounded(BaseModel):
@@ -44,6 +46,61 @@ class Bounded(BaseModel):
 
     copies: ExprInt = Field(default=1, ge=1, le=99)
     height: ExprFloat = Field(default=1.0, gt=0.0)
+
+
+class TestUnionAndConstrainedMembers:
+    """The two annotation shapes a plain ``: float`` sweep cannot reach.
+
+    ``line_spacing`` is ``float | Literal["auto"]`` and
+    ``relief_engraving_cutters`` is a list of ``Annotated[float, Field(gt=0)]``
+    members, so the coercer has to sit INSIDE a union member / inside an existing
+    ``Annotated`` - both are places pydantic validates the raw text first if the
+    annotation is not carried into the member itself.
+    """
+
+    def test_union_member_evaluates_and_keeps_its_literal(self) -> None:
+        assert build({"spacing": "sin(pi/4)/2"}).spacing == pytest.approx(0.35355339059327373)
+        assert build({"spacing": "auto"}).spacing == "auto"
+        assert build({"spacing": 0.5}).spacing == 0.5
+        assert build({}).spacing is None
+
+    def test_union_member_reports_the_expression_failure(self) -> None:
+        with pytest.raises(ValidationError) as excinfo:
+            build({"spacing": "1/0"})
+        message = str(excinfo.value)
+        assert "spacing" in message
+        assert "not a valid math expression" in message
+
+    def test_a_non_numeric_string_still_reaches_both_members(self) -> None:
+        """``"fast"`` is not an expression, so pydantic's own union report shows."""
+        with pytest.raises(ValidationError):
+            build({"spacing": "fast"})
+
+    def test_constrained_list_members_evaluate(self) -> None:
+        assert build({"positives": ["1/8", 0.0625]}).positives == [0.125, 0.0625]
+
+    def test_the_field_constraint_sees_the_evaluated_value(self) -> None:
+        """Coercion runs BEFORE ``gt``: an expression is checked as a number."""
+        with pytest.raises(ValidationError, match="greater than"):
+            build({"positives": ["-1/8"]})
+
+    def test_shipped_union_field_accepts_an_expression(self) -> None:
+        """The real ``line_spacing`` field: a fraction and the ``auto`` literal."""
+        from plt_optimizer.generate.schema import JobSpec
+
+        def build_spec(line_spacing: object) -> JobSpec:
+            data: Dict[str, Any] = {
+                "name": "T",
+                "width": 3.0,
+                "height": 1.0,
+                "content": [{"text": "T"}],
+                "line_spacing": line_spacing,
+            }
+            return JobSpec.model_validate(data)
+
+        assert build_spec("1/4").line_spacing == 0.25
+        assert build_spec("auto").line_spacing == "auto"
+        assert build_spec(0.5).line_spacing == 0.5
 
 
 def build(data: Dict[str, Any], model: Any = Numeric) -> Any:
