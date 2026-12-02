@@ -27,7 +27,10 @@
         "text_height": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -53,7 +56,10 @@
         "character_spacing": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -66,7 +72,10 @@
         "line_spacing": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "const": "auto",
@@ -83,8 +92,11 @@
         "min_line_spacing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -97,9 +109,12 @@
         "max_h_compress": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -124,8 +139,11 @@
         "min_hole_margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -138,8 +156,11 @@
         "hole_text_collision_distance": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -152,8 +173,11 @@
         "space_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -166,8 +190,11 @@
         "min_glyph_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -180,9 +207,12 @@
         "kerning_window_fraction": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -195,8 +225,11 @@
         "kerning_penetration_scale": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -209,8 +242,11 @@
         "kerning_recession_scale": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -223,8 +259,11 @@
         "kerning_min_gap_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -237,8 +276,11 @@
         "fallback_advance_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -277,8 +319,11 @@
         "kern_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -291,9 +336,12 @@
         "sc_scale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -306,9 +354,12 @@
         "supersubscript_downscale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -334,9 +385,12 @@
         "italic_angle": {
           "anyOf": [
             {
-              "maximum": 45.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 45.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -349,8 +403,11 @@
         "underline_offset_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -363,8 +420,11 @@
         "underline_break_clearance_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -390,8 +450,11 @@
         "strikethrough_offset_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -430,8 +493,11 @@
         "cutter_size": {
           "anyOf": [
             {
-              "exclusiveMinimum": 0.0,
-              "type": "number"
+              "gt": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -444,8 +510,11 @@
         "cutter_buffer_text": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -458,8 +527,11 @@
         "cutter_buffer_routing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -472,9 +544,12 @@
         "target_boldness_factor": {
           "anyOf": [
             {
-              "maximum": 0.3,
-              "minimum": 0.05,
-              "type": "number"
+              "ge": 0.05,
+              "le": 0.3,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -487,9 +562,12 @@
         "multistroke_overlap_ratio": {
           "anyOf": [
             {
-              "maximum": 0.5,
-              "minimum": 0.1,
-              "type": "number"
+              "ge": 0.1,
+              "le": 0.5,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -502,9 +580,12 @@
         "bold_boldness_multiplier": {
           "anyOf": [
             {
-              "maximum": 4.0,
-              "minimum": 1.0,
-              "type": "number"
+              "ge": 1.0,
+              "le": 4.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -530,8 +611,11 @@
         "max_cutter_downsizes": {
           "anyOf": [
             {
-              "minimum": 0,
-              "type": "integer"
+              "ge": 0,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -622,8 +706,11 @@
         "optimize_line_content_max_lines": {
           "anyOf": [
             {
-              "minimum": 1,
-              "type": "integer"
+              "ge": 1,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -674,8 +761,11 @@
         "counter_start_index": {
           "anyOf": [
             {
-              "minimum": 1,
-              "type": "integer"
+              "ge": 1,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -726,8 +816,11 @@
         "list_marker_gap_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -816,8 +909,11 @@
         "scale": {
           "anyOf": [
             {
-              "minimum": 0.01,
-              "type": "number"
+              "ge": 0.01,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -830,9 +926,12 @@
         "rotation": {
           "anyOf": [
             {
-              "exclusiveMaximum": 360.0,
-              "exclusiveMinimum": -360.0,
-              "type": "number"
+              "gt": -360.0,
+              "lt": 360.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -845,7 +944,10 @@
         "translate_x": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -858,7 +960,10 @@
         "translate_y": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -904,7 +1009,10 @@
         "text_height": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -930,7 +1038,10 @@
         "character_spacing": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -943,7 +1054,10 @@
         "line_spacing": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "const": "auto",
@@ -960,8 +1074,11 @@
         "min_line_spacing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -974,9 +1091,12 @@
         "max_h_compress": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1001,8 +1121,11 @@
         "min_hole_margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1015,8 +1138,11 @@
         "hole_text_collision_distance": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1029,8 +1155,11 @@
         "space_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1043,8 +1172,11 @@
         "min_glyph_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1057,9 +1189,12 @@
         "kerning_window_fraction": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1072,8 +1207,11 @@
         "kerning_penetration_scale": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1086,8 +1224,11 @@
         "kerning_recession_scale": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1100,8 +1241,11 @@
         "kerning_min_gap_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1114,8 +1258,11 @@
         "fallback_advance_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1154,8 +1301,11 @@
         "kern_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1168,9 +1318,12 @@
         "sc_scale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1183,9 +1336,12 @@
         "supersubscript_downscale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1211,9 +1367,12 @@
         "italic_angle": {
           "anyOf": [
             {
-              "maximum": 45.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 45.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1226,8 +1385,11 @@
         "underline_offset_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1240,8 +1402,11 @@
         "underline_break_clearance_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1267,8 +1432,11 @@
         "strikethrough_offset_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1307,8 +1475,11 @@
         "cutter_size": {
           "anyOf": [
             {
-              "exclusiveMinimum": 0.0,
-              "type": "number"
+              "gt": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1321,8 +1492,11 @@
         "cutter_buffer_text": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1335,8 +1509,11 @@
         "cutter_buffer_routing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1349,9 +1526,12 @@
         "target_boldness_factor": {
           "anyOf": [
             {
-              "maximum": 0.3,
-              "minimum": 0.05,
-              "type": "number"
+              "ge": 0.05,
+              "le": 0.3,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1364,9 +1544,12 @@
         "multistroke_overlap_ratio": {
           "anyOf": [
             {
-              "maximum": 0.5,
-              "minimum": 0.1,
-              "type": "number"
+              "ge": 0.1,
+              "le": 0.5,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1379,9 +1562,12 @@
         "bold_boldness_multiplier": {
           "anyOf": [
             {
-              "maximum": 4.0,
-              "minimum": 1.0,
-              "type": "number"
+              "ge": 1.0,
+              "le": 4.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1407,8 +1593,11 @@
         "max_cutter_downsizes": {
           "anyOf": [
             {
-              "minimum": 0,
-              "type": "integer"
+              "ge": 0,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1499,8 +1688,11 @@
         "optimize_line_content_max_lines": {
           "anyOf": [
             {
-              "minimum": 1,
-              "type": "integer"
+              "ge": 1,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1551,8 +1743,11 @@
         "counter_start_index": {
           "anyOf": [
             {
-              "minimum": 1,
-              "type": "integer"
+              "ge": 1,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1603,8 +1798,11 @@
         "list_marker_gap_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1660,7 +1858,10 @@
           "description": "Hole diameter in inches (default 0.125). A job-config.json `hole_diameter` fills entries that omit this field.",
           "exclusiveMinimum": 0.0,
           "title": "Diameter",
-          "type": "number"
+          "type": [
+            "number",
+            "string"
+          ]
         }
       },
       "required": [
@@ -1676,7 +1877,10 @@
         "text_height": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1702,7 +1906,10 @@
         "character_spacing": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1715,7 +1922,10 @@
         "line_spacing": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "const": "auto",
@@ -1732,8 +1942,11 @@
         "min_line_spacing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1746,9 +1959,12 @@
         "max_h_compress": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1773,8 +1989,11 @@
         "min_hole_margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1787,8 +2006,11 @@
         "hole_text_collision_distance": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1801,8 +2023,11 @@
         "space_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1815,8 +2040,11 @@
         "min_glyph_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1829,9 +2057,12 @@
         "kerning_window_fraction": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1844,8 +2075,11 @@
         "kerning_penetration_scale": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1858,8 +2092,11 @@
         "kerning_recession_scale": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1872,8 +2109,11 @@
         "kerning_min_gap_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1886,8 +2126,11 @@
         "fallback_advance_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1926,8 +2169,11 @@
         "kern_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1940,9 +2186,12 @@
         "sc_scale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1955,9 +2204,12 @@
         "supersubscript_downscale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1983,9 +2235,12 @@
         "italic_angle": {
           "anyOf": [
             {
-              "maximum": 45.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 45.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -1998,8 +2253,11 @@
         "underline_offset_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2012,8 +2270,11 @@
         "underline_break_clearance_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2039,8 +2300,11 @@
         "strikethrough_offset_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2079,8 +2343,11 @@
         "cutter_size": {
           "anyOf": [
             {
-              "exclusiveMinimum": 0.0,
-              "type": "number"
+              "gt": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2093,8 +2360,11 @@
         "cutter_buffer_text": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2107,8 +2377,11 @@
         "cutter_buffer_routing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2121,9 +2394,12 @@
         "target_boldness_factor": {
           "anyOf": [
             {
-              "maximum": 0.3,
-              "minimum": 0.05,
-              "type": "number"
+              "ge": 0.05,
+              "le": 0.3,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2136,9 +2412,12 @@
         "multistroke_overlap_ratio": {
           "anyOf": [
             {
-              "maximum": 0.5,
-              "minimum": 0.1,
-              "type": "number"
+              "ge": 0.1,
+              "le": 0.5,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2151,9 +2430,12 @@
         "bold_boldness_multiplier": {
           "anyOf": [
             {
-              "maximum": 4.0,
-              "minimum": 1.0,
-              "type": "number"
+              "ge": 1.0,
+              "le": 4.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2179,8 +2461,11 @@
         "max_cutter_downsizes": {
           "anyOf": [
             {
-              "minimum": 0,
-              "type": "integer"
+              "ge": 0,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2271,8 +2556,11 @@
         "optimize_line_content_max_lines": {
           "anyOf": [
             {
-              "minimum": 1,
-              "type": "integer"
+              "ge": 1,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2323,8 +2611,11 @@
         "counter_start_index": {
           "anyOf": [
             {
-              "minimum": 1,
-              "type": "integer"
+              "ge": 1,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2375,8 +2666,11 @@
         "list_marker_gap_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2418,7 +2712,10 @@
         "text_height": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2444,7 +2741,10 @@
         "character_spacing": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2457,7 +2757,10 @@
         "line_spacing": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "const": "auto",
@@ -2474,8 +2777,11 @@
         "min_line_spacing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2488,9 +2794,12 @@
         "max_h_compress": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2515,8 +2824,11 @@
         "min_hole_margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2529,8 +2841,11 @@
         "hole_text_collision_distance": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2543,8 +2858,11 @@
         "space_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2557,8 +2875,11 @@
         "min_glyph_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2571,9 +2892,12 @@
         "kerning_window_fraction": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2586,8 +2910,11 @@
         "kerning_penetration_scale": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2600,8 +2927,11 @@
         "kerning_recession_scale": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2614,8 +2944,11 @@
         "kerning_min_gap_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2628,8 +2961,11 @@
         "fallback_advance_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2668,8 +3004,11 @@
         "kern_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2682,9 +3021,12 @@
         "sc_scale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2697,9 +3039,12 @@
         "supersubscript_downscale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2725,9 +3070,12 @@
         "italic_angle": {
           "anyOf": [
             {
-              "maximum": 45.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 45.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2740,8 +3088,11 @@
         "underline_offset_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2754,8 +3105,11 @@
         "underline_break_clearance_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2781,8 +3135,11 @@
         "strikethrough_offset_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2821,8 +3178,11 @@
         "cutter_size": {
           "anyOf": [
             {
-              "exclusiveMinimum": 0.0,
-              "type": "number"
+              "gt": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2835,8 +3195,11 @@
         "cutter_buffer_text": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2849,8 +3212,11 @@
         "cutter_buffer_routing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2863,9 +3229,12 @@
         "target_boldness_factor": {
           "anyOf": [
             {
-              "maximum": 0.3,
-              "minimum": 0.05,
-              "type": "number"
+              "ge": 0.05,
+              "le": 0.3,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2878,9 +3247,12 @@
         "multistroke_overlap_ratio": {
           "anyOf": [
             {
-              "maximum": 0.5,
-              "minimum": 0.1,
-              "type": "number"
+              "ge": 0.1,
+              "le": 0.5,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2893,9 +3265,12 @@
         "bold_boldness_multiplier": {
           "anyOf": [
             {
-              "maximum": 4.0,
-              "minimum": 1.0,
-              "type": "number"
+              "ge": 1.0,
+              "le": 4.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -2921,8 +3296,11 @@
         "max_cutter_downsizes": {
           "anyOf": [
             {
-              "minimum": 0,
-              "type": "integer"
+              "ge": 0,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3013,8 +3391,11 @@
         "optimize_line_content_max_lines": {
           "anyOf": [
             {
-              "minimum": 1,
-              "type": "integer"
+              "ge": 1,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3065,8 +3446,11 @@
         "counter_start_index": {
           "anyOf": [
             {
-              "minimum": 1,
-              "type": "integer"
+              "ge": 1,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3117,8 +3501,11 @@
         "list_marker_gap_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3131,8 +3518,11 @@
         "width": {
           "anyOf": [
             {
-              "exclusiveMinimum": 0.0,
-              "type": "number"
+              "gt": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3145,8 +3535,11 @@
         "height": {
           "anyOf": [
             {
-              "exclusiveMinimum": 0.0,
-              "type": "number"
+              "gt": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3171,9 +3564,12 @@
         "rounded_rectangle_fraction": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3199,8 +3595,11 @@
         "margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3213,8 +3612,11 @@
         "h_margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3227,8 +3629,11 @@
         "v_margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3241,8 +3646,11 @@
         "hole_margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3298,7 +3706,10 @@
         "order": {
           "anyOf": [
             {
-              "type": "integer"
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3350,9 +3761,12 @@
         "descending_character_v_scale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3365,9 +3779,12 @@
         "descending_character_raise": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3380,8 +3797,11 @@
         "descending_character_clearance": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3394,9 +3814,12 @@
         "descending_character_reciprocal_scale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3460,9 +3883,12 @@
         "balanced_centering_hole_border_factor": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3521,7 +3947,10 @@
             {
               "items": {
                 "exclusiveMinimum": 0.0,
-                "type": "number"
+                "type": [
+                  "number",
+                  "string"
+                ]
               },
               "type": "array"
             },
@@ -3549,9 +3978,12 @@
         "relief_engraving_stroke_overlap_percent": {
           "anyOf": [
             {
-              "exclusiveMaximum": 100.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "lt": 100.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3595,7 +4027,10 @@
           "description": "Number of instances to produce (must be >= 1).",
           "minimum": 1,
           "title": "Count",
-          "type": "integer"
+          "type": [
+            "integer",
+            "string"
+          ]
         },
         "content": {
           "anyOf": [
@@ -3718,33 +4153,48 @@
           "description": "Usable plate width in inches (must be >= 0).",
           "minimum": 0.0,
           "title": "Width",
-          "type": "number"
+          "type": [
+            "number",
+            "string"
+          ]
         },
         "height": {
           "description": "Usable plate height in inches (must be >= 0).",
           "minimum": 0.0,
           "title": "Height",
-          "type": "number"
+          "type": [
+            "number",
+            "string"
+          ]
         },
         "left_clearance": {
           "default": 0.0,
           "description": "Unused material width along the plate's left edge in inches (shifts the usable area rightward; must be >= 0).",
           "minimum": 0.0,
           "title": "Left Clearance",
-          "type": "number"
+          "type": [
+            "number",
+            "string"
+          ]
         },
         "top_clearance": {
           "default": 0.0,
           "description": "Unused material height along the plate's top edge in inches (shifts the usable area downward; must be >= 0).",
           "minimum": 0.0,
           "title": "Top Clearance",
-          "type": "number"
+          "type": [
+            "number",
+            "string"
+          ]
         },
         "h_margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3757,8 +4207,11 @@
         "v_margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3771,8 +4224,11 @@
         "hole_margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3785,9 +4241,12 @@
         "max_h_compress": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3824,9 +4283,12 @@
         "rounded_rectangle_fraction": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3865,8 +4327,11 @@
         "min_hole_margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3879,8 +4344,11 @@
         "min_line_spacing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3893,8 +4361,11 @@
         "cutter_buffer_text": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3907,8 +4378,11 @@
         "cutter_buffer_routing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3921,8 +4395,11 @@
         "space_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3935,8 +4412,11 @@
         "min_glyph_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3949,9 +4429,12 @@
         "kerning_window_fraction": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3964,8 +4447,11 @@
         "kerning_penetration_scale": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3978,8 +4464,11 @@
         "kerning_recession_scale": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -3992,8 +4481,11 @@
         "kerning_min_gap_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4006,8 +4498,11 @@
         "fallback_advance_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4046,8 +4541,11 @@
         "kern_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4060,9 +4558,12 @@
         "sc_scale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4075,9 +4576,12 @@
         "supersubscript_downscale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4103,9 +4607,12 @@
         "italic_angle": {
           "anyOf": [
             {
-              "maximum": 45.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 45.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4118,8 +4625,11 @@
         "underline_offset_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4132,8 +4642,11 @@
         "underline_break_clearance_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4159,8 +4672,11 @@
         "strikethrough_offset_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4199,8 +4715,11 @@
         "cutter_size": {
           "anyOf": [
             {
-              "exclusiveMinimum": 0.0,
-              "type": "number"
+              "gt": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4213,9 +4732,12 @@
         "target_boldness_factor": {
           "anyOf": [
             {
-              "maximum": 0.3,
-              "minimum": 0.05,
-              "type": "number"
+              "ge": 0.05,
+              "le": 0.3,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4228,9 +4750,12 @@
         "multistroke_overlap_ratio": {
           "anyOf": [
             {
-              "maximum": 0.5,
-              "minimum": 0.1,
-              "type": "number"
+              "ge": 0.1,
+              "le": 0.5,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4243,9 +4768,12 @@
         "bold_boldness_multiplier": {
           "anyOf": [
             {
-              "maximum": 4.0,
-              "minimum": 1.0,
-              "type": "number"
+              "ge": 1.0,
+              "le": 4.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4271,8 +4799,11 @@
         "max_cutter_downsizes": {
           "anyOf": [
             {
-              "minimum": 0,
-              "type": "integer"
+              "ge": 0,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4363,8 +4894,11 @@
         "optimize_line_content_max_lines": {
           "anyOf": [
             {
-              "minimum": 1,
-              "type": "integer"
+              "ge": 1,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4390,8 +4924,11 @@
         "hole_text_collision_distance": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4443,9 +4980,12 @@
         "descending_character_v_scale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4458,9 +4998,12 @@
         "descending_character_raise": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4473,8 +5016,11 @@
         "descending_character_clearance": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4487,9 +5033,12 @@
         "descending_character_reciprocal_scale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4540,9 +5089,12 @@
         "balanced_centering_hole_border_factor": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4581,8 +5133,11 @@
         "counter_start_index": {
           "anyOf": [
             {
-              "minimum": 1,
-              "type": "integer"
+              "ge": 1,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4633,8 +5188,11 @@
         "list_marker_gap_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4683,8 +5241,11 @@
         "label_spacing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4724,8 +5285,11 @@
         "material_weight_per_square_inch": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4823,7 +5387,10 @@
             {
               "items": {
                 "exclusiveMinimum": 0.0,
-                "type": "number"
+                "type": [
+                  "number",
+                  "string"
+                ]
               },
               "type": "array"
             },
@@ -4851,9 +5418,12 @@
         "relief_engraving_stroke_overlap_percent": {
           "anyOf": [
             {
-              "exclusiveMaximum": 100.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "lt": 100.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4917,7 +5487,10 @@
         "text_height": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4943,7 +5516,10 @@
         "character_spacing": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4956,7 +5532,10 @@
         "line_spacing": {
           "anyOf": [
             {
-              "type": "number"
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "const": "auto",
@@ -4973,8 +5552,11 @@
         "min_line_spacing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -4987,9 +5569,12 @@
         "max_h_compress": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5014,8 +5599,11 @@
         "min_hole_margin": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5028,8 +5616,11 @@
         "hole_text_collision_distance": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5042,8 +5633,11 @@
         "space_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5056,8 +5650,11 @@
         "min_glyph_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5070,9 +5667,12 @@
         "kerning_window_fraction": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5085,8 +5685,11 @@
         "kerning_penetration_scale": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5099,8 +5702,11 @@
         "kerning_recession_scale": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5113,8 +5719,11 @@
         "kerning_min_gap_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5127,8 +5736,11 @@
         "fallback_advance_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5167,8 +5779,11 @@
         "kern_width_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5181,9 +5796,12 @@
         "sc_scale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5196,9 +5814,12 @@
         "supersubscript_downscale": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.2,
-              "type": "number"
+              "ge": 0.2,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5224,9 +5845,12 @@
         "italic_angle": {
           "anyOf": [
             {
-              "maximum": 45.0,
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "le": 45.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5239,8 +5863,11 @@
         "underline_offset_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5253,8 +5880,11 @@
         "underline_break_clearance_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5280,8 +5910,11 @@
         "strikethrough_offset_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5320,8 +5953,11 @@
         "cutter_size": {
           "anyOf": [
             {
-              "exclusiveMinimum": 0.0,
-              "type": "number"
+              "gt": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5334,8 +5970,11 @@
         "cutter_buffer_text": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5348,8 +5987,11 @@
         "cutter_buffer_routing": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5362,9 +6004,12 @@
         "target_boldness_factor": {
           "anyOf": [
             {
-              "maximum": 0.3,
-              "minimum": 0.05,
-              "type": "number"
+              "ge": 0.05,
+              "le": 0.3,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5377,9 +6022,12 @@
         "multistroke_overlap_ratio": {
           "anyOf": [
             {
-              "maximum": 0.5,
-              "minimum": 0.1,
-              "type": "number"
+              "ge": 0.1,
+              "le": 0.5,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5392,9 +6040,12 @@
         "bold_boldness_multiplier": {
           "anyOf": [
             {
-              "maximum": 4.0,
-              "minimum": 1.0,
-              "type": "number"
+              "ge": 1.0,
+              "le": 4.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5420,8 +6071,11 @@
         "max_cutter_downsizes": {
           "anyOf": [
             {
-              "minimum": 0,
-              "type": "integer"
+              "ge": 0,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5512,8 +6166,11 @@
         "optimize_line_content_max_lines": {
           "anyOf": [
             {
-              "minimum": 1,
-              "type": "integer"
+              "ge": 1,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5564,8 +6221,11 @@
         "counter_start_index": {
           "anyOf": [
             {
-              "minimum": 1,
-              "type": "integer"
+              "ge": 1,
+              "type": [
+                "integer",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5616,8 +6276,11 @@
         "list_marker_gap_fraction": {
           "anyOf": [
             {
-              "minimum": 0.0,
-              "type": "number"
+              "ge": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
@@ -5681,7 +6344,10 @@
     "text_height": {
       "anyOf": [
         {
-          "type": "number"
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5707,7 +6373,10 @@
     "character_spacing": {
       "anyOf": [
         {
-          "type": "number"
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5720,7 +6389,10 @@
     "line_spacing": {
       "anyOf": [
         {
-          "type": "number"
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "const": "auto",
@@ -5737,8 +6409,11 @@
     "min_line_spacing": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5751,9 +6426,12 @@
     "max_h_compress": {
       "anyOf": [
         {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "le": 1.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5778,8 +6456,11 @@
     "min_hole_margin": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5792,8 +6473,11 @@
     "hole_text_collision_distance": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5806,8 +6490,11 @@
     "space_width_fraction": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5820,8 +6507,11 @@
     "min_glyph_width_fraction": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5834,9 +6524,12 @@
     "kerning_window_fraction": {
       "anyOf": [
         {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "le": 1.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5849,8 +6542,11 @@
     "kerning_penetration_scale": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5863,8 +6559,11 @@
     "kerning_recession_scale": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5877,8 +6576,11 @@
     "kerning_min_gap_fraction": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5891,8 +6593,11 @@
     "fallback_advance_fraction": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5931,8 +6636,11 @@
     "kern_width_fraction": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5945,9 +6653,12 @@
     "sc_scale": {
       "anyOf": [
         {
-          "maximum": 1.0,
-          "minimum": 0.2,
-          "type": "number"
+          "ge": 0.2,
+          "le": 1.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5960,9 +6671,12 @@
     "supersubscript_downscale": {
       "anyOf": [
         {
-          "maximum": 1.0,
-          "minimum": 0.2,
-          "type": "number"
+          "ge": 0.2,
+          "le": 1.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -5988,9 +6702,12 @@
     "italic_angle": {
       "anyOf": [
         {
-          "maximum": 45.0,
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "le": 45.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6003,8 +6720,11 @@
     "underline_offset_fraction": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6017,8 +6737,11 @@
     "underline_break_clearance_fraction": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6044,8 +6767,11 @@
     "strikethrough_offset_fraction": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6084,8 +6810,11 @@
     "cutter_size": {
       "anyOf": [
         {
-          "exclusiveMinimum": 0.0,
-          "type": "number"
+          "gt": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6098,8 +6827,11 @@
     "cutter_buffer_text": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6112,8 +6844,11 @@
     "cutter_buffer_routing": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6126,9 +6861,12 @@
     "target_boldness_factor": {
       "anyOf": [
         {
-          "maximum": 0.3,
-          "minimum": 0.05,
-          "type": "number"
+          "ge": 0.05,
+          "le": 0.3,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6141,9 +6879,12 @@
     "multistroke_overlap_ratio": {
       "anyOf": [
         {
-          "maximum": 0.5,
-          "minimum": 0.1,
-          "type": "number"
+          "ge": 0.1,
+          "le": 0.5,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6156,9 +6897,12 @@
     "bold_boldness_multiplier": {
       "anyOf": [
         {
-          "maximum": 4.0,
-          "minimum": 1.0,
-          "type": "number"
+          "ge": 1.0,
+          "le": 4.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6184,8 +6928,11 @@
     "max_cutter_downsizes": {
       "anyOf": [
         {
-          "minimum": 0,
-          "type": "integer"
+          "ge": 0,
+          "type": [
+            "integer",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6276,8 +7023,11 @@
     "optimize_line_content_max_lines": {
       "anyOf": [
         {
-          "minimum": 1,
-          "type": "integer"
+          "ge": 1,
+          "type": [
+            "integer",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6328,8 +7078,11 @@
     "counter_start_index": {
       "anyOf": [
         {
-          "minimum": 1,
-          "type": "integer"
+          "ge": 1,
+          "type": [
+            "integer",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6380,8 +7133,11 @@
     "list_marker_gap_fraction": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6394,8 +7150,11 @@
     "width": {
       "anyOf": [
         {
-          "exclusiveMinimum": 0.0,
-          "type": "number"
+          "gt": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6408,8 +7167,11 @@
     "height": {
       "anyOf": [
         {
-          "exclusiveMinimum": 0.0,
-          "type": "number"
+          "gt": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6434,9 +7196,12 @@
     "rounded_rectangle_fraction": {
       "anyOf": [
         {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "le": 1.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6462,8 +7227,11 @@
     "margin": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6476,8 +7244,11 @@
     "h_margin": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6490,8 +7261,11 @@
     "v_margin": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6504,8 +7278,11 @@
     "hole_margin": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6561,7 +7338,10 @@
     "order": {
       "anyOf": [
         {
-          "type": "integer"
+          "type": [
+            "integer",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6613,9 +7393,12 @@
     "descending_character_v_scale": {
       "anyOf": [
         {
-          "maximum": 1.0,
-          "minimum": 0.2,
-          "type": "number"
+          "ge": 0.2,
+          "le": 1.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6628,9 +7411,12 @@
     "descending_character_raise": {
       "anyOf": [
         {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "le": 1.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6643,8 +7429,11 @@
     "descending_character_clearance": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6657,9 +7446,12 @@
     "descending_character_reciprocal_scale": {
       "anyOf": [
         {
-          "maximum": 1.0,
-          "minimum": 0.2,
-          "type": "number"
+          "ge": 0.2,
+          "le": 1.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6723,9 +7515,12 @@
     "balanced_centering_hole_border_factor": {
       "anyOf": [
         {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "le": 1.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6784,7 +7579,10 @@
         {
           "items": {
             "exclusiveMinimum": 0.0,
-            "type": "number"
+            "type": [
+              "number",
+              "string"
+            ]
           },
           "type": "array"
         },
@@ -6812,9 +7610,12 @@
     "relief_engraving_stroke_overlap_percent": {
       "anyOf": [
         {
-          "exclusiveMaximum": 100.0,
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "lt": 100.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -6888,8 +7689,11 @@
     "count": {
       "anyOf": [
         {
-          "minimum": 1,
-          "type": "integer"
+          "ge": 1,
+          "type": [
+            "integer",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -7003,13 +7807,19 @@
       "description": "Air kept between neighbouring labels, and between the labels and the plate border, inches (default 0.0 = labels touch, the historical packing). Applies in both x and y, to every fill order, and to round labels (as a minimum edge gap: the ellipse packer separates borders by the width its cutters need and the declared spacing can only widen that). Neighbouring labels keep the full value edge-to-edge; the outermost labels sit half of it inside the plate's clearance rectangle, so the value also pushes the artwork away from the plate edge ON TOP OF the edge clearance (`plate_edge_clearance` / `left_clearance` / `top_clearance`), which it never shrinks. Air inside one label is its own `margin` / `h_margin` / `v_margin`. Cascades job -> plate; one packing pass packs with exactly one spacing, so a pool of plates (and a jobset's shared sheets) uses the largest declared value.",
       "minimum": 0.0,
       "title": "Label Spacing",
-      "type": "number"
+      "type": [
+        "number",
+        "string"
+      ]
     },
     "left_clearance": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -7022,8 +7832,11 @@
     "top_clearance": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -7036,8 +7849,11 @@
     "material_weight_per_square_inch": {
       "anyOf": [
         {
-          "minimum": 0.0,
-          "type": "number"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
@@ -7050,8 +7866,11 @@
     "auto_line_spacing_interline_to_top_bottom_ratio": {
       "anyOf": [
         {
-          "exclusiveMinimum": 0.0,
-          "type": "number"
+          "gt": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"

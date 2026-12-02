@@ -53,6 +53,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:  # allow running as a plain script
     sys.path.insert(0, str(REPO_ROOT))
 
+from plt_optimizer.core.expression import (  # noqa: E402
+    widen_numeric_schema,
+)
 from plt_optimizer.generate import resolution  # noqa: E402
 from plt_optimizer.generate.job_config import (  # noqa: E402
     REQUIRED_WHEN_UNCONFIGURED,
@@ -715,6 +718,28 @@ _FALLBACK_NOTES: dict[str, str] = {
 # ---------------------------------------------------------------------------
 
 
+def _model_schema(model: Any) -> dict[str, Any]:
+    """Render a model's JSON Schema as published to editors and docs.
+
+    Every numeric field of the job input models also accepts a math
+    expression string (``width: 5/16``, ``text_height: "sqrt(2)/2"`` — see
+    :mod:`plt_optimizer.generate.expr_fields`), so the published type is
+    widened to include ``string``. Without this the editor flags a valid
+    expression red, and the generated schema tables advertise a narrower
+    contract than the pipeline enforces. Constraints, defaults and
+    descriptions are preserved; see :func:`widen_numeric_schema`.
+
+    Args:
+        model: A pydantic model class (``JobSpec``, ``JobSetSpec``,
+            ``JobDefaults``, ...).
+
+    Returns:
+        The widened JSON Schema document (a fresh copy; the model is
+        untouched).
+    """
+    return widen_numeric_schema(model.model_json_schema())
+
+
 def build_job_spec_schema() -> str:
     """Render the `job:` mapping JSON Schema as deterministic pretty JSON.
 
@@ -722,16 +747,17 @@ def build_job_spec_schema() -> str:
         Pretty-printed JSON Schema text for :class:`JobSpec` (trailing
         newline included).
     """
-    return json.dumps(JobSpec.model_json_schema(), indent=2) + "\n"
+    return json.dumps(_model_schema(JobSpec), indent=2) + "\n"
 
 
 def build_jobset_schema() -> str:
     """Build the JSON Schema for a jobset YAML's root ``jobset:`` mapping.
 
     Returns:
-        Pretty-printed JSON Schema text for :class:`JobSetSpec`.
+        Pretty-printed JSON Schema text for :class:`JobSetSpec` (trailing
+        newline included).
     """
-    return json.dumps(JobSetSpec.model_json_schema(), indent=2) + "\n"
+    return json.dumps(_model_schema(JobSetSpec), indent=2) + "\n"
 
 
 def build_job_config_schema() -> str:
@@ -746,7 +772,7 @@ def build_job_config_schema() -> str:
         Pretty-printed JSON Schema text for :class:`JobDefaults` (trailing
         newline included).
     """
-    schema = JobDefaults.model_json_schema()
+    schema = _model_schema(JobDefaults)
     schema.get("properties", {}).pop("$schema", None)
     return json.dumps(schema, indent=2) + "\n"
 
@@ -1140,7 +1166,7 @@ def build_job_spec_markdown() -> str:
         The full `JOB_SPEC.md` text (deterministic; trailing newline
         included).
     """
-    schema = JobSpec.model_json_schema()
+    schema = _model_schema(JobSpec)
     defs: dict[str, Any] = schema.get("$defs", {})
     enum_names = [name for name in _ENUM_ORDER if name in defs] + sorted(
         name for name in defs if "enum" in defs[name] and name not in _ENUM_ORDER
@@ -1237,7 +1263,7 @@ def build_jobset_markdown() -> str:
     Returns:
         The full markdown text (deterministic; trailing newline included).
     """
-    schema = JobSetSpec.model_json_schema()
+    schema = _model_schema(JobSetSpec)
     defs: dict[str, Any] = schema.get("$defs", {})
     lines: list[str] = [
         "# YAML Jobset Specification — Generated Reference",
@@ -1344,7 +1370,7 @@ def _config_schema() -> dict[str, Any]:
     Returns:
         The schema document used for every `JOB_CONFIG.md` render.
     """
-    schema = JobDefaults.model_json_schema()
+    schema = _model_schema(JobDefaults)
     schema.get("properties", {}).pop("$schema", None)
     return schema
 

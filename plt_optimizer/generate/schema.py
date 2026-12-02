@@ -33,6 +33,7 @@ import yaml
 # pyright: reportIncompatibleVariableOverride=false
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from plt_optimizer.generate.expr_fields import ExprFloat, ExprInt
 from plt_optimizer.generate.font_registry import (
     DEFAULT_FONT_NAME,
     normalize_font_name,
@@ -121,7 +122,7 @@ class HoleSpec(BaseModel):
             "atomic members at validation time."
         )
     )
-    diameter: float = Field(
+    diameter: ExprFloat = Field(
         default=DEFAULT_HOLE_DIAMETER,
         gt=0.0,
         description=(
@@ -686,7 +687,7 @@ class TextAttributes(BaseModel):
     # (and every subclass below) are typos, so forbid them.
     model_config = ConfigDict(extra="forbid")
 
-    text_height: Optional[float] = Field(
+    text_height: Optional[ExprFloat] = Field(
         default=None,
         description="Font height in inches. Cascades line -> label -> job (fallback 0.25).",
     )
@@ -710,7 +711,7 @@ class TextAttributes(BaseModel):
             "argument (e.g. `<f:Dino+SC>`)."
         ),
     )
-    character_spacing: Optional[float] = Field(
+    character_spacing: Optional[ExprFloat] = Field(
         default=None,
         description=(
             "Extra spacing between characters in inches (fallback: 1.5x the "
@@ -726,7 +727,7 @@ class TextAttributes(BaseModel):
             "not specified at any level is `auto`."
         ),
     )
-    min_line_spacing: Optional[float] = Field(
+    min_line_spacing: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -743,7 +744,7 @@ class TextAttributes(BaseModel):
             "(no gap to pack)."
         ),
     )
-    max_h_compress: Optional[float] = Field(
+    max_h_compress: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -753,7 +754,7 @@ class TextAttributes(BaseModel):
         default=None,
         description="Horizontal text alignment: `left`, `center`, or `right`.",
     )
-    min_hole_margin: Optional[float] = Field(
+    min_hole_margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -761,7 +762,7 @@ class TextAttributes(BaseModel):
             "below this value during collision avoidance."
         ),
     )
-    hole_text_collision_distance: Optional[float] = Field(
+    hole_text_collision_distance: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -770,7 +771,7 @@ class TextAttributes(BaseModel):
             "`0.5 * (hole_cutter + text_cutter)`."
         ),
     )
-    space_width_fraction: Optional[float] = Field(
+    space_width_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -781,7 +782,7 @@ class TextAttributes(BaseModel):
             "is honored."
         ),
     )
-    min_glyph_width_fraction: Optional[float] = Field(
+    min_glyph_width_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -792,7 +793,7 @@ class TextAttributes(BaseModel):
             "(fallback 0.0 = pure envelope kerning); explicit 0.0 is honored."
         ),
     )
-    kerning_window_fraction: Optional[float] = Field(
+    kerning_window_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -807,7 +808,7 @@ class TextAttributes(BaseModel):
             "is honored (= historical same-height kerning)."
         ),
     )
-    kerning_penetration_scale: Optional[float] = Field(
+    kerning_penetration_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -818,7 +819,7 @@ class TextAttributes(BaseModel):
             "explicit 0.0 is honored (ignores detected closeness entirely)."
         ),
     )
-    kerning_recession_scale: Optional[float] = Field(
+    kerning_recession_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -831,7 +832,7 @@ class TextAttributes(BaseModel):
             "(fallback 1.0); explicit 0.0 is honored."
         ),
     )
-    kerning_min_gap_fraction: Optional[float] = Field(
+    kerning_min_gap_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -842,7 +843,7 @@ class TextAttributes(BaseModel):
             "(fallback 0.0 = no extra gap); explicit 0.0 is honored."
         ),
     )
-    fallback_advance_fraction: Optional[float] = Field(
+    fallback_advance_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -884,7 +885,7 @@ class TextAttributes(BaseModel):
             "TTF fonts."
         ),
     )
-    kern_width_fraction: Optional[float] = Field(
+    kern_width_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -897,7 +898,7 @@ class TextAttributes(BaseModel):
             "shift nothing)."
         ),
     )
-    sc_scale: Optional[float] = Field(
+    sc_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.2,
         le=1.0,
@@ -915,7 +916,7 @@ class TextAttributes(BaseModel):
             "0.7); explicit 0.2/1.0 are honored."
         ),
     )
-    supersubscript_downscale: Optional[float] = Field(
+    supersubscript_downscale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.2,
         le=1.0,
@@ -949,7 +950,7 @@ class TextAttributes(BaseModel):
             "`<>`); the slash is only special inside the delimiters."
         ),
     )
-    italic_angle: Optional[float] = Field(
+    italic_angle: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=45.0,
@@ -962,7 +963,7 @@ class TextAttributes(BaseModel):
             "job (fallback 12); explicit 0.0/45.0 are honored."
         ),
     )
-    underline_offset_fraction: Optional[float] = Field(
+    underline_offset_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -981,7 +982,7 @@ class TextAttributes(BaseModel):
             "explicit 0.0 is honored."
         ),
     )
-    underline_break_clearance_fraction: Optional[float] = Field(
+    underline_break_clearance_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1009,7 +1010,7 @@ class TextAttributes(BaseModel):
             "is honored."
         ),
     )
-    strikethrough_offset_fraction: Optional[float] = Field(
+    strikethrough_offset_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1053,7 +1054,7 @@ class TextAttributes(BaseModel):
             "honored."
         ),
     )
-    cutter_size: Optional[float] = Field(
+    cutter_size: Optional[ExprFloat] = Field(
         default=None,
         gt=0.0,
         description=(
@@ -1067,7 +1068,7 @@ class TextAttributes(BaseModel):
             "`job-config.json` counterpart. Cascades line -> label -> job."
         ),
     )
-    cutter_buffer_text: Optional[float] = Field(
+    cutter_buffer_text: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1095,7 +1096,7 @@ class TextAttributes(BaseModel):
             "shop value)."
         ),
     )
-    cutter_buffer_routing: Optional[float] = Field(
+    cutter_buffer_routing: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1113,7 +1114,7 @@ class TextAttributes(BaseModel):
             "legacy behaviour; `job-config.json` ships the shop value)."
         ),
     )
-    target_boldness_factor: Optional[float] = Field(
+    target_boldness_factor: Optional[ExprFloat] = Field(
         default=None,
         ge=0.05,
         le=0.30,
@@ -1131,7 +1132,7 @@ class TextAttributes(BaseModel):
             "job (fallback 0.14); accepted on plates for schema parity only."
         ),
     )
-    multistroke_overlap_ratio: Optional[float] = Field(
+    multistroke_overlap_ratio: Optional[ExprFloat] = Field(
         default=None,
         ge=0.1,
         le=0.5,
@@ -1149,7 +1150,7 @@ class TextAttributes(BaseModel):
             "schema parity only."
         ),
     )
-    bold_boldness_multiplier: Optional[float] = Field(
+    bold_boldness_multiplier: Optional[ExprFloat] = Field(
         default=None,
         ge=1.0,
         le=4.0,
@@ -1178,7 +1179,7 @@ class TextAttributes(BaseModel):
             "(fallback true); explicit false is honored."
         ),
     )
-    max_cutter_downsizes: Optional[int] = Field(
+    max_cutter_downsizes: Optional[ExprInt] = Field(
         default=None,
         ge=0,
         description=(
@@ -1273,7 +1274,7 @@ class TextAttributes(BaseModel):
             "honored."
         ),
     )
-    optimize_line_content_max_lines: Optional[int] = Field(
+    optimize_line_content_max_lines: Optional[ExprInt] = Field(
         default=None,
         ge=1,
         description=(
@@ -1329,7 +1330,7 @@ class TextAttributes(BaseModel):
             "override one bullet."
         ),
     )
-    counter_start_index: Optional[int] = Field(
+    counter_start_index: Optional[ExprInt] = Field(
         default=None,
         ge=1,
         description=(
@@ -1364,7 +1365,7 @@ class TextAttributes(BaseModel):
             "(fallback '' = no suffix)."
         ),
     )
-    list_marker_gap_fraction: Optional[float] = Field(
+    list_marker_gap_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1554,12 +1555,12 @@ class LabelAttributes(TextAttributes):
     they describe the label container, not individual glyphs.
     """
 
-    width: Optional[float] = Field(
+    width: Optional[ExprFloat] = Field(
         default=None,
         gt=0.0,
         description="Label width in inches (must be > 0). Cascades label -> job; must be defined at one level.",
     )
-    height: Optional[float] = Field(
+    height: Optional[ExprFloat] = Field(
         default=None,
         gt=0.0,
         description="Label height in inches (must be > 0). Cascades label -> job; must be defined at one level.",
@@ -1571,7 +1572,7 @@ class LabelAttributes(TextAttributes):
             + PLATE_PARITY_TAIL
         ),
     )
-    rounded_rectangle_fraction: Optional[float] = Field(
+    rounded_rectangle_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -1598,7 +1599,7 @@ class LabelAttributes(TextAttributes):
             + PLATE_PARITY_TAIL
         ),
     )
-    margin: Optional[float] = Field(
+    margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1606,7 +1607,7 @@ class LabelAttributes(TextAttributes):
             "cascades label -> job (fallback 0.125)."
         ),
     )
-    h_margin: Optional[float] = Field(
+    h_margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1614,7 +1615,7 @@ class LabelAttributes(TextAttributes):
             "label -> job; falls back to margin if unset."
         ),
     )
-    v_margin: Optional[float] = Field(
+    v_margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1622,7 +1623,7 @@ class LabelAttributes(TextAttributes):
             "label -> job; falls back to margin if unset."
         ),
     )
-    hole_margin: Optional[float] = Field(
+    hole_margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1661,7 +1662,7 @@ class LabelAttributes(TextAttributes):
             "set of header commands."
         ),
     )
-    order: Optional[int] = Field(
+    order: Optional[ExprInt] = Field(
         default=None,
         description=(
             "Placement rank on the plate, honoured by the simple grid-fill "
@@ -1705,7 +1706,7 @@ class LabelAttributes(TextAttributes):
             + PLATE_PARITY_TAIL
         ),
     )
-    descending_character_v_scale: Optional[float] = Field(
+    descending_character_v_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.2,
         le=1.0,
@@ -1714,7 +1715,7 @@ class LabelAttributes(TextAttributes):
             + PLATE_PARITY_TAIL
         ),
     )
-    descending_character_raise: Optional[float] = Field(
+    descending_character_raise: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -1723,7 +1724,7 @@ class LabelAttributes(TextAttributes):
             + PLATE_PARITY_TAIL
         ),
     )
-    descending_character_clearance: Optional[float] = Field(
+    descending_character_clearance: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1731,7 +1732,7 @@ class LabelAttributes(TextAttributes):
             + PLATE_PARITY_TAIL
         ),
     )
-    descending_character_reciprocal_scale: Optional[float] = Field(
+    descending_character_reciprocal_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.2,
         le=1.0,
@@ -1768,7 +1769,7 @@ class LabelAttributes(TextAttributes):
             + PLATE_PARITY_TAIL
         ),
     )
-    balanced_centering_hole_border_factor: Optional[float] = Field(
+    balanced_centering_hole_border_factor: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -1812,7 +1813,7 @@ class LabelAttributes(TextAttributes):
             + PLATE_PARITY_TAIL
         ),
     )
-    relief_engraving_stroke_overlap_percent: Optional[float] = Field(
+    relief_engraving_stroke_overlap_percent: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         lt=100.0,
@@ -2147,7 +2148,7 @@ class ContentEntry(TextLine):
             "item's single cutter/color layer."
         ),
     )
-    scale: Optional[float] = Field(
+    scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.01,
         description=(
@@ -2158,7 +2159,7 @@ class ContentEntry(TextLine):
             "at least 0.01."
         ),
     )
-    rotation: Optional[float] = Field(
+    rotation: Optional[ExprFloat] = Field(
         default=None,
         gt=-360.0,
         lt=360.0,
@@ -2172,7 +2173,7 @@ class ContentEntry(TextLine):
             "degrees makes it a tall item."
         ),
     )
-    translate_x: Optional[float] = Field(
+    translate_x: Optional[ExprFloat] = Field(
         default=None,
         description=(
             "Horizontal offset of a `toolpath` item in inches: positive moves "
@@ -2186,7 +2187,7 @@ class ContentEntry(TextLine):
             "and what the next line is spaced from."
         ),
     )
-    translate_y: Optional[float] = Field(
+    translate_y: Optional[ExprFloat] = Field(
         default=None,
         description=(
             "Vertical offset of a `toolpath` item in inches: positive moves "
@@ -2432,7 +2433,7 @@ class LabelSpec(LabelAttributes):
     """
 
     id: str = Field(description="Unique identifier for this label specification.")
-    count: int = Field(
+    count: ExprInt = Field(
         ge=1, default=1, description="Number of instances to produce (must be >= 1)."
     )
     content: Optional[list[ContentEntry]] = Field(
@@ -2474,7 +2475,7 @@ class LabelSpec(LabelAttributes):
             "onto that plate). Set by plate-level replacement expansion."
         ),
     )
-    order: Optional[int] = Field(
+    order: Optional[ExprInt] = Field(
         default=None,
         description=(
             "Placement rank of this label on the plate (see the job-level "
@@ -2605,9 +2606,9 @@ class PlateSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(description="Unique identifier for this plate specification.")
-    width: float = Field(ge=0.0, description="Usable plate width in inches (must be >= 0).")
-    height: float = Field(ge=0.0, description="Usable plate height in inches (must be >= 0).")
-    left_clearance: float = Field(
+    width: ExprFloat = Field(ge=0.0, description="Usable plate width in inches (must be >= 0).")
+    height: ExprFloat = Field(ge=0.0, description="Usable plate height in inches (must be >= 0).")
+    left_clearance: ExprFloat = Field(
         default=0.0,
         ge=0.0,
         description=(
@@ -2615,7 +2616,7 @@ class PlateSpec(BaseModel):
             "(shifts the usable area rightward; must be >= 0)."
         ),
     )
-    top_clearance: float = Field(
+    top_clearance: ExprFloat = Field(
         default=0.0,
         ge=0.0,
         description=(
@@ -2623,20 +2624,20 @@ class PlateSpec(BaseModel):
             "(shifts the usable area downward; must be >= 0)."
         ),
     )
-    h_margin: Optional[float] = Field(
+    h_margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=_parity("Horizontal margin in inches"),
     )
-    v_margin: Optional[float] = Field(
+    v_margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=_parity("Vertical margin in inches"),
     )
-    hole_margin: Optional[float] = Field(
+    hole_margin: Optional[ExprFloat] = Field(
         default=None, ge=0.0, description="Hole margin in inches (must be >= 0)."
     )
-    max_h_compress: Optional[float] = Field(
+    max_h_compress: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -2655,7 +2656,7 @@ class PlateSpec(BaseModel):
             )
         ),
     )
-    rounded_rectangle_fraction: Optional[float] = Field(
+    rounded_rectangle_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -2681,12 +2682,12 @@ class PlateSpec(BaseModel):
             _parity("Font name") + " Accepted and canonicalized like the cascading font field."
         ),
     )
-    min_hole_margin: Optional[float] = Field(
+    min_hole_margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=_parity("Minimum hole margin in inches"),
     )
-    min_line_spacing: Optional[float] = Field(
+    min_line_spacing: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=_parity(
@@ -2694,7 +2695,7 @@ class PlateSpec(BaseModel):
             note="collision avoidance resolves the floor label -> job",
         ),
     )
-    cutter_buffer_text: Optional[float] = Field(
+    cutter_buffer_text: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -2704,7 +2705,7 @@ class PlateSpec(BaseModel):
             )
         ),
     )
-    cutter_buffer_routing: Optional[float] = Field(
+    cutter_buffer_routing: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -2714,30 +2715,30 @@ class PlateSpec(BaseModel):
             )
         ),
     )
-    space_width_fraction: Optional[float] = Field(
+    space_width_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=_parity("Space advance fraction"),
     )
-    min_glyph_width_fraction: Optional[float] = Field(
+    min_glyph_width_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
             _parity("Global minimum glyph advance width as a fraction of the rendered cap height")
         ),
     )
-    kerning_window_fraction: Optional[float] = Field(
+    kerning_window_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
         description=_parity("Kerning window fraction as a fraction of the rendered text height"),
     )
-    kerning_penetration_scale: Optional[float] = Field(
+    kerning_penetration_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=_parity("Kerning penetration multiplier applied to the detected penetration"),
     )
-    kerning_recession_scale: Optional[float] = Field(
+    kerning_recession_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -2746,7 +2747,7 @@ class PlateSpec(BaseModel):
             )
         ),
     )
-    kerning_min_gap_fraction: Optional[float] = Field(
+    kerning_min_gap_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -2755,7 +2756,7 @@ class PlateSpec(BaseModel):
             )
         ),
     )
-    fallback_advance_fraction: Optional[float] = Field(
+    fallback_advance_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -2772,12 +2773,12 @@ class PlateSpec(BaseModel):
         default=None,
         description=_parity("Manual-kern negative marker string"),
     )
-    kern_width_fraction: Optional[float] = Field(
+    kern_width_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=_parity("Manual-kern width as a fraction of the rendered cap height"),
     )
-    sc_scale: Optional[float] = Field(
+    sc_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.2,
         le=1.0,
@@ -2785,7 +2786,7 @@ class PlateSpec(BaseModel):
             _parity("Small-caps downscale applied to ASCII lowercase a-z by a ' SC' font variant")
         ),
     )
-    supersubscript_downscale: Optional[float] = Field(
+    supersubscript_downscale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.2,
         le=1.0,
@@ -2799,13 +2800,13 @@ class PlateSpec(BaseModel):
             )
         ),
     )
-    italic_angle: Optional[float] = Field(
+    italic_angle: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=45.0,
         description=_parity("Italic slant angle in degrees for `<i>` markup"),
     )
-    underline_offset_fraction: Optional[float] = Field(
+    underline_offset_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -2814,7 +2815,7 @@ class PlateSpec(BaseModel):
             )
         ),
     )
-    underline_break_clearance_fraction: Optional[float] = Field(
+    underline_break_clearance_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -2827,7 +2828,7 @@ class PlateSpec(BaseModel):
         default=None,
         description=_parity("Underline (`<u>`) break-at-spaces flag"),
     )
-    strikethrough_offset_fraction: Optional[float] = Field(
+    strikethrough_offset_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -2846,12 +2847,12 @@ class PlateSpec(BaseModel):
             _parity("Auto-vertical-centred character set", reason="labels render before packing")
         ),
     )
-    cutter_size: Optional[float] = Field(
+    cutter_size: Optional[ExprFloat] = Field(
         default=None,
         gt=0.0,
         description=_parity("Cutter diameter in inches overriding automatic selection"),
     )
-    target_boldness_factor: Optional[float] = Field(
+    target_boldness_factor: Optional[ExprFloat] = Field(
         default=None,
         ge=0.05,
         le=0.30,
@@ -2859,13 +2860,13 @@ class PlateSpec(BaseModel):
             _parity("Multi-stroke target engraved stroke width as a fraction of text height")
         ),
     )
-    multistroke_overlap_ratio: Optional[float] = Field(
+    multistroke_overlap_ratio: Optional[ExprFloat] = Field(
         default=None,
         ge=0.1,
         le=0.5,
         description=_parity("Multi-stroke minimum pass overlap ratio"),
     )
-    bold_boldness_multiplier: Optional[float] = Field(
+    bold_boldness_multiplier: Optional[ExprFloat] = Field(
         default=None,
         ge=1.0,
         le=4.0,
@@ -2875,7 +2876,7 @@ class PlateSpec(BaseModel):
         default=None,
         description=_parity("Compression-driven cutter reduction permission"),
     )
-    max_cutter_downsizes: Optional[int] = Field(
+    max_cutter_downsizes: Optional[ExprInt] = Field(
         default=None,
         ge=0,
         description=_parity("Maximum number of cutter downsizing steps"),
@@ -2904,7 +2905,7 @@ class PlateSpec(BaseModel):
         default=None,
         description=_parity("Word-level line-content reflow permission"),
     )
-    optimize_line_content_max_lines: Optional[int] = Field(
+    optimize_line_content_max_lines: Optional[ExprInt] = Field(
         default=None,
         ge=1,
         description=_parity("Ceiling on the number of consecutive lines a reflow group may use"),
@@ -2915,7 +2916,7 @@ class PlateSpec(BaseModel):
             _parity("Alphanumeric cap-line clamping", reason="labels render before packing")
         ),
     )
-    hole_text_collision_distance: Optional[float] = Field(
+    hole_text_collision_distance: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=_parity("Minimum engraved-stroke air gap in inches"),
@@ -2943,7 +2944,7 @@ class PlateSpec(BaseModel):
             )
         ),
     )
-    descending_character_v_scale: Optional[float] = Field(
+    descending_character_v_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.2,
         le=1.0,
@@ -2951,7 +2952,7 @@ class PlateSpec(BaseModel):
             _parity("Maximum vertical downscale for a triggering descending glyph in [0.2, 1.0]")
         ),
     )
-    descending_character_raise: Optional[float] = Field(
+    descending_character_raise: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -2961,14 +2962,14 @@ class PlateSpec(BaseModel):
             )
         ),
     )
-    descending_character_clearance: Optional[float] = Field(
+    descending_character_clearance: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
             _parity("Extra engraved-stroke air gap in inches for descending-character relief")
         ),
     )
-    descending_character_reciprocal_scale: Optional[float] = Field(
+    descending_character_reciprocal_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.2,
         le=1.0,
@@ -3002,7 +3003,7 @@ class PlateSpec(BaseModel):
             )
         ),
     )
-    balanced_centering_hole_border_factor: Optional[float] = Field(
+    balanced_centering_hole_border_factor: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -3026,7 +3027,7 @@ class PlateSpec(BaseModel):
         default=None,
         description=_parity("Bullet-list marker string"),
     )
-    counter_start_index: Optional[int] = Field(
+    counter_start_index: Optional[ExprInt] = Field(
         default=None,
         ge=1,
         description=_parity("Enumerated-list starting counter"),
@@ -3043,7 +3044,7 @@ class PlateSpec(BaseModel):
         default=None,
         description=_parity("Enumerated-list counter suffix"),
     )
-    list_marker_gap_fraction: Optional[float] = Field(
+    list_marker_gap_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=_parity("List marker-to-text gap as a fraction of cap height"),
@@ -3075,7 +3076,7 @@ class PlateSpec(BaseModel):
             "policy, so a pool of plates must agree."
         ),
     )
-    label_spacing: Optional[float] = Field(
+    label_spacing: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -3113,7 +3114,7 @@ class PlateSpec(BaseModel):
             "is a layout error."
         ),
     )
-    material_weight_per_square_inch: Optional[float] = Field(
+    material_weight_per_square_inch: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -3185,7 +3186,7 @@ class PlateSpec(BaseModel):
             "`relief_engraving_preserve_border` field for semantics."
         ),
     )
-    relief_engraving_stroke_overlap_percent: Optional[float] = Field(
+    relief_engraving_stroke_overlap_percent: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         lt=100.0,
@@ -3458,7 +3459,7 @@ class JobSpec(LabelAttributes):
             "and a job-level `replacement_text_file`."
         ),
     )
-    count: Optional[int] = Field(
+    count: Optional[ExprInt] = Field(
         default=None,
         ge=1,
         description=(
@@ -3564,7 +3565,7 @@ class JobSpec(LabelAttributes):
             "plan."
         ),
     )
-    label_spacing: float = Field(
+    label_spacing: ExprFloat = Field(
         default=DEFAULT_LABEL_SPACING,
         ge=0.0,
         description=(
@@ -3585,7 +3586,7 @@ class JobSpec(LabelAttributes):
             "largest declared value."
         ),
     )
-    left_clearance: Optional[float] = Field(
+    left_clearance: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -3594,7 +3595,7 @@ class JobSpec(LabelAttributes):
             "0.0, wins)."
         ),
     )
-    top_clearance: Optional[float] = Field(
+    top_clearance: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -3603,7 +3604,7 @@ class JobSpec(LabelAttributes):
             "0.0, wins)."
         ),
     )
-    material_weight_per_square_inch: Optional[float] = Field(
+    material_weight_per_square_inch: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -3614,7 +3615,7 @@ class JobSpec(LabelAttributes):
             "estimated. 0.00260417 is the shop's 16x24 sheet (approx. 1 lb)."
         ),
     )
-    auto_line_spacing_interline_to_top_bottom_ratio: Optional[float] = Field(
+    auto_line_spacing_interline_to_top_bottom_ratio: Optional[ExprFloat] = Field(
         default=None,
         gt=0.0,
         description=(

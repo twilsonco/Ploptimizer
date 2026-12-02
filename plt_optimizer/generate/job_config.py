@@ -69,6 +69,7 @@ from typing import Any, Literal, Mapping, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from plt_optimizer.generate.expr_fields import ExprFloat, ExprInt
 from plt_optimizer.generate.font_registry import (
     DEFAULT_FONT_NAME,
     normalize_font_name,
@@ -293,7 +294,7 @@ class JobDefaults(BaseModel):
         default=None,
         description="Free-form comment field (mirrors tools.json); not a default.",
     )
-    text_height: Optional[float] = Field(
+    text_height: Optional[ExprFloat] = Field(
         default=None, description="Default font height in inches (job layer)."
     )
     font: Optional[str] = Field(
@@ -306,17 +307,17 @@ class JobDefaults(BaseModel):
             f"({DEFAULT_FONT_NAME})."
         ),
     )
-    character_spacing: Optional[float] = Field(
+    character_spacing: Optional[ExprFloat] = Field(
         default=None,
         description=(
             "Default extra spacing between characters in inches (job layer). "
             "Unset falls back to the per-cutter derived default."
         ),
     )
-    line_spacing: Optional[float] = Field(
+    line_spacing: Optional[ExprFloat] = Field(
         default=None, description="Default extra spacing between text lines in inches (job layer)."
     )
-    margin: Optional[float] = Field(
+    margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -325,7 +326,7 @@ class JobDefaults(BaseModel):
             "`h_margin`/`v_margin` injection."
         ),
     )
-    h_margin: Optional[float] = Field(
+    h_margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -334,7 +335,7 @@ class JobDefaults(BaseModel):
             "a margin (job level, or on any label)."
         ),
     )
-    v_margin: Optional[float] = Field(
+    v_margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -343,12 +344,12 @@ class JobDefaults(BaseModel):
             "a margin (job level, or on any label)."
         ),
     )
-    hole_margin: Optional[float] = Field(
+    hole_margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description="Default hole margin in inches (job layer; required-when-unconfigured).",
     )
-    min_hole_margin: Optional[float] = Field(
+    min_hole_margin: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -356,7 +357,7 @@ class JobDefaults(BaseModel):
             "(job layer; required-when-unconfigured)."
         ),
     )
-    min_line_spacing: Optional[float] = Field(
+    min_line_spacing: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -367,7 +368,7 @@ class JobDefaults(BaseModel):
             "way to `0.0`."
         ),
     )
-    hole_text_collision_distance: Optional[float] = Field(
+    hole_text_collision_distance: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -375,7 +376,7 @@ class JobDefaults(BaseModel):
             "drill-hole strokes (job layer; required-when-unconfigured)."
         ),
     )
-    cutter_buffer_text: Optional[float] = Field(
+    cutter_buffer_text: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -390,7 +391,7 @@ class JobDefaults(BaseModel):
             "falls back to 0.0 (engraved = nominal)."
         ),
     )
-    cutter_buffer_routing: Optional[float] = Field(
+    cutter_buffer_routing: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -404,7 +405,7 @@ class JobDefaults(BaseModel):
             "to 0.0."
         ),
     )
-    max_h_compress: Optional[float] = Field(
+    max_h_compress: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -416,7 +417,7 @@ class JobDefaults(BaseModel):
     text_h_alignment: Optional[TextHAlignment] = Field(
         default=None, description="Default horizontal text alignment (job layer)."
     )
-    space_width_fraction: Optional[float] = Field(
+    space_width_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -425,7 +426,7 @@ class JobDefaults(BaseModel):
             "character_spacing$. Unset falls back to 0.3."
         ),
     )
-    min_glyph_width_fraction: Optional[float] = Field(
+    min_glyph_width_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -435,7 +436,7 @@ class JobDefaults(BaseModel):
             "kerning for zero-width glyphs. Unset falls back to 0.0."
         ),
     )
-    kerning_window_fraction: Optional[float] = Field(
+    kerning_window_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -447,7 +448,7 @@ class JobDefaults(BaseModel):
             "historical same-height maximum-penetration kerning."
         ),
     )
-    kerning_penetration_scale: Optional[float] = Field(
+    kerning_penetration_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -456,7 +457,7 @@ class JobDefaults(BaseModel):
             "Unset falls back to 1.0."
         ),
     )
-    kerning_recession_scale: Optional[float] = Field(
+    kerning_recession_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -467,7 +468,7 @@ class JobDefaults(BaseModel):
             "floor."
         ),
     )
-    kerning_min_gap_fraction: Optional[float] = Field(
+    kerning_min_gap_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -477,7 +478,7 @@ class JobDefaults(BaseModel):
             "Unset falls back to 0.0."
         ),
     )
-    fallback_advance_fraction: Optional[float] = Field(
+    fallback_advance_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -506,7 +507,7 @@ class JobDefaults(BaseModel):
             "markup-shaped). Unset (null) disables the negative marker."
         ),
     )
-    kern_width_fraction: Optional[float] = Field(
+    kern_width_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -516,7 +517,7 @@ class JobDefaults(BaseModel):
             "backward). Unset falls back to 0.1."
         ),
     )
-    sc_scale: Optional[float] = Field(
+    sc_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.2,
         le=1.0,
@@ -527,7 +528,7 @@ class JobDefaults(BaseModel):
             "to this fraction of the cap height). Unset falls back to 0.7."
         ),
     )
-    supersubscript_downscale: Optional[float] = Field(
+    supersubscript_downscale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.2,
         le=1.0,
@@ -550,7 +551,7 @@ class JobDefaults(BaseModel):
             "to `<>`."
         ),
     )
-    italic_angle: Optional[float] = Field(
+    italic_angle: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=45.0,
@@ -561,7 +562,7 @@ class JobDefaults(BaseModel):
             "upright. Unset falls back to 12."
         ),
     )
-    underline_offset_fraction: Optional[float] = Field(
+    underline_offset_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -578,7 +579,7 @@ class JobDefaults(BaseModel):
             "falls back to 0.0."
         ),
     )
-    underline_break_clearance_fraction: Optional[float] = Field(
+    underline_break_clearance_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -602,7 +603,7 @@ class JobDefaults(BaseModel):
             "Unset falls back to false."
         ),
     )
-    strikethrough_offset_fraction: Optional[float] = Field(
+    strikethrough_offset_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -639,7 +640,7 @@ class JobDefaults(BaseModel):
             "to `''` (auto-apply off); the shop config ships `'-:–—=<>'`."
         ),
     )
-    target_boldness_factor: Optional[float] = Field(
+    target_boldness_factor: Optional[ExprFloat] = Field(
         default=None,
         ge=0.05,
         le=0.30,
@@ -651,7 +652,7 @@ class JobDefaults(BaseModel):
             "an explicit `cutter_size`). Unset falls back to 0.14."
         ),
     )
-    multistroke_overlap_ratio: Optional[float] = Field(
+    multistroke_overlap_ratio: Optional[ExprFloat] = Field(
         default=None,
         ge=0.1,
         le=0.5,
@@ -663,7 +664,7 @@ class JobDefaults(BaseModel):
             "falls back to 0.25."
         ),
     )
-    bold_boldness_multiplier: Optional[float] = Field(
+    bold_boldness_multiplier: Optional[ExprFloat] = Field(
         default=None,
         ge=1.0,
         le=4.0,
@@ -680,7 +681,7 @@ class JobDefaults(BaseModel):
         default=None,
         description="Default drill-hole list (job layer; group locations expand like spec holes).",
     )
-    hole_diameter: Optional[float] = Field(
+    hole_diameter: Optional[ExprFloat] = Field(
         default=None,
         gt=0.0,
         description=(
@@ -698,7 +699,7 @@ class JobDefaults(BaseModel):
             "layer; cascades line -> label -> job)."
         ),
     )
-    max_cutter_downsizes: Optional[int] = Field(
+    max_cutter_downsizes: Optional[ExprInt] = Field(
         default=None,
         ge=0,
         description=(
@@ -795,7 +796,7 @@ class JobDefaults(BaseModel):
             "back to true."
         ),
     )
-    descending_character_v_scale: Optional[float] = Field(
+    descending_character_v_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.2,
         le=1.0,
@@ -806,7 +807,7 @@ class JobDefaults(BaseModel):
             "baseline). Unset falls back to 0.5."
         ),
     )
-    descending_character_raise: Optional[float] = Field(
+    descending_character_raise: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -818,7 +819,7 @@ class JobDefaults(BaseModel):
             "to 0.7."
         ),
     )
-    descending_character_clearance: Optional[float] = Field(
+    descending_character_clearance: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -829,7 +830,7 @@ class JobDefaults(BaseModel):
             "(only true touching triggers). Unset falls back to 0.0."
         ),
     )
-    descending_character_reciprocal_scale: Optional[float] = Field(
+    descending_character_reciprocal_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.2,
         le=1.0,
@@ -855,7 +856,7 @@ class JobDefaults(BaseModel):
             "Unset falls back to false."
         ),
     )
-    optimize_line_content_max_lines: Optional[int] = Field(
+    optimize_line_content_max_lines: Optional[ExprInt] = Field(
         default=None,
         ge=1,
         description=(
@@ -883,7 +884,7 @@ class JobDefaults(BaseModel):
             "glyph '\u2022'."
         ),
     )
-    counter_start_index: Optional[int] = Field(
+    counter_start_index: Optional[ExprInt] = Field(
         default=None,
         ge=1,
         description=(
@@ -914,7 +915,7 @@ class JobDefaults(BaseModel):
             "e.g. '.' for '1.'). Unset falls back to '' (no suffix)."
         ),
     )
-    list_marker_gap_fraction: Optional[float] = Field(
+    list_marker_gap_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -960,7 +961,7 @@ class JobDefaults(BaseModel):
             "Unset falls back to `closest_ink`."
         ),
     )
-    balanced_centering_hole_border_factor: Optional[float] = Field(
+    balanced_centering_hole_border_factor: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -1008,7 +1009,7 @@ class JobDefaults(BaseModel):
             "whole layout at once (the historical behaviour)."
         ),
     )
-    label_spacing: Optional[float] = Field(
+    label_spacing: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1073,7 +1074,7 @@ class JobDefaults(BaseModel):
             "(ellipse/circle). Job layer; labels that omit it inherit this."
         ),
     )
-    rounded_rectangle_fraction: Optional[float] = Field(
+    rounded_rectangle_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -1131,7 +1132,7 @@ class JobDefaults(BaseModel):
             "excluded from the engrave region. Unset falls back to false."
         ),
     )
-    relief_engraving_stroke_overlap_percent: Optional[float] = Field(
+    relief_engraving_stroke_overlap_percent: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         lt=100.0,
@@ -1142,7 +1143,7 @@ class JobDefaults(BaseModel):
             "grid (a 0.4d pitch). Unset falls back to 60.0."
         ),
     )
-    plate_width: Optional[float] = Field(
+    plate_width: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1150,24 +1151,24 @@ class JobDefaults(BaseModel):
             "auto-allocation; never fills job-level label width)."
         ),
     )
-    plate_height: Optional[float] = Field(
+    plate_height: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description="Default usable plate height in inches (same layer rules as `plate_width`).",
     )
-    left_clearance: Optional[float] = Field(
+    left_clearance: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
             "Default plate left-edge clearance in inches (job layer; cascades onto plates that omit it)."
         ),
     )
-    top_clearance: Optional[float] = Field(
+    top_clearance: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description="Default plate top-edge clearance in inches (same cascade as `left_clearance`).",
     )
-    material_weight_per_square_inch: Optional[float] = Field(
+    material_weight_per_square_inch: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
@@ -1178,7 +1179,7 @@ class JobDefaults(BaseModel):
             "(approx. 1 lb per sheet)."
         ),
     )
-    auto_line_spacing_interline_to_top_bottom_ratio: Optional[float] = Field(
+    auto_line_spacing_interline_to_top_bottom_ratio: Optional[ExprFloat] = Field(
         default=None,
         gt=0.0,
         description=(
@@ -1200,7 +1201,7 @@ class JobDefaults(BaseModel):
             "Populated by the extract_headers.py script from PLT reference files."
         ),
     )
-    rapid_velocity: Optional[float] = Field(
+    rapid_velocity: Optional[ExprFloat] = Field(
         default=None,
         gt=0.0,
         description=(
@@ -1237,7 +1238,7 @@ class JobDefaults(BaseModel):
             "specs cannot declare it)."
         ),
     )
-    proof_panel_dpi: int = Field(
+    proof_panel_dpi: ExprInt = Field(
         default=PROOF_PANEL_DPI,
         ge=25,
         le=600,

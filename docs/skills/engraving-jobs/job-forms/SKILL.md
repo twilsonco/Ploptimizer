@@ -22,11 +22,11 @@ metadata:
 |---|---|---|---|---|---|
 | `name` | str | **required** | — | job | Human-readable name for this job. Reports, logs and plot titles print it verbatim, and `_sanitize_job_id` derives the filesystem-safe `job_id` from it that names every generated file. Distinct from `JobSetSpec.name`, the batch's own display name. |
 | `labels` | list[LabelSpec] \| null | null (unset) | — | job | Explicit label list. Mutually exclusive with root-level content and a job-level `replacement_text_file`. |
-| `count` | int \| null | null (unset) | >=1 | job | Instance count for root-level single-label jobs; not allowed with replacement files. |
+| `count` | ? \| null | null (unset) | — | job | Instance count for root-level single-label jobs; not allowed with replacement files. |
 | `content` | list[ContentEntry] \| null | null (unset) | — | job | Root-level content entries (single-label job) or the per-line attribute template when a replacement file is in play. |
 | `id` | str | **required** | — | plate | Unique identifier for this plate specification. |
 | `id` | str | **required** | — | label | Unique identifier for this label specification. |
-| `count` | int | `1` | >=1 | label | Number of instances to produce (must be >= 1). |
+| `count` | ? | `1` | >=1 | label | Number of instances to produce (must be >= 1). |
 | `content` | list[ContentEntry] \| null | null (unset) | — | label | Content entries to render: plain text lines and nested `itemize`/`enumerate` list blocks. Required unless `replacement_text_file` is provided. |
 | `text` | str \| null | null (unset) | — | content entry | The text string to render. Required on a plain content entry; must be omitted on a list entry (which carries itemize or enumerate instead). |
 | `text` | str | **required** | — | line | The text string to render (non-empty). |

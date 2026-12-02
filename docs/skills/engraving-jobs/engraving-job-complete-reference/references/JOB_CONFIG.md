@@ -50,57 +50,57 @@ the docs byte-pin; everything above is derived purely from the model.
 |---|---|---|---|---|
 | `preview_background_color` | str \| null | null (unset) | — | Page/plot background color of the combined 'all_*.pdf' proof previews, as a #RGB or #RRGGBB hex string (drill holes punch this same color). Unset falls back to '#D3D3D3' (light grey). |
 | `proof_collage_args` | str \| null | null (unset) | — | PyPhotoCollage command-line arguments for the composite proof sheet (the job's '_proof.jpeg' in the run root), e.g. '-t nested -g 24' (collage type, gutter between panels). Flags given here override the sheet's own defaults ('-t rows -O input_order -S 5000 -i 2400 -g 12 -b 255,255,255'); anything unset keeps them, so naming one flag is enough. The target aspect ratio '-r' is left unset on purpose: it is computed from the plates' own aspect ratios, because a fixed value makes the engine resample the panels (shrunken gutters, panels running into each other). Unset uses the defaults. Not a cascading default (job specs cannot declare it). |
-| `proof_panel_dpi` | int | `300` | >=25 <=600 | Raster resolution of each plate's panel on the composite proof sheet (the job's '_proof.jpeg'), in dots per inch of MATERIAL, so a 24 in plate is 2400 px wide at 100 dpi and 7200 px at 300. This is the knob that decides how legible a proof is (the exported PDFs are vector and the plain PNG exports use the plotter's own default, so neither is affected by it). Higher costs memory and file size: a 2-plate job measured 0.5 GB -> 1.1 GB peak and 0.44 MB -> 1.8 MB. Two ceilings resample it away from above, so raise them in `proof_collage_args` together with this: '-i' (each panel's input cap, default 8000 px) and '-S' (the sheet's final longest edge). Unset falls back to 300. Not a cascading default (job specs cannot declare it). |
+| `proof_panel_dpi` | ? | `300` | >=25 <=600 | Raster resolution of each plate's panel on the composite proof sheet (the job's '_proof.jpeg'), in dots per inch of MATERIAL, so a 24 in plate is 2400 px wide at 100 dpi and 7200 px at 300. This is the knob that decides how legible a proof is (the exported PDFs are vector and the plain PNG exports use the plotter's own default, so neither is affected by it). Higher costs memory and file size: a 2-plate job measured 0.5 GB -> 1.1 GB peak and 0.44 MB -> 1.8 MB. Two ceilings resample it away from above, so raise them in `proof_collage_args` together with this: '-i' (each panel's input cap, default 8000 px) and '-S' (the sheet's final longest edge). Unset falls back to 300. Not a cascading default (job specs cannot declare it). |
 
 ### Label Size, Margins and Shape
 
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
-| `margin` | float \| null | null (unset) | >=0 | Default label margin in inches (job layer). A spec-declared margin (job level, or on any label) suppresses the configured `h_margin`/`v_margin` injection. |
-| `h_margin` | float \| null | null (unset) | >=0 | Default horizontal margin (left/right) in inches; falls back to margin if unset (job layer). Not injected when the spec declares a margin (job level, or on any label). |
-| `v_margin` | float \| null | null (unset) | >=0 | Default vertical margin (top/bottom) in inches; falls back to margin if unset (job layer). Not injected when the spec declares a margin (job level, or on any label). |
+| `margin` | ? \| null | null (unset) | — | Default label margin in inches (job layer). A spec-declared margin (job level, or on any label) suppresses the configured `h_margin`/`v_margin` injection. |
+| `h_margin` | ? \| null | null (unset) | — | Default horizontal margin (left/right) in inches; falls back to margin if unset (job layer). Not injected when the spec declares a margin (job level, or on any label). |
+| `v_margin` | ? \| null | null (unset) | — | Default vertical margin (top/bottom) in inches; falls back to margin if unset (job layer). Not injected when the spec declares a margin (job level, or on any label). |
 | `type` | LabelShape \| null | null (unset) | — | Default label boundary shape: 'rect' (historical) or 'round' (ellipse/circle). Job layer; labels that omit it inherit this. |
-| `rounded_rectangle_fraction` | float \| null | null (unset) | >=0 <=1 | Default rectangular-border corner rounding fraction in [0.0, 1.0] (job layer; 0.0 = sharp rectangle). Superellipse-quadrant corners with continuously varying curvature; the rounding spans 'fraction' of the shorter edge. Unset falls back to 0.0. |
+| `rounded_rectangle_fraction` | ? \| null | null (unset) | — | Default rectangular-border corner rounding fraction in [0.0, 1.0] (job layer; 0.0 = sharp rectangle). Superellipse-quadrant corners with continuously varying curvature; the rounding spans 'fraction' of the shorter edge. Unset falls back to 0.0. |
 | `rounded_rectangle_proportional` | bool \| null | null (unset) | — | Default proportional corner rounding (job layer). True applies `rounded_rectangle_fraction` proportionately to width and height; false (the default) uses one identical rounding distance on every side (the shorter edge determines it). Unset falls back to false. |
 | `relief_engraving` | bool \| null | null (unset) | — | Default relief engraving permission (job layer; cascades job -> plate -> label). True engraves labels in relief: the material around the engraved stroke silhouette is rastered away so the text survives as a raised island; the normal text strokes are not emitted and drill holes are filled over. Unset falls back to false. |
 | `relief_engraving_quality` | `coarse` \| `medium` \| `fine` \| null | null (unset) | — | Default relief engraving detail preset (job layer; cascades job -> plate -> label): the maximum number of cutters a relief ladder uses - 'coarse' 1 (largest cutter that engraves every region without skipping a text interior hole), 'medium' 2 (largest inventory cutter for the background + finest for counters and corners), 'fine' 3 (largest + an intermediate cutter that fits at least one stroke inside every interior text hole + finest in inventory). Unset falls back to 'medium'. Inert when `relief_engraving_cutters` is specified on the label. |
 | `relief_engraving_preserve_border` | bool \| null | null (unset) | — | Default relief border handling (job layer; cascades job -> plate -> label). False (the default, the EngraveLab reference behavior) raster-fills the whole label edge to edge and the coarsest relief cutter engraves the border outline inset by its radius; true keeps the label border band as a raised ridge, excluded from the engrave region. Unset falls back to false. |
-| `relief_engraving_stroke_overlap_percent` | float \| null | null (unset) | >=0 <100 | Default relief raster row overlap percent (job layer; cascades job -> plate -> label). Row pitch = cutter_diameter * (1 - overlap/100); 60.0 reproduces the EngraveLab reference grid (a 0.4d pitch). Unset falls back to 60.0. |
+| `relief_engraving_stroke_overlap_percent` | ? \| null | null (unset) | — | Default relief raster row overlap percent (job layer; cascades job -> plate -> label). Row pitch = cutter_diameter * (1 - overlap/100); 60.0 reproduces the EngraveLab reference grid (a 0.4d pitch). Unset falls back to 60.0. |
 
 ### Fonts and Cap Line
 
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
-| `text_height` | float \| null | null (unset) | — | Default font height in inches (job layer). |
+| `text_height` | ? \| null | null (unset) | — | Default font height in inches (job layer). |
 | `font` | str \| null | null (unset) | — | Default font name (job layer): a PLT-extracted font key or a fonts/ TTF basename, case-insensitive. Canonicalized and validated at config load (an unknown name fails here, not in the job spec); unset falls back to the schema default font (ReliefSingleLineCAD-Regular). |
-| `sc_scale` | float \| null | null (unset) | >=0.2 <=1 | Default small-caps downscale applied to ASCII lowercase a-z by a ' SC' font variant (job layer; the lowercase character renders as the base font's uppercase glyph uniformly shrunk to this fraction of the cap height). Unset falls back to 0.7. |
+| `sc_scale` | ? \| null | null (unset) | — | Default small-caps downscale applied to ASCII lowercase a-z by a ' SC' font variant (job layer; the lowercase character renders as the base font's uppercase glyph uniformly shrunk to this fraction of the cap height). Unset falls back to 0.7. |
 | `enforce_cap_line` | bool \| null | null (unset) | — | Default alphanumeric cap-line clamping (job layer). When true, every ASCII alphanumeric [0-9a-zA-Z] glyph whose ink extends above the per-font cap height is downscaled top-down so its top lands exactly on the capline (strictly pre-markup). Unset falls back to true. |
 
 ### Glyph Spacing and Kerning
 
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
-| `character_spacing` | float \| null | null (unset) | — | Default extra spacing between characters in inches (job layer). Unset falls back to the per-cutter derived default. |
-| `space_width_fraction` | float \| null | null (unset) | >=0 | Default space advance fraction for PLT-extracted fonts (job layer): a space advances $fraction * text_height + character_spacing$. Unset falls back to 0.3. |
-| `min_glyph_width_fraction` | float \| null | null (unset) | >=0 | Default global minimum glyph advance width as a fraction of the rendered cap height (capline - baseline) for PLT-extracted fonts (job layer); clamps the profile-envelope kerning for zero-width glyphs. Unset falls back to 0.0. |
-| `kerning_window_fraction` | float \| null | null (unset) | >=0 <=1 | Default kerning window for PLT-extracted fonts (job layer) as a fraction of the rendered text height in [0.0, 1.0]; widens the envelope comparison so staggered pokes widen the advance. Unset falls back to 0.05; 0.0 reproduces the historical same-height maximum-penetration kerning. |
-| `kerning_penetration_scale` | float \| null | null (unset) | >=0 | Default kerning penetration multiplier for PLT-extracted fonts (job layer); over-kerns tight pairs proportionally. Unset falls back to 1.0. |
-| `kerning_recession_scale` | float \| null | null (unset) | >=0 | Default kerning recession multiplier for PLT-extracted fonts (job layer); scales a negative (recessed) detected penetration. Unset falls back to 1.0; 0.0 makes a recessed pair advance by nothing beyond the `min_glyph_width_fraction` floor. |
-| `kerning_min_gap_fraction` | float \| null | null (unset) | >=0 | Default extra kerning air added to every kerned pair advance for PLT-extracted fonts (job layer), as a fraction of the rendered cap height (capline - baseline). Unset falls back to 0.0. |
-| `fallback_advance_fraction` | float \| null | null (unset) | >=0 | Default fallback-advance multiplier for PLT-extracted glyph pairs without overlapping height (job layer). Unset falls back to 1.0. |
+| `character_spacing` | ? \| null | null (unset) | — | Default extra spacing between characters in inches (job layer). Unset falls back to the per-cutter derived default. |
+| `space_width_fraction` | ? \| null | null (unset) | — | Default space advance fraction for PLT-extracted fonts (job layer): a space advances $fraction * text_height + character_spacing$. Unset falls back to 0.3. |
+| `min_glyph_width_fraction` | ? \| null | null (unset) | — | Default global minimum glyph advance width as a fraction of the rendered cap height (capline - baseline) for PLT-extracted fonts (job layer); clamps the profile-envelope kerning for zero-width glyphs. Unset falls back to 0.0. |
+| `kerning_window_fraction` | ? \| null | null (unset) | — | Default kerning window for PLT-extracted fonts (job layer) as a fraction of the rendered text height in [0.0, 1.0]; widens the envelope comparison so staggered pokes widen the advance. Unset falls back to 0.05; 0.0 reproduces the historical same-height maximum-penetration kerning. |
+| `kerning_penetration_scale` | ? \| null | null (unset) | — | Default kerning penetration multiplier for PLT-extracted fonts (job layer); over-kerns tight pairs proportionally. Unset falls back to 1.0. |
+| `kerning_recession_scale` | ? \| null | null (unset) | — | Default kerning recession multiplier for PLT-extracted fonts (job layer); scales a negative (recessed) detected penetration. Unset falls back to 1.0; 0.0 makes a recessed pair advance by nothing beyond the `min_glyph_width_fraction` floor. |
+| `kerning_min_gap_fraction` | ? \| null | null (unset) | — | Default extra kerning air added to every kerned pair advance for PLT-extracted fonts (job layer), as a fraction of the rendered cap height (capline - baseline). Unset falls back to 0.0. |
+| `fallback_advance_fraction` | ? \| null | null (unset) | — | Default fallback-advance multiplier for PLT-extracted glyph pairs without overlapping height (job layer). Unset falls back to 1.0. |
 | `kern_pos_string` | str \| null | null (unset) | — | Default manual-kern positive marker string (job layer): every occurrence in a text line is stripped and replaced by a forward cursor shift of `kern_width_fraction` of the cap height. Validated like the cascading field (non-empty, no newline, not markup-shaped). Unset (null) disables the positive marker. |
 | `kern_neg_string` | str \| null | null (unset) | — | Default manual-kern negative marker string (job layer): every occurrence in a text line is stripped and replaced by a backward cursor shift of `kern_width_fraction` of the cap height. Validated like the cascading field (non-empty, no newline, not markup-shaped). Unset (null) disables the negative marker. |
-| `kern_width_fraction` | float \| null | null (unset) | >=0 | Default manual-kern width as a fraction of the rendered cap height (job layer): one marker shifts the cursor by $fraction * cap height$ (positive string forward, negative backward). Unset falls back to 0.1. |
+| `kern_width_fraction` | ? \| null | null (unset) | — | Default manual-kern width as a fraction of the rendered cap height (job layer): one marker shifts the cursor by $fraction * cap height$ (positive string forward, negative backward). Unset falls back to 0.1. |
 
 ### Line Stacking and Reflow
 
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
-| `line_spacing` | float \| null | null (unset) | — | Default extra spacing between text lines in inches (job layer). |
+| `line_spacing` | ? \| null | null (unset) | — | Default extra spacing between text lines in inches (job layer). |
 | `optimize_line_content` | bool \| null | null (unset) | — | Default word-level line-content reflow permission (job layer; consecutive enabled text lines redistribute their words to equalize rendered width, minimizing horizontal compression). Unset falls back to False. |
 | `use_baseline_spacing` | bool \| null | null (unset) | — | Default baseline-to-baseline line spacing permission (job layer; cascades label -> job, never text lines). True stacks a label's lines by baseline pitch so descenders hang into the gap and every gap reads as one uniform visual spacing; false stacks by rendered ink box. Unset falls back to true. |
-| `optimize_line_content_max_lines` | int \| null | null (unset) | >=1 | Default ceiling N on the consecutive lines a reflow group may use (job layer). Growth-only: the group starts at its existing line count and may gain lines up to N. Unset (null) means no growth. |
-| `auto_line_spacing_interline_to_top_bottom_ratio` | float \| null | null (unset) | >0 | Ratio controlling inter-line spacing relative to top/bottom margins when auto line spacing is enabled. Default 1.0 makes all gaps equal. Values > 1.0 increase inter-line spacing at the expense of top/bottom margins. |
+| `optimize_line_content_max_lines` | ? \| null | null (unset) | — | Default ceiling N on the consecutive lines a reflow group may use (job layer). Growth-only: the group starts at its existing line count and may gain lines up to N. Unset (null) means no growth. |
+| `auto_line_spacing_interline_to_top_bottom_ratio` | ? \| null | null (unset) | — | Ratio controlling inter-line spacing relative to top/bottom margins when auto line spacing is enabled. Default 1.0 makes all gaps equal. Values > 1.0 increase inter-line spacing at the expense of top/bottom margins. |
 
 ### Centering and Descender Relief
 
@@ -110,23 +110,23 @@ the docs byte-pin; everything above is derived purely from the model.
 | `v_center_chars` | str \| null | null (unset) | — | Default auto-vertical-centred character set (job layer): every text character occurring in this string is raised or lowered so its own ink is centred between the baseline and the capline (the cap-band midline) -- the characters a font typically draws too high (hyphen, colon, en/em dash, '=', '<', '>'). The inline `<vc>...</vc>` tag applies the same centering to any characters it wraps. Empty string `''` disables the auto-apply. Unset falls back to `''` (auto-apply off); the shop config ships `'-:–—=<>'`. |
 | `v_center_by_content` | bool \| null | null (unset) | — | Default vertical centering mode (job layer; cascades label -> job, never text lines). False (the default) centers a label's text block by its baseline-to-capline band, so the visible text is optically centered and descenders hang into the bottom margin for the descending-character relief to handle against the bottom border; true centers by rendered ink (historical), which charges the deepest descender to the block and makes lines with descenders ride high. Band centering is active only when `auto_descending_character_adjustment` is enabled. Unset falls back to false. |
 | `auto_descending_character_adjustment` | bool \| null | null (unset) | — | Default automatic descending-character relief permission (job layer; cascades label -> job, never text lines). True vertically downscales and raises a descending glyph only when a glyph on the following line comes within the required clearance (the engraved-stroke floor scaled by `descending_character_clearance`) of it; false leaves descenders exactly as rendered. Unset falls back to true. |
-| `descending_character_v_scale` | float \| null | null (unset) | >=0.2 <=1 | Default deepest vertical downscale permitted for a triggering descending glyph, in [0.2, 1.0] (job layer; 1.0 = downscaling forbidden, 0.5 = squeezed to half height, about the glyph's own baseline). Unset falls back to 0.5. |
-| `descending_character_raise` | float \| null | null (unset) | >=0 <=1 | Default deepest raise permitted for a triggering descending glyph, as a fraction of its own descender depth in [0.0, 1.0] (job layer; 0.0 = no raising, 1.0 = lift until the glyph's lowest point sits exactly at the baseline). Unset falls back to 0.7. |
-| `descending_character_clearance` | float \| null | null (unset) | >=0 | Default extra engraved-stroke air gap demanded between a descending glyph and the glyph below it, as a unitless factor of the stroke floor at which the two strokes touch (required gap = $floor * (1 + clearance)$; job layer). An explicit 0.0 is honored (only true touching triggers). Unset falls back to 0.0. |
-| `descending_character_reciprocal_scale` | float \| null | null (unset) | >=0.2 <=1 | Default deepest top-down downscale permitted for the would-be-colliding glyphs on the following line, in [0.2, 1.0] (job layer; 1.0 = reciprocal downscaling forbidden, 0.5 = squeezed to half height). The lower glyphs are scaled about their own lowest ink point, so their lowest point never moves; they share the relief with the descending glyph through the same ramp. Unset falls back to 0.5. |
+| `descending_character_v_scale` | ? \| null | null (unset) | — | Default deepest vertical downscale permitted for a triggering descending glyph, in [0.2, 1.0] (job layer; 1.0 = downscaling forbidden, 0.5 = squeezed to half height, about the glyph's own baseline). Unset falls back to 0.5. |
+| `descending_character_raise` | ? \| null | null (unset) | — | Default deepest raise permitted for a triggering descending glyph, as a fraction of its own descender depth in [0.0, 1.0] (job layer; 0.0 = no raising, 1.0 = lift until the glyph's lowest point sits exactly at the baseline). Unset falls back to 0.7. |
+| `descending_character_clearance` | ? \| null | null (unset) | — | Default extra engraved-stroke air gap demanded between a descending glyph and the glyph below it, as a unitless factor of the stroke floor at which the two strokes touch (required gap = $floor * (1 + clearance)$; job layer). An explicit 0.0 is honored (only true touching triggers). Unset falls back to 0.0. |
+| `descending_character_reciprocal_scale` | ? \| null | null (unset) | — | Default deepest top-down downscale permitted for the would-be-colliding glyphs on the following line, in [0.2, 1.0] (job layer; 1.0 = reciprocal downscaling forbidden, 0.5 = squeezed to half height). The lower glyphs are scaled about their own lowest ink point, so their lowest point never moves; they share the relief with the descending glyph through the same ramp. Unset falls back to 0.5. |
 | `adjust_h_center_for_single_side_hole` | bool \| null | null (unset) | — | Default permission to apply horizontal shift for asymmetric left/right drill holes (job layer). When enabled (true), text is horizontally shifted to center between left and right holes: shift = (left_diameter - right_diameter) / 2. Only applied to center-aligned text; left/right alignment ignores the shift. Vertical shifts (for top/bottom holes) are always applied and are not gated by this field. Unset falls back to false. |
 
 ### Inline Markup
 
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
-| `supersubscript_downscale` | float \| null | null (unset) | >=0.2 <=1 | Default downscale applied to a bare `<sup>`/`<sub>` markup run (job layer; the run's glyphs engrave uniformly shrunk to this fraction and the baseline shift derives from it, centering the shrunken glyph on its line -- superscript rises $1 - d/2$ cap heights, subscript drops $d/2$). The argumented forms `<sup:0.3>`/`<sub:-0.2>` set the shift explicitly and apply no scaling. Unset falls back to 0.5. |
+| `supersubscript_downscale` | ? \| null | null (unset) | — | Default downscale applied to a bare `<sup>`/`<sub>` markup run (job layer; the run's glyphs engrave uniformly shrunk to this fraction and the baseline shift derives from it, centering the shrunken glyph on its line -- superscript rises $1 - d/2$ cap heights, subscript drops $d/2$). The argumented forms `<sup:0.3>`/`<sub:-0.2>` set the shift explicitly and apply no scaling. Unset falls back to 0.5. |
 | `html_brackets` | str \| null | null (unset) | — | Default inline-markup delimiter pair (job layer): an even-length string whose first half is the left delimiter and second half the right (`<>` -> `'<' + '>'`). Unset falls back to `<>`. |
-| `italic_angle` | float \| null | null (unset) | >=0 <=45 | Default italic slant angle in degrees for `<i>` markup (job layer; PLT glyphs and TTF glyphs without a native italic face are sheared about the baseline). Bound to [0, 45]; 0 means upright. Unset falls back to 12. |
-| `underline_offset_fraction` | float \| null | null (unset) | >=0 | Default underline (`<u>`) extra air as a fraction of the rendered cap height (capline - baseline; job layer): the underline centerline sits $cutter diameter + fraction * cap height$ below the baseline (the engraved underline's top edge floats exactly that air below the engraved baseline stroke). The break test is strictly horizontal, so a glyph breaks the underline where its ink crosses the underline's centerline; raising it lifts the underline clear of a glyph and stops it breaking. Unset falls back to 0.0. |
-| `underline_break_clearance_fraction` | float \| null | null (unset) | >=0 | Default underline (`<u>`) break clearance as a fraction of the rendered cap height (capline - baseline; job layer): each cut is padded horizontally by $0.5 * cutter + fraction * cap height$ (the half cutter is the glyph stroke's own half-width), so the engraved air between a descending glyph's stroke and the underline's cut edge is exactly this value. 0.0 = the cut sits at the ink. Unset falls back to 0.0. |
+| `italic_angle` | ? \| null | null (unset) | — | Default italic slant angle in degrees for `<i>` markup (job layer; PLT glyphs and TTF glyphs without a native italic face are sheared about the baseline). Bound to [0, 45]; 0 means upright. Unset falls back to 12. |
+| `underline_offset_fraction` | ? \| null | null (unset) | — | Default underline (`<u>`) extra air as a fraction of the rendered cap height (capline - baseline; job layer): the underline centerline sits $cutter diameter + fraction * cap height$ below the baseline (the engraved underline's top edge floats exactly that air below the engraved baseline stroke). The break test is strictly horizontal, so a glyph breaks the underline where its ink crosses the underline's centerline; raising it lifts the underline clear of a glyph and stops it breaking. Unset falls back to 0.0. |
+| `underline_break_clearance_fraction` | ? \| null | null (unset) | — | Default underline (`<u>`) break clearance as a fraction of the rendered cap height (capline - baseline; job layer): each cut is padded horizontally by $0.5 * cutter + fraction * cap height$ (the half cutter is the glyph stroke's own half-width), so the engraved air between a descending glyph's stroke and the underline's cut edge is exactly this value. 0.0 = the cut sits at the ink. Unset falls back to 0.0. |
 | `underline_break_spaces` | bool \| null | null (unset) | — | Default underline (`<u>`) break-at-spaces flag (job layer): false (default) draws one continuous underline across the whole underlined run (spaces included, broken only by descending glyphs); true ends the underline at each space so every word gets its own underline and the inter-word space stays bare. Unset falls back to false. |
-| `strikethrough_offset_fraction` | float \| null | null (unset) | >=0 | Default strikethrough (`<s>`) height as a fraction of the rendered cap height (capline - baseline; job layer): the stroke (cut with the line's own text cutter) sits $fraction * cap height$ above the baseline, so 0.0 puts it on the baseline and 1.0 on the capline. Unlike the underline the stroke is never broken -- a descender punches through it. Unset (null) centres the stroke on the cap-band midline (half the rendered cap height). |
+| `strikethrough_offset_fraction` | ? \| null | null (unset) | — | Default strikethrough (`<s>`) height as a fraction of the rendered cap height (capline - baseline; job layer): the stroke (cut with the line's own text cutter) sits $fraction * cap height$ above the baseline, so 0.0 puts it on the baseline and 1.0 on the capline. Unlike the underline the stroke is never broken -- a descender punches through it. Unset (null) centres the stroke on the cap-band midline (half the rendered cap height). |
 | `strikethrough_break_spaces` | bool \| null | null (unset) | — | Default strikethrough (`<s>`) break-at-spaces flag (job layer): false (default) draws one continuous stroke across the whole struck run (spaces included); true ends the stroke at each space so every word gets its own strike and the inter-word space stays bare. Unset falls back to false. |
 
 ### Lists
@@ -134,11 +134,11 @@ the docs byte-pin; everything above is derived purely from the model.
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
 | `bullet_string` | str \| null | null (unset) | — | Default bullet-list marker string (job layer; cascades item -> itemize block -> label -> job). Unset falls back to the bullet glyph '•'. |
-| `counter_start_index` | int \| null | null (unset) | >=1 | Default starting counter value for enumerate lists (job layer; cascades item -> enumerate block -> label -> job). Unset falls back to 1. |
+| `counter_start_index` | ? \| null | null (unset) | — | Default starting counter value for enumerate lists (job layer; cascades item -> enumerate block -> label -> job). Unset falls back to 1. |
 | `counter_style` | CounterStyle \| null | null (unset) | — | Default enumerate counter style (job layer; one of decimal, lower-alpha, upper-alpha, lower-roman, upper-roman). Unset falls back to decimal. |
 | `counter_prefix` | str \| null | null (unset) | — | Default string prepended to each enumerate counter (job layer; e.g. 'Step ' for 'Step 1'). Unset falls back to '' (no prefix). |
 | `counter_suffix` | str \| null | null (unset) | — | Default string appended to each enumerate counter (job layer; e.g. '.' for '1.'). Unset falls back to '' (no suffix). |
-| `list_marker_gap_fraction` | float \| null | null (unset) | >=0 | Default gap between a list marker and its text, as a fraction of the line's rendered cap height (job layer). Unset falls back to 0.5. |
+| `list_marker_gap_fraction` | ? \| null | null (unset) | — | Default gap between a list marker and its text, as a fraction of the line's rendered cap height (job layer). Unset falls back to 0.5. |
 
 ### Imported Toolpaths
 
@@ -150,24 +150,24 @@ the docs byte-pin; everything above is derived purely from the model.
 
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
-| `cutter_buffer_text` | float \| null | null (unset) | >=0 | Default kerf buffer in inches added to a text line's cutter diameter to get the width it actually engraves (a roughly 45-degree-flank V-bit cuts wider than its nominal diameter). The effective width drives the geometry (kerning clearance, collision stroke floor, compression margin) and the PDF proof stroke widths, and the toolpath height compensates so engraved text stays `text_height` tall; the tool, the pen map and the PLT file names stay physical. Cascades line -> label -> job; unset falls back to 0.0 (engraved = nominal). |
-| `cutter_buffer_routing` | float \| null | null (unset) | >=0 | Default kerf buffer in inches added to the boundary/drill-hole cutter diameter to get the width it actually engraves (the structural sibling of `cutter_buffer_text`). The effective width drives the cutter-compensated hole radius, the hole margin edge offset, the collision stroke floor, the round-label packing kerf and the PDF proof stroke widths; the `*_bh_*` file name keeps the physical tool. Cascades line -> label -> job; unset falls back to 0.0. |
+| `cutter_buffer_text` | ? \| null | null (unset) | — | Default kerf buffer in inches added to a text line's cutter diameter to get the width it actually engraves (a roughly 45-degree-flank V-bit cuts wider than its nominal diameter). The effective width drives the geometry (kerning clearance, collision stroke floor, compression margin) and the PDF proof stroke widths, and the toolpath height compensates so engraved text stays `text_height` tall; the tool, the pen map and the PLT file names stay physical. Cascades line -> label -> job; unset falls back to 0.0 (engraved = nominal). |
+| `cutter_buffer_routing` | ? \| null | null (unset) | — | Default kerf buffer in inches added to the boundary/drill-hole cutter diameter to get the width it actually engraves (the structural sibling of `cutter_buffer_text`). The effective width drives the cutter-compensated hole radius, the hole margin edge offset, the collision stroke floor, the round-label packing kerf and the PDF proof stroke widths; the `*_bh_*` file name keeps the physical tool. Cascades line -> label -> job; unset falls back to 0.0. |
 
 ### Bold and Multistroke
 
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
-| `target_boldness_factor` | float \| null | null (unset) | >=0.05 <=0.3 | Default multi-stroke target engraved stroke width as a fraction of text height (job layer; sizes the automatic cutter of multi-stroke/bold PLT fonts so the engraved passes total this width; inert on single-stroke fonts, TTF fonts, and lines with an explicit `cutter_size`). Unset falls back to 0.14. |
-| `multistroke_overlap_ratio` | float \| null | null (unset) | >=0.1 <=0.5 | Default multi-stroke minimum pass overlap ratio (job layer; the automatic cutter of a multi-stroke/bold PLT font is never smaller than $pass_spacing / (1 - ratio)$, so adjacent engraved passes always overlap and no unengraved stripe appears). Unset falls back to 0.25. |
-| `bold_boldness_multiplier` | float \| null | null (unset) | >=1 <=4 | Default bold markup (`<b>`) boldness multiplier (job layer): the bold runs of a multi-stroke (bold) PLT font re-run the cutter ladder at `target_boldness_factor` * this multiplier (clamped to 0.30). Inert on single-stroke PLT and TTF fonts, where `<b>` steps to the next larger inventory cutter. Unset falls back to 1.5. |
+| `target_boldness_factor` | ? \| null | null (unset) | — | Default multi-stroke target engraved stroke width as a fraction of text height (job layer; sizes the automatic cutter of multi-stroke/bold PLT fonts so the engraved passes total this width; inert on single-stroke fonts, TTF fonts, and lines with an explicit `cutter_size`). Unset falls back to 0.14. |
+| `multistroke_overlap_ratio` | ? \| null | null (unset) | — | Default multi-stroke minimum pass overlap ratio (job layer; the automatic cutter of a multi-stroke/bold PLT font is never smaller than $pass_spacing / (1 - ratio)$, so adjacent engraved passes always overlap and no unengraved stripe appears). Unset falls back to 0.25. |
+| `bold_boldness_multiplier` | ? \| null | null (unset) | — | Default bold markup (`<b>`) boldness multiplier (job layer): the bold runs of a multi-stroke (bold) PLT font re-run the cutter ladder at `target_boldness_factor` * this multiplier (clamped to 0.30). Inert on single-stroke PLT and TTF fonts, where `<b>` steps to the next larger inventory cutter. Unset falls back to 1.5. |
 
 ### Compression and Cutter Downsize
 
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
-| `max_h_compress` | float \| null | null (unset) | >=0 <=1 | Default maximum horizontal compression fraction in [0.0, 1.0] (job layer; required-when-unconfigured). |
+| `max_h_compress` | ? \| null | null (unset) | — | Default maximum horizontal compression fraction in [0.0, 1.0] (job layer; required-when-unconfigured). |
 | `cutter_downsize` | bool \| null | null (unset) | — | Default compression-driven cutter reduction permission (job layer; cascades line -> label -> job). |
-| `max_cutter_downsizes` | int \| null | null (unset) | >=0 | Default ceiling on successive cutter downsizings per text line (job layer; 0 disables the mechanism, 1 = at most one size down). |
+| `max_cutter_downsizes` | ? \| null | null (unset) | — | Default ceiling on successive cutter downsizings per text line (job layer; 0 disables the mechanism, 1 = at most one size down). |
 | `cutter_downsize_global` | bool \| null | null (unset) | — | Default per-label sharing of compression-driven cutter downsizes (job layer; a trigger line's swap applies to every eligible line of the same `text_height` in the same label). |
 | `cutter_downsize_global_job_wide` | bool \| null | null (unset) | — | Default job-wide scope of the shared compression-driven cutter downsizes (job layer; true widens a trigger line's sharing group from its label to every eligible line of the same `text_height` across the whole job, so one text size engraves with one tool). |
 | `h_compress_global` | bool \| null | null (unset) | — | Default per-label sharing of horizontal compression (job layer; a trigger line's compression scale applies to every eligible line of the same `text_height` in the same label). |
@@ -178,16 +178,16 @@ the docs byte-pin; everything above is derived purely from the model.
 
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
-| `hole_margin` | float \| null | null (unset) | >=0 | Default hole margin in inches (job layer; required-when-unconfigured). |
-| `min_hole_margin` | float \| null | null (unset) | >=0 | Default collision-avoidance floor for the hole margin in inches (job layer; required-when-unconfigured). |
-| `min_line_spacing` | float \| null | null (unset) | >=0 | Default collision-avoidance floor for an inter-line gap, in inches (job layer). The vertical packing phase (2c) never closes a gap below it. Unlike `min_hole_margin` this is NOT a required-when-unconfigured field: unset lets a gap close all the way to `0.0`. |
-| `hole_text_collision_distance` | float \| null | null (unset) | >=0 | Default engraved-stroke air gap in inches between text and drill-hole strokes (job layer; required-when-unconfigured). |
+| `hole_margin` | ? \| null | null (unset) | — | Default hole margin in inches (job layer; required-when-unconfigured). |
+| `min_hole_margin` | ? \| null | null (unset) | — | Default collision-avoidance floor for the hole margin in inches (job layer; required-when-unconfigured). |
+| `min_line_spacing` | ? \| null | null (unset) | — | Default collision-avoidance floor for an inter-line gap, in inches (job layer). The vertical packing phase (2c) never closes a gap below it. Unlike `min_hole_margin` this is NOT a required-when-unconfigured field: unset lets a gap close all the way to `0.0`. |
+| `hole_text_collision_distance` | ? \| null | null (unset) | — | Default engraved-stroke air gap in inches between text and drill-hole strokes (job layer; required-when-unconfigured). |
 | `holes` | list[HoleSpec] \| null | null (unset) | — | Default drill-hole list (job layer; group locations expand like spec holes). |
-| `hole_diameter` | float \| null | null (unset) | >0 | Default drill-hole diameter in inches, applied to hole entries (config- or spec-provided) that omit 'diameter'. |
+| `hole_diameter` | ? \| null | null (unset) | — | Default drill-hole diameter in inches, applied to hole entries (config- or spec-provided) that omit 'diameter'. |
 | `hole_adjust_for_cutter` | bool \| null | null (unset) | — | Default cutter-compensation permission for drill holes (job layer; cascades label -> job, never text lines). When true, the emitted hole circle shrinks by the boundary/hole cutter diameter (the cutter radius on each side of the hole's path) so the engraved hole measures the specified diameter: a 0.1in hole cut by a 0.015in cutter emits a 0.085in circle. Unset falls back to true. |
 | `balanced_centering` | bool \| null | null (unset) | — | Default gap-balanced vertical centering for labels with a lone `top` (or lone `bottom`) drill hole (job layer; cascades label -> job, never text lines). When true, the text block is slid so its gap to that hole equals its gap to the opposite label border (swept edge to swept edge, clamped to the alignment content band) instead of the legacy centering between the hole and the opposite vertical margin. Unset falls back to false. Labels with holes on both sides, no border ink, or a block centering cannot balance are unaffected. |
 | `balanced_centering_hole_text_mode` | BalancedCenteringHoleTextMode \| null | null (unset) | — | Default hole-text gap metric for gap-balanced centering (job layer; cascades label -> job, never text lines). `closest_ink` measures from the engraved stroke nearest the hole; `top_line` measures the vertical face-to-face gap between the text box's hole-side edge and the hole's engraved edge. Ignored unless `balanced_centering` is true. Unset falls back to `closest_ink`. |
-| `balanced_centering_hole_border_factor` | float \| null | null (unset) | >=0 <=1 | Default border-side factor f, in [0.0, 1.0], of the gap-balanced centering equation `f * A = (1 - f) * B` (job layer; cascades label -> job, never text lines), where A is the hole-text gap and B the text-border gap. 0.5 centers the block at equal gaps; 0.0 puts the text against the border; 1.0 against the hole. Ignored unless `balanced_centering` is true. Unset falls back to 0.5. |
+| `balanced_centering_hole_border_factor` | ? \| null | null (unset) | — | Default border-side factor f, in [0.0, 1.0], of the gap-balanced centering equation `f * A = (1 - f) * B` (job layer; cascades label -> job, never text lines), where A is the hole-text gap and B the text-border gap. 0.5 centers the block at equal gaps; 0.0 puts the text against the border; 1.0 against the hole. Ignored unless `balanced_centering` is true. Unset falls back to 0.5. |
 | `align_margin_adjust_global` | bool \| null | null (unset) | — | Default per-label sharing of the collision-avoidance edge-margin increase (job layer; cascades label -> job, never text lines). When true, a left/right-aligned line that slides off its anchored margin to clear a drill hole makes every other line of the label sharing that exact `text_h_alignment` match the increased margin, so the group's anchored edges stay flush. Unset falls back to false (only the colliding line moves). |
 
 ### Plates, Layout and Packing
@@ -197,22 +197,22 @@ the docs byte-pin; everything above is derived purely from the model.
 | `allow_rotation` | bool \| null | null (unset) | — | Default bin-packing rotation permission (job layer). |
 | `rotation_preference` | RotationPreference \| null | null (unset) | — | Default rotation ranking (job layer): 'fill_axis' lets the fill order rotate labels, 'minimize' takes the fewest rotated labels at equal plate material. |
 | `plate_fill` | PlateFill \| null | null (unset) | — | Default plate-fill ranking (job layer): 'plate_major' saturates the first plate at equal plate material (and lets the matching flush grid compete as a layout candidate), 'global' ranks the whole layout at once (the historical behaviour). |
-| `label_spacing` | float \| null | null (unset) | >=0 | Default air kept between neighbouring labels, and between the labels and the plate border, inches (job layer; 0.0 packs labels flush). Cascades job -> plate. |
+| `label_spacing` | ? \| null | null (unset) | — | Default air kept between neighbouring labels, and between the labels and the plate border, inches (job layer; 0.0 packs labels flush). Cascades job -> plate. |
 | `borders_holes_output` | BordersHolesOutput \| null | null (unset) | — | Shop-wide default for how borders and drill holes are written to the per-cutter PLT files (job layer): 'combined' writes one borders-and-holes file engraved in one run, 'separate' writes a borders-only file and a holes-only file so the cutter runs twice, 'borders_only' omits the drill holes, 'holes_only' omits the borders (an omitted layer logs a warning). A job/label `borders_holes_output` overrides this; unset falls back to 'combined'. |
 | `text_chunk_mode` | `line` \| `word` \| null | null (unset) | — | Default plate-space text optimization granularity. |
 | `layout` | LayoutMode \| null | null (unset) | — | Default plate fill order (job layer). |
-| `plate_width` | float \| null | null (unset) | >=0 | Default usable plate width in inches (plate layer + unbounded auto-allocation; never fills job-level label width). |
-| `plate_height` | float \| null | null (unset) | >=0 | Default usable plate height in inches (same layer rules as `plate_width`). |
-| `left_clearance` | float \| null | null (unset) | >=0 | Default plate left-edge clearance in inches (job layer; cascades onto plates that omit it). |
-| `top_clearance` | float \| null | null (unset) | >=0 | Default plate top-edge clearance in inches (same cascade as `left_clearance`). |
-| `material_weight_per_square_inch` | float \| null | null (unset) | >=0 | Default material weight per square inch in pounds (lb/in2; job layer, cascades onto plates that omit it, never label-level). Used only to estimate the weight of engraved labels in the usage report; unset disables the estimate. 0.00260417 is the shop's 16x24 sheet (approx. 1 lb per sheet). |
+| `plate_width` | ? \| null | null (unset) | — | Default usable plate width in inches (plate layer + unbounded auto-allocation; never fills job-level label width). |
+| `plate_height` | ? \| null | null (unset) | — | Default usable plate height in inches (same layer rules as `plate_width`). |
+| `left_clearance` | ? \| null | null (unset) | — | Default plate left-edge clearance in inches (job layer; cascades onto plates that omit it). |
+| `top_clearance` | ? \| null | null (unset) | — | Default plate top-edge clearance in inches (same cascade as `left_clearance`). |
+| `material_weight_per_square_inch` | ? \| null | null (unset) | — | Default material weight per square inch in pounds (lb/in2; job layer, cascades onto plates that omit it, never label-level). Used only to estimate the weight of engraved labels in the usage report; unset disables the estimate. 0.00260417 is the shop's 16x24 sheet (approx. 1 lb per sheet). |
 
 ### Tool Options
 
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
 | `tool_options` | dict \| null | null (unset) | — | Optional engraver tool options (header commands) metadata. Keys are underscored header names (e.g., 'cutting_velocity', 'dwell_time'). Values are dicts with 'command' (HPGL prefix), 'type' (bool/int/float), 'units' (measurement unit string, e.g. 'in/sec'), 'default' (dual text/borders_holes dict), and for numeric types 'min'/'max' bounds. Validated at config load: every problem in the file is reported in one JobConfigError. Populated by the extract_headers.py script from PLT reference files. |
-| `rapid_velocity` | float \| null | null (unset) | >0 | XY travel velocity in inches/sec for pen-up rapid moves and Z retractions, used ONLY by the run-time estimate in the job summary (`usage` block) - it emits no HPGL header, which is why it is a job-config field and not a `tool_options` entry (every `tool_options` key must map to a command that is written into the PLT). Unset falls back to each layer's `cutting_velocity`. Not a cascading default (job specs cannot declare it). |
+| `rapid_velocity` | ? \| null | null (unset) | — | XY travel velocity in inches/sec for pen-up rapid moves and Z retractions, used ONLY by the run-time estimate in the job summary (`usage` block) - it emits no HPGL header, which is why it is a job-config field and not a `tool_options` entry (every `tool_options` key must map to a command that is written into the PLT). Unset falls back to each layer's `cutting_velocity`. Not a cascading default (job specs cannot declare it). |
 
 ## Enums
 
@@ -411,49 +411,49 @@ excluded from the docs byte-pin.
 | Field | Type | Code fallback | In shop config | Group |
 |---|---|---|---|---|
 | `description` | str \| null | — | **set** | Meta |
-| `text_height` | float \| null | `0.25` | unset | fonts-and-capline |
+| `text_height` | ? \| null | `0.25` | unset | fonts-and-capline |
 | `font` | str \| null | `'ReliefSingleLineCAD-Regular'` | **set** | fonts-and-capline |
-| `character_spacing` | float \| null | — | unset | glyph-spacing-and-kerning |
-| `line_spacing` | float \| null | `'auto'` | unset | line-stacking-and-reflow |
-| `margin` | float \| null | `0.125` | unset | label-geometry |
-| `h_margin` | float \| null | `None` | **set** | label-geometry |
-| `v_margin` | float \| null | `None` | unset | label-geometry |
-| `hole_margin` | float \| null | `0.1875` | **set** | holes-and-collision |
-| `min_hole_margin` | float \| null | `None` | **set** | holes-and-collision |
-| `min_line_spacing` | float \| null | `None` | unset | holes-and-collision |
-| `hole_text_collision_distance` | float \| null | `0.15` | **set** | holes-and-collision |
-| `cutter_buffer_text` | float \| null | `0.0` | **set** | cutters |
-| `cutter_buffer_routing` | float \| null | `0.0` | **set** | cutters |
-| `max_h_compress` | float \| null | `0.0` | **set** | compression-and-cutter-downsize |
+| `character_spacing` | ? \| null | — | unset | glyph-spacing-and-kerning |
+| `line_spacing` | ? \| null | `'auto'` | unset | line-stacking-and-reflow |
+| `margin` | ? \| null | `0.125` | unset | label-geometry |
+| `h_margin` | ? \| null | `None` | **set** | label-geometry |
+| `v_margin` | ? \| null | `None` | unset | label-geometry |
+| `hole_margin` | ? \| null | `0.1875` | **set** | holes-and-collision |
+| `min_hole_margin` | ? \| null | `None` | **set** | holes-and-collision |
+| `min_line_spacing` | ? \| null | `None` | unset | holes-and-collision |
+| `hole_text_collision_distance` | ? \| null | `0.15` | **set** | holes-and-collision |
+| `cutter_buffer_text` | ? \| null | `0.0` | **set** | cutters |
+| `cutter_buffer_routing` | ? \| null | `0.0` | **set** | cutters |
+| `max_h_compress` | ? \| null | `0.0` | **set** | compression-and-cutter-downsize |
 | `text_h_alignment` | TextHAlignment \| null | `'center'` | unset | centering-and-descender-relief |
-| `space_width_fraction` | float \| null | `0.3` | **set** | glyph-spacing-and-kerning |
-| `min_glyph_width_fraction` | float \| null | `0.0` | **set** | glyph-spacing-and-kerning |
-| `kerning_window_fraction` | float \| null | `0.05` | **set** | glyph-spacing-and-kerning |
-| `kerning_penetration_scale` | float \| null | `1.0` | **set** | glyph-spacing-and-kerning |
-| `kerning_recession_scale` | float \| null | `1.0` | **set** | glyph-spacing-and-kerning |
-| `kerning_min_gap_fraction` | float \| null | `0.0` | **set** | glyph-spacing-and-kerning |
-| `fallback_advance_fraction` | float \| null | `1.0` | **set** | glyph-spacing-and-kerning |
+| `space_width_fraction` | ? \| null | `0.3` | **set** | glyph-spacing-and-kerning |
+| `min_glyph_width_fraction` | ? \| null | `0.0` | **set** | glyph-spacing-and-kerning |
+| `kerning_window_fraction` | ? \| null | `0.05` | **set** | glyph-spacing-and-kerning |
+| `kerning_penetration_scale` | ? \| null | `1.0` | **set** | glyph-spacing-and-kerning |
+| `kerning_recession_scale` | ? \| null | `1.0` | **set** | glyph-spacing-and-kerning |
+| `kerning_min_gap_fraction` | ? \| null | `0.0` | **set** | glyph-spacing-and-kerning |
+| `fallback_advance_fraction` | ? \| null | `1.0` | **set** | glyph-spacing-and-kerning |
 | `kern_pos_string` | str \| null | `None` | **set** | glyph-spacing-and-kerning |
 | `kern_neg_string` | str \| null | `None` | **set** | glyph-spacing-and-kerning |
-| `kern_width_fraction` | float \| null | `0.1` | **set** | glyph-spacing-and-kerning |
-| `sc_scale` | float \| null | `0.7` | **set** | fonts-and-capline |
-| `supersubscript_downscale` | float \| null | `0.5` | **set** | inline-markup |
+| `kern_width_fraction` | ? \| null | `0.1` | **set** | glyph-spacing-and-kerning |
+| `sc_scale` | ? \| null | `0.7` | **set** | fonts-and-capline |
+| `supersubscript_downscale` | ? \| null | `0.5` | **set** | inline-markup |
 | `html_brackets` | str \| null | `'<>'` | **set** | inline-markup |
-| `italic_angle` | float \| null | `12.0` | **set** | inline-markup |
-| `underline_offset_fraction` | float \| null | `0.0` | **set** | inline-markup |
-| `underline_break_clearance_fraction` | float \| null | `0.0` | **set** | inline-markup |
+| `italic_angle` | ? \| null | `12.0` | **set** | inline-markup |
+| `underline_offset_fraction` | ? \| null | `0.0` | **set** | inline-markup |
+| `underline_break_clearance_fraction` | ? \| null | `0.0` | **set** | inline-markup |
 | `underline_break_spaces` | bool \| null | `False` | **set** | inline-markup |
-| `strikethrough_offset_fraction` | float \| null | `None` | **set** | inline-markup |
+| `strikethrough_offset_fraction` | ? \| null | `None` | **set** | inline-markup |
 | `strikethrough_break_spaces` | bool \| null | `False` | **set** | inline-markup |
 | `v_center_chars` | str \| null | `''` | **set** | centering-and-descender-relief |
-| `target_boldness_factor` | float \| null | `0.14` | **set** | bold-multistroke |
-| `multistroke_overlap_ratio` | float \| null | `0.25` | **set** | bold-multistroke |
-| `bold_boldness_multiplier` | float \| null | `1.5` | **set** | bold-multistroke |
+| `target_boldness_factor` | ? \| null | `0.14` | **set** | bold-multistroke |
+| `multistroke_overlap_ratio` | ? \| null | `0.25` | **set** | bold-multistroke |
+| `bold_boldness_multiplier` | ? \| null | `1.5` | **set** | bold-multistroke |
 | `holes` | list[HoleSpec] \| null | — | unset | holes-and-collision |
-| `hole_diameter` | float \| null | `0.125` | **set** | holes-and-collision |
+| `hole_diameter` | ? \| null | `0.125` | **set** | holes-and-collision |
 | `allow_rotation` | bool \| null | — | unset | plates-layout-and-packing |
 | `cutter_downsize` | bool \| null | `True` | **set** | compression-and-cutter-downsize |
-| `max_cutter_downsizes` | int \| null | `1` | **set** | compression-and-cutter-downsize |
+| `max_cutter_downsizes` | ? \| null | `1` | **set** | compression-and-cutter-downsize |
 | `cutter_downsize_global` | bool \| null | `True` | **set** | compression-and-cutter-downsize |
 | `cutter_downsize_global_job_wide` | bool \| null | `False` | **set** | compression-and-cutter-downsize |
 | `h_compress_global` | bool \| null | `False` | **set** | compression-and-cutter-downsize |
@@ -463,51 +463,51 @@ excluded from the docs byte-pin.
 | `use_baseline_spacing` | bool \| null | `True` | **set** | line-stacking-and-reflow |
 | `v_center_by_content` | bool \| null | `False` | **set** | centering-and-descender-relief |
 | `auto_descending_character_adjustment` | bool \| null | `True` | **set** | centering-and-descender-relief |
-| `descending_character_v_scale` | float \| null | `0.5` | **set** | centering-and-descender-relief |
-| `descending_character_raise` | float \| null | `0.7` | **set** | centering-and-descender-relief |
-| `descending_character_clearance` | float \| null | `0.0` | **set** | centering-and-descender-relief |
-| `descending_character_reciprocal_scale` | float \| null | `0.5` | **set** | centering-and-descender-relief |
+| `descending_character_v_scale` | ? \| null | `0.5` | **set** | centering-and-descender-relief |
+| `descending_character_raise` | ? \| null | `0.7` | **set** | centering-and-descender-relief |
+| `descending_character_clearance` | ? \| null | `0.0` | **set** | centering-and-descender-relief |
+| `descending_character_reciprocal_scale` | ? \| null | `0.5` | **set** | centering-and-descender-relief |
 | `adjust_h_center_for_single_side_hole` | bool \| null | — | unset | centering-and-descender-relief |
-| `optimize_line_content_max_lines` | int \| null | `None` | **set** | line-stacking-and-reflow |
+| `optimize_line_content_max_lines` | ? \| null | `None` | **set** | line-stacking-and-reflow |
 | `enforce_cap_line` | bool \| null | `True` | **set** | fonts-and-capline |
 | `bullet_string` | str \| null | `'•'` | **set** | lists |
-| `counter_start_index` | int \| null | `1` | **set** | lists |
+| `counter_start_index` | ? \| null | `1` | **set** | lists |
 | `counter_style` | CounterStyle \| null | `'decimal'` | **set** | lists |
 | `counter_prefix` | str \| null | `''` | **set** | lists |
 | `counter_suffix` | str \| null | `''` | **set** | lists |
-| `list_marker_gap_fraction` | float \| null | `0.5` | **set** | lists |
+| `list_marker_gap_fraction` | ? \| null | `0.5` | **set** | lists |
 | `hole_adjust_for_cutter` | bool \| null | `True` | **set** | holes-and-collision |
 | `balanced_centering` | bool \| null | `False` | **set** | holes-and-collision |
 | `balanced_centering_hole_text_mode` | BalancedCenteringHoleTextMode \| null | `'closest_ink'` | **set** | holes-and-collision |
-| `balanced_centering_hole_border_factor` | float \| null | `0.5` | **set** | holes-and-collision |
+| `balanced_centering_hole_border_factor` | ? \| null | `0.5` | **set** | holes-and-collision |
 | `align_margin_adjust_global` | bool \| null | `False` | **set** | holes-and-collision |
 | `text_chunk_mode` | `line` \| `word` \| null | — | unset | plates-layout-and-packing |
 | `layout` | LayoutMode \| null | — | **set** | plates-layout-and-packing |
 | `rotation_preference` | RotationPreference \| null | — | **set** | plates-layout-and-packing |
 | `plate_fill` | PlateFill \| null | — | **set** | plates-layout-and-packing |
-| `label_spacing` | float \| null | — | **set** | plates-layout-and-packing |
+| `label_spacing` | ? \| null | — | **set** | plates-layout-and-packing |
 | `borders_holes_output` | BordersHolesOutput \| null | `<BordersHolesOutput.COMBINED: 'combined'>` | **set** | plates-layout-and-packing |
 | `replacement_text_delimiter` | str \| null | — | **set** | replacement-text |
 | `replacement_text_file_comment_string` | str \| null | — | **set** | replacement-text |
 | `replacement_text_file_allow_blank_lines` | bool \| null | — | **set** | replacement-text |
 | `type` | LabelShape \| null | — | unset | label-geometry |
-| `rounded_rectangle_fraction` | float \| null | `0.0` | **set** | label-geometry |
+| `rounded_rectangle_fraction` | ? \| null | `0.0` | **set** | label-geometry |
 | `rounded_rectangle_proportional` | bool \| null | `False` | **set** | label-geometry |
 | `relief_engraving` | bool \| null | `False` | **set** | label-geometry |
 | `relief_engraving_quality` | `coarse` \| `medium` \| `fine` \| null | `'medium'` | **set** | label-geometry |
 | `relief_engraving_preserve_border` | bool \| null | `False` | **set** | label-geometry |
-| `relief_engraving_stroke_overlap_percent` | float \| null | `60.0` | **set** | label-geometry |
-| `plate_width` | float \| null | `24.0` | **set** | plates-layout-and-packing |
-| `plate_height` | float \| null | `16.0` | **set** | plates-layout-and-packing |
-| `left_clearance` | float \| null | — | **set** | plates-layout-and-packing |
-| `top_clearance` | float \| null | — | **set** | plates-layout-and-packing |
-| `material_weight_per_square_inch` | float \| null | — | **set** | plates-layout-and-packing |
-| `auto_line_spacing_interline_to_top_bottom_ratio` | float \| null | — | **set** | line-stacking-and-reflow |
+| `relief_engraving_stroke_overlap_percent` | ? \| null | `60.0` | **set** | label-geometry |
+| `plate_width` | ? \| null | `24.0` | **set** | plates-layout-and-packing |
+| `plate_height` | ? \| null | `16.0` | **set** | plates-layout-and-packing |
+| `left_clearance` | ? \| null | — | **set** | plates-layout-and-packing |
+| `top_clearance` | ? \| null | — | **set** | plates-layout-and-packing |
+| `material_weight_per_square_inch` | ? \| null | — | **set** | plates-layout-and-packing |
+| `auto_line_spacing_interline_to_top_bottom_ratio` | ? \| null | — | **set** | line-stacking-and-reflow |
 | `tool_options` | dict \| null | — | **set** | tool-options |
-| `rapid_velocity` | float \| null | — | unset | tool-options |
+| `rapid_velocity` | ? \| null | — | unset | tool-options |
 | `preview_background_color` | str \| null | — | **set** | cascade-and-config |
 | `proof_collage_args` | str \| null | — | **set** | cascade-and-config |
-| `proof_panel_dpi` | int | — | **set** | cascade-and-config |
+| `proof_panel_dpi` | ? | — | **set** | cascade-and-config |
 | `toolpath_overflow_policy` | str | — | unset | imported-toolpaths |
 
 ## Available Tool Options
