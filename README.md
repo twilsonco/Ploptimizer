@@ -126,6 +126,25 @@ of them, so a job can engrave its borders slowly and its text at the shop defaul
 Per option and class the priority is label → plate → job → the `job-config.json`
 default.
 
+**Every number in a spec may be a math expression**, so a job can be written the
+way the shop says it: `width: 5/16`, `margin: 1/4 + 1/8`,
+`text_height: "sqrt(2)/2"`, `count: 5/2`, `relief_engraving_cutters: ["1/8",
+0.0625]`, `<scale:3/2>`, `tool_options: {cutting_velocity: 3/4}` — in the job
+spec, in `job-config.json` (including a tool option's `min`/`max` bounds), in a
+markup tag argument, and in an engraver option. The expression is evaluated once,
+when the spec is validated, so every proof, report and emitted PLT carries the
+plain number and a spec written in decimals engraves identical bytes. The
+language is arithmetic (`+ - * / // % **`), the constants `pi`/`tau`/`e`/`phi`,
+trig in radians (`sin`, `cos`, `atan2`) and in degrees (`sind`, `cosd`, `tand`),
+and a curated `math` allowlist (`sqrt`, `cbrt`, `pow`, `min`, `max`, `round`,
+`floor`, `ceil`, `log`, `hypot`, …). Two spellings to remember: `%` is modulo,
+not percent (`50/100`, never `50%`), and `**` is right-associative, so `2**3**2`
+is 512. Integer fields round an expression to the nearest integer, halves away
+from zero, so `count: 5/2` is three copies. An expression that does not evaluate
+— a typo, `1/0`, `sqrt(-1)` — names its field and stops the run, because a
+silently defaulted engraver speed cuts a scrapped plate. See
+[`examples/job_specs/2026-12-01 math expressions.yaml`](examples/job_specs/2026-12-01%20math%20expressions.yaml).
+
 Because the plotter applies a header command to a whole file, a plate
 carries exactly one set of commands, so labels whose declared options differ pack
 onto separate plates - the rule that keeps materials apart - and their file names

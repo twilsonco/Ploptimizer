@@ -36,6 +36,21 @@ the `benchmark` tool, and the generate pipeline's plate-space optimization
   the emission/read-back path goes through here; never hardcode 1000 (root
   AGENTS.md §4; pinned by `tests/test_units.py` +
   `tests/test_phase3_export.py::TestDeviceScaleRegression`).
+- `expression.py` - THE math-expression evaluator: `evaluate_expression(source)`
+  (raises `ExpressionError`), the pydantic-side coercers `coerce_number` /
+  `coerce_to_int` (with `round_to_nearest_int`: halves away from zero), the
+  `EXPRESSION_FUNCTIONS` / `EXPRESSION_CONSTANTS` allowlists, `MAX_EXPONENT`
+  (1000), and `widen_numeric_schema(schema)` for the generated JSON schemas.
+  A hand-written tokenizer plus an `ast` allowlist walk - no `eval`, no `exec`,
+  no names beyond the constants, no attributes, no keyword arguments - and
+  stdlib-only with no pipeline import, which is what lets `generate/markup/` use
+  it on the Windows 7 / Python 3.8 import path (no `math` attribute newer than
+  3.8 is referenced; `cbrt` is computed, not `math.cbrt`). Every numeric job
+  spec field, `job-config.json` default, markup tag argument, and `tool_options`
+  value/bound is evaluated here, so the whole pipeline speaks one math language.
+  A result is always finite: division by zero, `sqrt(-1)`, overflow and an
+  exponent above `MAX_EXPONENT` are errors - unguarded, `9**9**9` is a CPU hang,
+  not an error. Pinned by `tests/test_expression.py`.
 - `filenames.py` - THE output-filename contract (cap **and** character rules):
   `MAX_PLOT_FILENAME_CHARS = 39` + `ensure_plot_filename_length(path, logger)`
   (stem shortened from the right, extension preserved; a stem truncated onto a

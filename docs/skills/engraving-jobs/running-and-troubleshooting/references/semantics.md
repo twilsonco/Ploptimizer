@@ -47,6 +47,38 @@ For the CLI form of the same check (plus data-file existence and the
 cutter-inventory shape), use the validating-jobs skill's
 `scripts/validate_job_spec.py` / `scripts/validate_job_config.py` helpers.
 
+## Numbers may be math expressions
+
+Every numeric field of a job spec and of `job-config.json`, every numeric markup
+tag argument, and every `tool_options` value (and its configured `min`/`max`
+bound) accepts a math expression, not only a literal:
+
+```yaml
+width: 5/16                    # 0.3125
+margin: 1/4 + 1/8              # 0.375
+text_height: "sqrt(2)/2"
+count: 5/2                     # 3 copies: halves round away from zero
+relief_engraving_cutters: ["1/8", 0.0625]
+tool_options: {cutting_velocity: 3/4}
+```
+
+- Evaluation happens at validation, so every report, proof and emitted PLT
+  carries the resulting number — the spec is the only place a fraction appears.
+- Language: `+ - * / // % **`, parentheses, the constants `pi`/`tau`/`e`/`phi`,
+  radians (`sin`, `cos`, `atan2`, the hyperbolics), degrees (`sind`, `cosd`,
+  `tand`, …) and `sqrt`/`cbrt`/`pow`/`min`/`max`/`round`/`floor`/`ceil`/`log`/
+  `hypot`/…. `%` is modulo, **not** percent (`50%` is a syntax error; write
+  `50/100`), and `**` is right-associative (`2**3**2` is 512).
+- Write a fraction bare (`width: 5/16`); quote the value only when YAML would
+  consume its first character.
+- Inside a markup tag an argument cannot contain spaces: `<scale:3/2>` is one
+  argument, `<scale:3 / 2>` is not — the open tag then stays literal text and
+  its closing tag raises `MarkupError`.
+- Anything the evaluator rejects — an unknown name, `1/0`, `sqrt(-1)`,
+  `9**9**9`, `open('x')` — is a hard validation error naming the field path.
+  Fix the expression; never let a value fall back to a default, because a
+  silently defaulted speed engraves a scrapped plate.
+
 ## Error taxonomy → agent action
 
 All spec errors raise `ValueError` subclasses with the failing path in the
@@ -54,7 +86,7 @@ message. Match the class (or the message prefix) and apply the fix:
 
 | Error | Meaning | Agent action |
 |---|---|---|
-| schema validation (`ValueError` w/ path like `labels.0.content.0.tex_height`) | unknown key, wrong type, out-of-bounds value | fix the field at that exact path; check spelling against `JOB_SPEC.md` |
+| schema validation (`ValueError` w/ path like `labels.0.content.0.tex_height`) | unknown key, wrong type, out-of-bounds value, or a math expression that does not evaluate | fix the field at that exact path; check spelling against `JOB_SPEC.md`; for `is not a valid math expression`, fix the arithmetic (`%` is modulo, not percent; no names beyond `pi`/`tau`/`e`/`phi`) |
 | `JobConfigError` | required-when-unconfigured field missing from config AND spec; or config file invalid | add the field to the spec (or the shop config): `max_h_compress`, `hole_margin`, `min_hole_margin`, `hole_text_collision_distance`, `plate_width`/`plate_height` |
 | `CutterSizeError` | `cutter_size` >= the line's `text_height` | raise `text_height` or lower `cutter_size` |
 | `MarkupError` | broken inline markup (unopened/unlosed tag) | balance the tags; a literal `<` pair that is not markup engraves verbatim only when it does not name a tag |

@@ -54,12 +54,66 @@ to crash mid-export, emit a header with no command prefix, or silently drop a cu
   Pre-flight CLIs: `scripts/validate_job_config.py`/`scripts/validate_job_spec.py` (the
   `validating-jobs` skill mirrors both byte-for-byte).
 
+### Math Expressions in Numeric Fields
+
+Every numeric field of a job spec and of `job-config.json` accepts a math
+expression as a string, not only a literal: `width: 5/16`,
+`margin: 1/4 + 1/8`, `text_height: "sqrt(2)/2"`, `count: 3*8`,
+`relief_engraving_cutters: ["1/8", 0.0625]`, `"hole_margin": "3/64"`. Evaluation
+happens exactly once, at pydantic validation, through the `ExprFloat` /
+`ExprInt` annotations of `expr_fields.py` (`Annotated[float,
+BeforeValidator(coerce_number)]` over `plt_optimizer/core/expression.py`), so
+every consumer downstream - cascade, typography, layout, packing, relief,
+export, reports - sees a plain `float`/`int` and nothing downstream knows an
+expression was typed. A new numeric field gets the behavior by using the
+annotation (see *Adding New Fields to the Schema*).
+
+- **Integers round, halves away from zero** (`"5/2"` -> `3`, `"2.5"` -> `3`,
+  `"-2.5"` -> `-3`), because `count: 5/2` means three copies and Python's
+  banker's `round()` would say two. Rounding is a *string* transform: a literal
+  `count: 2.5` is still rejected by the field validator, so no spec written
+  before this feature changes meaning. Non-numeric values keep pydantic's own
+  words for themselves.
+- **The language:** `+ - * / // % **`, unary `+`/`-`, parentheses, the constants
+  `pi` / `tau` / `e` / `phi`, and a curated `math` allowlist - radians
+  (`sin`, `cos`, `tan`, `atan2`, the hyperbolics), degrees (`sind`, `cosd`,
+  `tand`, `asind`, `acosd`, `atan2d`), and `abs`/`fabs`/`sqrt`/`cbrt`/`pow`/
+  `min`/`max`/`round`/`floor`/`ceil`/`trunc`/`hypot`/`exp`/`expm1`/`log`/`log2`/
+  `log10`/`log1p`/`fmod`/`degrees`/`radians`. `**` is right-associative
+  (`2**3**2` is 512) and `%` is modulo, **not** percent - `50%` is a syntax
+  error; write `50/100`. No names beyond the constants, no attributes, no
+  keyword arguments, no iterable literals (so no `sum(...)`), which is also what
+  keeps `__import__`/`open` unreachable.
+- **A bad expression is a validation error naming the field path**, reported
+  with every other spec problem by `parse_yaml()`: `plates.0.width: "1/0" is not
+  a valid math expression (division by zero)`. It is never a silent default - a
+  speed that quietly falls back to a default is a scrapped plate.
+- **The generated JSON schemas advertise `type: ["number", "string"]`** (and
+  `["integer", "string"]`) for these fields while keeping `minimum`/`maximum`,
+  via `widen_numeric_schema` applied in `docs/schema/generate_ai_docs.py`, so
+  the `$schema` hover on `job-config.json` does not flag a fraction. Regenerate
+  with `generate_ai_docs.py` then `generate_skills.py` (root `AGENTS.md` §6).
+- **Determinism:** `+ - * /` on decimal literals are IEEE-exact, so a spec's
+  fractions resolve bit-identically on the dev box and the plotter PC.
+  `sqrt`/trig/`log` come from the platform `libm` and can differ by ~1 ULP
+  between platforms - convenient for authoring, not a byte-for-byte pin (root
+  `AGENTS.md` §4 determinism contract).
+- Markup tag arguments (`<scale:3/2>`, `<cb:3/256>`) and `tool_options` values
+  and bounds go through the same evaluator: see `markup/AGENTS.md` (*Math
+  expressions in numeric tag arguments*) and the clamping path in
+  `tool_options.py` (`_clamp_float` / `_clamp_int` / `_evaluate_option_bound`).
+- Pinned by `tests/test_expr_fields.py`, `tests/test_expression.py`,
+  `tests/test_tool_options_expressions.py`.
+
 ### Adding New Fields to the Schema
 
 1. **Add the field to the model(s)** in `schema.py`: type hints + a `description` (rendered
    as markdown in schema hovers and `JOB_SPEC.md` - backtick markup tags and multi-word field
    names, formulas in `$...$`; pinned by `tests/test_prose_markdown.py`, see
-   [`../../docs/AGENTS.md`](../../docs/AGENTS.md)). Cascade it in the validators
+   [`../../docs/AGENTS.md`](../../docs/AGENTS.md)). A **numeric** field is annotated
+   `ExprFloat` / `ExprInt` (or `Optional[ExprFloat]` / `list[ExprFloat]`) from
+   `expr_fields.py`, not `float` / `int`, so it accepts `5/16` like every other number -
+   see *Math Expressions in Numeric Fields*. Cascade it in the validators
    (explicit-`None` precedence) on every tier needed. **Plate parity:** the `PlateSpec`
    re-declaration comes from `_parity()` (upper-tier tail from `PLATE_PARITY_TAIL`) - never
    retype the "(schema parity; not applied at plate level)" clause. Multi-tier replacement

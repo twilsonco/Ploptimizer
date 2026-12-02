@@ -128,6 +128,51 @@
 
 ### Features
 
+* **generate:** every number in a job spec, in `job-config.json`, in a markup tag argument and in
+  `tool_options` accepts a **math expression**, so a spec can be written the way a shop talks:
+  `width: 5/16`, `margin: 1/4 + 1/8`, `<scale:3/2>`, `tool_options: {cutting_velocity: 3/4}`.
+
+  ```text
+  width: 5/16                    # 0.3125 in
+  margin: 1/4 + 1/8              # 0.375 in
+  hole_diameter: "sqrt(2)/2"     # 0.7071067811865476 in
+  count: 5/2                     # 3 copies — halves round away from zero
+  relief_engraving_cutters: ["1/8", 0.0625]   # fractions and literals mix freely
+  ```
+
+  - **Evaluated once, at validation** — every consumer downstream (cascade, typography, layout,
+    packing, relief, export, `report.json`) sees a plain `float`/`int`, so nothing downstream
+    knows an expression was typed and a spec written in decimals emits identical bytes
+  - **One language across the whole surface** — `plt_optimizer/core/expression.py` is the single
+    evaluator behind the schema fields (`generate/expr_fields.py`), the markup tag arguments
+    (`<scale:3/2>`, `<cb:3/256>`, `<space:1/4>`), and the `tool_options` values *and* their
+    configured `min`/`max` bounds
+  - **Arithmetic, constants, and a curated `math` allowlist**: `+ - * / // % **`, parentheses,
+    `pi`/`tau`/`e`/`phi`, radians (`sin`, `cos`, `atan2`, the hyperbolics), degrees (`sind`,
+    `cosd`, `tand`, …) and `sqrt`/`cbrt`/`pow`/`min`/`max`/`round`/`floor`/`ceil`/`log`/`hypot`/…
+    `%` is modulo, **not** percent, and `**` is right-associative (`2**3**2` is 512)
+  - **No `eval`, no names, no attributes** — a tokenizer plus an `ast` allowlist, stdlib-only, so
+    `__import__`, `open` and `x.__class__` are all just “unknown name” errors, and the module
+    stays importable on the Windows 7 / Python 3.8 path that markup lives on
+  - **Integers round halves away from zero** (`"5/2"` → `3`), because `count: 5/2` means three
+    copies and banker’s rounding would say two; a literal `count: 2.5` is still the validation
+    error it always was
+  - **A bad expression names its field and stops the run** —
+    `plates.0.width: "1/0" is not a valid math expression (division by zero)` — and a result is
+    always finite: division by zero, `sqrt(-1)`, overflow and `9**9**9` are errors, never an `inf`
+    reaching the geometry (or a CPU hang)
+  - **Editor schemas follow**: the generated `*.schema.json` advertise `type: ["number",
+    "string"]` for these fields and keep `minimum`/`maximum`, so the `$schema` hover on
+    `job-config.json` stops flagging a fraction
+  - **Determinism**: `+ - * /` are IEEE-exact, so a spec’s fractions resolve bit-identically on
+    the dev box and the plotter PC; `sqrt`/trig/`log` come from the platform `libm` and can differ
+    by ~1 ULP — authoring convenience, not a byte-for-byte pin
+  - Docs: `README.md`, `plt_optimizer/core/AGENTS.md`, `plt_optimizer/generate/AGENTS.md`,
+    `plt_optimizer/generate/markup/AGENTS.md`, the `running-and-troubleshooting` skill reference,
+    and a new `examples/job_specs/` showcase spec. Pins: `tests/test_expression.py`,
+    `tests/test_expr_fields.py`, `tests/test_markup_expressions.py`,
+    `tests/test_tool_options_expressions.py`
+
 * **generate:** every plate-proof **title names the stock** its sheet was proved on, in the same
   parentheses as the plate: `My Job (plate 2, wk(uv))`. A proof is the sheet a human signs, and the
   material is the fact an operator re-checks against the offcut in hand — the fact the file name

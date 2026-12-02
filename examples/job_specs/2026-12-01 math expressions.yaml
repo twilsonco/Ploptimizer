@@ -1,0 +1,54 @@
+# 2026-12-01
+# Math-expression showcase. Every number below is a fraction, a formula, or a
+# function call, and each one is evaluated exactly once - when the spec is
+# validated. The PDF proofs, generation_report/report.json and the emitted PLT
+# files all carry the plain decimal, so this changes how a spec READS, never
+# what it engraves: a spec written in decimals emits identical bytes.
+#
+# The language: + - * / // % ** and parentheses; the constants pi / tau / e /
+# phi; trig in RADIANS (sin, cos, tan, atan2, the hyperbolics) and in DEGREES
+# (sind, cosd, tand, asind, acosd, atan2d); and sqrt / cbrt / pow / min / max /
+# round / floor / ceil / trunc / abs / log / log2 / log10 / hypot / exp / fmod /
+# degrees / radians.
+#
+# Two spellings worth remembering:
+#   % is modulo, NOT percent       ->  write 50/100 for half, not 50%
+#   ** is right-associative        ->  2**3**2 is 512, not 64
+#
+# Integer fields round an expression to the nearest integer, halves away from
+# zero, so count: 5/2 is three copies (a literal count: 2.5 is still an error).
+# Values are inches, exactly as everywhere else in the spec - there is no unit
+# suffix. Expressions also work in job-config.json (including a tool option's
+# min/max bounds), in markup tag arguments, and in tool_options values.
+job:
+  name: Math Expressions
+  material: kw
+  width: 2**2              # 4.0in
+  height: 3 - 1/2          # 2.5in
+  text_height: 1/2 + 1/8   # 0.625in
+  line_spacing: "sin(pi/4)/2"   # 0.35355339059327373in
+  h_margin: 1/4            # 0.25in
+  count: 5/2               # 3 copies
+  font: dino
+  holes:
+    - location: corners
+      diameter: 1/16       # 0.0625in
+  content:
+    - text: "MATH"
+    # A markup tag argument is a NON-WHITESPACE run, so an expression inside a
+    # tag carries no spaces: <scale:3/4> is 0.75, while "<scale:3 / 4>" is not
+    # one argument (the open tag stays literal text and </scale> fails loud).
+    - text: "<scale:3/4>1/2 = 0.5</scale>"
+      text_height: 3/8     # 0.375in
+    - text: "sqrt(2) = 1.41421356"
+      text_height: "sqrt(2)/4"   # 0.3535533905932738in
+
+  # `plates:` nests INSIDE the job block (parse_yaml builds the spec from the
+  # 'job' root element), and a plate's numbers are fractions too.
+  plates:
+    - id: wk-12x8
+      width: 12            # the stock sheet
+      height: 8
+      h_margin: 1/4 + 1/8  # 0.375in
+      left_clearance: 3/32 # 0.09375in
+      top_clearance: 3/32
