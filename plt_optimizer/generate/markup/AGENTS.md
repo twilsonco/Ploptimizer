@@ -459,6 +459,42 @@ precedent). No tag args ship: the parser's reserved `name:args` form keeps
   (`tests/test_layout_report.py`), and the `bold_boldness_multiplier`
   job-config key tests (`tests/test_job_config.py`).
 
+### Math expressions in numeric tag arguments
+
+Every numeric tag argument (`<scale:N>`, `<sup:N>`/`<sub:N>`/`<c:D>`, `<cb:D>`,
+`<space:X>`) is evaluated by `plt_optimizer/core/expression.py`
+(`evaluate_expression` -- the same evaluator the job-spec and `job-config.json`
+numeric fields use, so the two input surfaces speak one math language). The
+five parsers call it through one helper, `_evaluate_number_arg(arg, label,
+example)`; the only code change at each site is `float(arg)` -> that helper.
+
+- **Bounds are checked on the evaluated value.** The `MIN_*`/`MAX_*` range
+  checks stay exactly where they were and see a number, never text: a
+  `MarkupError` for `<scale:4+1/2>` is an out-of-range scale, not a parse
+  failure.
+- **A tag argument is a non-whitespace run** (the `\S*` argument body, the
+  `\S*` rule below), so an expression must be written **without spaces**:
+  `<scale:3/2>` is one argument, `<scale:3 / 2>` is not -- the open tag stays
+  literal text, and its closing tag then raises "no matching open tag" (the
+  fail-loud contract, not a silent 1.0).
+- **The evaluator imports no pipeline module** (stdlib only, Python 3.8 safe),
+  so this package's Windows 7 / Python 3.8 import-safe, pipeline-free contract
+  is intact -- the same reason the font catalog stays injected via
+  `font_resolver`.
+- **Serialization stays canonical decimal.** `serialize_runs` re-emits the
+  evaluated value through the existing `"%g"` formatters, so `<scale:3/2>`
+  serializes as `<scale:1.5>`; the `optimize_line_content` reflow round-trip is
+  stable (`<scale:1.5>` -> `<scale:1.5>`) and markup is **not** byte-preserving
+  for expression arguments.
+- **A bad expression is `MarkupError` -> CLI non-zero**, in the historic voice
+  (`... is not a number or math expression: <reason> (expected e.g.
+  <scale:1.2> or <scale:3/2>)`), so `<scale:abc>`, `<scale:>`, `<scale:1/0>`,
+  `<scale:9**9**9>`, `<scale:sqrt(-1)>` and `<scale:open('/etc/passwd')>` all
+  fail loud like an unclosed tag.
+- Unit tests: `tests/test_markup_expressions.py` (value reaches the `Style`
+  field, bounds-on-the-value, the tokenizer space rule, canonical
+  re-serialization).
+
 ### Inline Text Scaling (`<scale:N>`)
 
 `<scale:N>...</scale>` is the fourth shipped markup tag and the **first tag

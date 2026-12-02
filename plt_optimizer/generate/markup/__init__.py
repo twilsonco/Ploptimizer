@@ -112,6 +112,12 @@ import re
 from dataclasses import dataclass, replace
 from typing import Callable, Dict, List, Optional, Pattern, Sequence, Tuple
 
+# The math-expression evaluator is a stdlib-only leaf of core/ (it imports no
+# pipeline module and no third-party package), so importing it leaves this
+# package's Windows 7 / Python 3.8 import-safe, pipeline-free contract intact
+# -- the same reason the font catalog stays injected via ``font_resolver``.
+from plt_optimizer.core.expression import ExpressionError, evaluate_expression
+
 __all__ = [
     "MAX_BUFFER_ARG",
     "MAX_SPACE_ARG",
@@ -451,6 +457,35 @@ def dynamic_space_fraction(style: Style) -> Optional[float]:
     return None if style.dynamic_space == UNSET_SPACE_FRACTION else style.dynamic_space
 
 
+def _evaluate_number_arg(arg: str, label: str, example: str) -> float:
+    """Evaluate a numeric tag argument: a plain number or a math expression.
+
+    Tag arguments are tokenized as a non-whitespace run, so an expression must
+    be written without spaces (``<scale:3/2>``, ``<cb:1/64``); ``1/4 + 1/8``
+    inside a tag is three tokens, not one argument.
+
+    Args:
+        arg: The raw ``name:args`` argument text.
+        label: Tag name quoted in the error message (``"scale"``,
+            ``"cutter buffer"``, ...).
+        example: Canonical arguments quoted in the error message.
+
+    Returns:
+        The evaluated value (a literal number evaluates to itself).
+
+    Raises:
+        MarkupError: If the text is neither a number nor a valid math
+            expression (fail-loud, like an unclosed tag).
+    """
+    try:
+        return evaluate_expression(arg)
+    except ExpressionError as exc:
+        raise MarkupError(
+            f"{label} tag argument {arg!r} is not a number or math expression: "
+            f"{exc} (expected e.g. {example})."
+        ) from None
+
+
 def _parse_scale_arg(arg: str) -> float:
     """Parse and validate a ``<scale:N>`` argument.
 
@@ -461,16 +496,11 @@ def _parse_scale_arg(arg: str) -> float:
         The scale factor.
 
     Raises:
-        MarkupError: If the argument is not a float in
+        MarkupError: If the argument is not a number or math expression in
             ``[MIN_SCALE_ARG, MAX_SCALE_ARG]`` (fail-loud, like an
             unclosed tag).
     """
-    try:
-        scale = float(arg)
-    except ValueError:
-        raise MarkupError(
-            f"scale tag argument {arg!r} is not a number (expected e.g. <scale:0.5>)."
-        ) from None
+    scale = _evaluate_number_arg(arg, "scale", "<scale:1.2> or <scale:3/2>")
     if not MIN_SCALE_ARG <= scale <= MAX_SCALE_ARG:
         raise MarkupError(
             f"scale tag argument {arg!r} is outside the supported range "
@@ -496,18 +526,13 @@ def _parse_shift_arg(arg: str) -> Optional[float]:
         cascading ``supersubscript_downscale``).
 
     Raises:
-        MarkupError: If the argument is not a float in
+        MarkupError: If the argument is not a number or math expression in
             ``[MIN_SHIFT_ARG, MAX_SHIFT_ARG]`` (fail-loud, like an
             unclosed tag).
     """
     if not arg:
         return None
-    try:
-        shift = float(arg)
-    except ValueError:
-        raise MarkupError(
-            f"sup/sub tag argument {arg!r} is not a number (expected e.g. <sup:0.3>)."
-        ) from None
+    shift = _evaluate_number_arg(arg, "sup/sub", "<sup:0.3> or <sup:1/4>")
     if not MIN_SHIFT_ARG <= shift <= MAX_SHIFT_ARG:
         raise MarkupError(
             f"sup/sub tag argument {arg!r} is outside the supported range "
@@ -582,16 +607,11 @@ def _parse_cutter_arg(arg: str) -> float:
         The cutter diameter in inches.
 
     Raises:
-        MarkupError: If the argument is not a float in
+        MarkupError: If the argument is not a number or math expression in
             ``(MIN_CUTTER_ARG, MAX_CUTTER_ARG]`` (fail-loud, like an
             unclosed tag).
     """
-    try:
-        cutter = float(arg)
-    except ValueError:
-        raise MarkupError(
-            f"cutter tag argument {arg!r} is not a number (expected e.g. <c:0.06>)."
-        ) from None
+    cutter = _evaluate_number_arg(arg, "cutter", "<c:0.06> or <c:1/16>")
     if not MIN_CUTTER_ARG < cutter <= MAX_CUTTER_ARG:
         raise MarkupError(
             f"cutter tag argument {arg!r} is outside the supported range "
@@ -622,16 +642,11 @@ def _parse_cutter_buffer_arg(arg: str) -> float:
         The kerf buffer in inches.
 
     Raises:
-        MarkupError: If the argument is not a float in
+        MarkupError: If the argument is not a number or math expression in
             ``[MIN_BUFFER_ARG, MAX_BUFFER_ARG]`` (fail-loud, like an
             unclosed tag).
     """
-    try:
-        buffer = float(arg)
-    except ValueError:
-        raise MarkupError(
-            f"cutter buffer tag argument {arg!r} is not a number (expected e.g. <cb:0.015>)."
-        ) from None
+    buffer = _evaluate_number_arg(arg, "cutter buffer", "<cb:0.015> or <cb:3/256>")
     if not MIN_BUFFER_ARG <= buffer <= MAX_BUFFER_ARG:
         raise MarkupError(
             f"cutter buffer tag argument {arg!r} is outside the supported range"
@@ -668,7 +683,7 @@ def _parse_dynamic_space_arg(arg: str) -> float:
         :data:`UNSET_SPACE_FRACTION`, which no argument can spell).
 
     Raises:
-        MarkupError: If the argument is not a number in
+        MarkupError: If the argument is not a number or math expression in
             ``[0.0, MAX_SPACE_ARG]`` (fail-loud, like an unclosed tag).
     """
     # The bare form carries the canonical width, NOT the unmarked sentinel:
@@ -680,13 +695,11 @@ def _parse_dynamic_space_arg(arg: str) -> float:
 
 def _parse_space_fraction(arg: str) -> float:
     """Parse the numeric part of a ``<space:X>`` argument (bounds checked)."""
-    try:
-        fraction = float(arg)
-    except ValueError:
-        raise MarkupError(
-            f"space tag argument {arg!r} is not a number (expected e.g. "
-            "<space:2> for a gap of at least two spaces)."
-        ) from None
+    fraction = _evaluate_number_arg(
+        arg,
+        "space",
+        "<space:2> for a gap of at least two spaces, or <space:3/2>",
+    )
     if not MIN_SPACE_ARG <= fraction <= MAX_SPACE_ARG:
         raise MarkupError(
             f"space tag argument {arg!r} is outside the supported range "
