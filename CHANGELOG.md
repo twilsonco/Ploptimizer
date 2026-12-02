@@ -73,6 +73,32 @@
 
 ### Fixed
 
+* **optimization:** the generated plate is now byte-reproducible from the same input spec.
+  Simulated annealing and the genetic strategy drew from the **unseeded global `random`**, so on
+  every job where a stochastic strategy won the benchmark - the common case on round tags - the
+  winning tour and therefore the emitted stroke order changed from run to run: the same spec, run
+  twice, engraved the same set of strokes in a different sequence. Both strategies now draw from a
+  per-instance `random.Random` that `optimize()` reseeds from `stable_strategy_seed`, a `blake2b`
+  digest of the strategy name, the layer's block geometry, and the run's terminals - a digest
+  because builtin string `hash()` is salted per process, and geometry-derived (not a constant) so a
+  job keeps its tuned tour and two layers on one job keep distinct search trajectories. Each spawn
+  worker recomputes the seed from the blocks it receives, so output is independent of worker
+  identity, worker count, and job order; a constructor `seed=` overrides. Reseeding happens per
+  `optimize()` call, which is what keeps the watch daemon's long-lived process from leaking one
+  job's stream into the next.
+  - **The plate layout was never the defect**: `*_bh_*.plt` stroke *sets* were identical run to run,
+    only their order moved, and the layout/packing layer was already pinned deterministic. The
+    suspect site named when this was filed (`collision/avoidance_phase.py` / `hole_placements`) does
+    not exist in the repo
+  - **Residual, documented**: a strategy that exceeds `job_timeout` drops out of the benchmark set,
+    so under machine load the winner - and the bytes - can change. It logs
+    `Strategy <name> timed out after Ns and was aborted` at WARNING, so the contract is
+    *deterministic given a completed benchmark set*
+  - Pins: `tests/test_optimizer_determinism.py` (in-process reproducibility, seed derivation stable
+    across `PYTHONHASHSEED` in fresh interpreters, the `seed=` override, no strategy touches the
+    `random` globals), `tests/test_generate_determinism.py` (one spec, three fresh processes →
+    byte-identical `*.plt`), `tests/test_ensemble_selection.py` (tie order)
+
 * **generate:** a file engraved at a declared speed is billed at THAT speed in
   `usage.time`. A content line (or label) with its own `tool_options` is written to a
   text file of its own, and the estimate timed EVERY text file of the plate at the

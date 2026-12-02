@@ -11,21 +11,22 @@ whole ``generate`` pipeline instead: ``tests_deps/expr_twin_expression_spec.yaml
 (shop-floor fractions) and ``tests_deps/expr_twin_decimal_spec.yaml`` (the same
 job in plain decimals) must engrave the same label.
 
-Why the comparison is split in two
-----------------------------------
-Measured on 2026-12-01 across 10 fresh, unpinned-``PYTHONHASHSEED`` processes,
-four ``generate`` calls each: the per-cutter ``*_txt_`` files are byte-identical
-for a given spec, so the twin claim is asserted as byte identity there. The
-plate borders/holes file (``*_bh_*.plt``) is NOT byte-stable run to run: the same
-spec, twice in one process, lands the label at 5.09in once and 4.70in the next,
-so its bytes differ while its geometry does not. Comparing that file's bytes
-would be a permanently flaky test, and pinning the seed does not help -- the
-variation is per call, not per process. So ``*_bh_`` is compared with a
-translation-invariant signature (every stroke reduced to segment deltas and
-arc radii relative to its own start point), which pins exactly what the
-expressions feed -- hole diameter, hole count, border size -- and ignores where
-the packer put the label. ``test_text_path_is_self_consistent`` guards the
-premise that the ``*_txt_`` byte comparison rests on.
+Why every artifact is compared byte for byte
+-------------------------------------------
+Every PLT this pipeline emits is byte-pinned, for both twins and across repeated
+runs of one spec. That used to be impossible: measured on 2026-12-01, the plate
+borders/holes file changed bytes between two calls of one spec, so geometry had
+to be compared with a translation-invariant signature. The cause was the
+unseeded stochastic TSP strategies, fixed on 2026-12-02 (see ``docs/DONE.md`` and
+``tests/test_generate_determinism.py``); the signature machinery is gone with it.
+
+The only run-volatile content left is identity: auto label ids are ``uuid4`` per
+call, so the report's ``label_id`` / ``spec_id`` keys, the ``placements`` lists
+derived from them, and the absolute output ``path`` of each measured file are
+stripped before the report is compared (``_VOLATILE_USAGE_KEYS``). Everything
+else -- including the measured ``distance`` / ``time`` / ``travels`` families --
+must agree, and does (measured 2026-12-02 after the fix: 5 of 333 usage leaves
+differ, all five of them the identity/path keys stripped below).
 """
 
 from __future__ import annotations
@@ -33,7 +34,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -43,7 +43,6 @@ import yaml
 
 from plt_optimizer.cli.generate import run as generate_run
 from plt_optimizer.core.expression import coerce_number, evaluate_expression
-from plt_optimizer.core.parser import PLTParser
 from plt_optimizer.generate.schema import JobSpec
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -142,43 +141,6 @@ def _normalize_markup(text: str) -> str:
     return _NUMERIC_TAG.sub(replace, text)
 
 
-def _stroke_signature(path: object) -> _Shape:
-    """Translation-invariant shape of one stroke path.
-
-    Each segment becomes deltas from its own start point (plus arc radius,
-    center offset and sweep), so moving a label across the plate cannot change
-    the signature while a different hole diameter, hole count, border size, or
-    point count can.
-    """
-    signature: List[Tuple[object, ...]] = []
-    for segment in path.segments:  # type: ignore[attr-defined]
-        start = segment.start
-        entry: Tuple[object, ...] = (
-            type(segment).__name__,
-            bool(segment.is_cutting),
-            round(segment.end.x - start.x, 6),
-            round(segment.end.y - start.y, 6),
-        )
-        center = getattr(segment, "center", None)
-        if center is not None:
-            entry += (
-                round(center.x - start.x, 6),
-                round(center.y - start.y, 6),
-                round(segment.radius, 6),
-                round(segment.sweep_angle, 6),
-            )
-        signature.append(entry)
-    return tuple(signature)
-
-
-_Shape = Tuple[Tuple[object, ...], ...]
-
-
-def _shape_multiset(plt_path: Path) -> Counter[_Shape]:
-    document = PLTParser().parse_file(plt_path)
-    return Counter(_stroke_signature(path) for path in document.stroke_paths)
-
-
 class TestTwinFixturePair:
     """The pair must stay a twin: same job, two spellings, field for field."""
 
@@ -226,16 +188,25 @@ class TestTwinFixturePair:
 
 
 # Per-run identity: auto label ids are ``uuid4`` per call, so the ``by_label``
-# breakdowns re-key every run while the counts under them stay put.
-_VOLATILE_USAGE_KEYS = frozenset({"label_id", "spec_id"})
+# breakdowns re-key every run, ``time.by_spec[].placements`` lists those ids, and
+# ``distance.files[].path`` is the absolute path of the run's output directory.
+# None of the four says anything about the job, so all four are stripped.
+_VOLATILE_USAGE_KEYS = frozenset({"label_id", "spec_id", "placements", "path"})
 
-# Measured 2026-12-01 on the twin pair: 21 of 349 usage leaves differ, and all
-# 21 are under ``distance`` / ``time`` / ``travels``. Those are measured from the
-# emitted files *and* attributed to slots, so they move with the label's
-# placement (``by_class.unattributed`` included) -- the same per-call placement
-# variation that makes the borders/holes PLT byte-unstable. The families below
-# are counts and areas: what the expressions actually feed.
-_USAGE_TWIN_KEYS = ("labels", "characters", "holes", "material", "weight")
+# Every top-level family of the usage block. Measured 2026-12-02 (after the
+# determinism fix), the twins agree on all of them -- including ``distance``,
+# ``time`` and ``travels``, the families derived from the emitted toolpath. Before
+# the fix those three carried 21 of 349 leaves that moved with the run.
+_USAGE_TWIN_KEYS = (
+    "labels",
+    "characters",
+    "holes",
+    "material",
+    "weight",
+    "distance",
+    "time",
+    "layout",
+)
 
 
 def _stable_usage(usage: object) -> object:
@@ -267,26 +238,35 @@ class TestTwinOutput:
         for name, data in expr.txt_files().items():
             assert data == decimal.txt_files()[name], f"{name} differs"
 
-    def test_bh_file_exists_for_both_twins(self, twin: Tuple[_Run, _Run]) -> None:
+    def test_bh_file_is_byte_identical(self, twin: Tuple[_Run, _Run]) -> None:
+        """Diameter 1/16 == 0.0625, 3 copies, same borders -- bytes, not shapes.
+
+        Borders, holes, and the label's position on the plate are all pinned by
+        the file's bytes. This is the assertion that used to be impossible: the
+        borders/holes file was byte-unstable run to run while the stochastic TSP
+        strategies were unseeded (``docs/DONE.md``), which made it the canary for
+        any loss of determinism.
+        """
         expr, decimal = twin
         expr_bh = expr.path("_bh_")
         decimal_bh = decimal.path("_bh_")
         assert expr_bh.name == decimal_bh.name
+        assert expr_bh.read_bytes() == decimal_bh.read_bytes()
 
-    def test_hole_and_border_geometry_matches_ignoring_placement(
-        self, twin: Tuple[_Run, _Run]
+    def test_all_plts_are_byte_identical_between_self_runs(
+        self, expr_twice: Tuple[_Run, _Run]
     ) -> None:
-        """Diameter 1/16 == 0.0625, 3 copies, same borders -- position aside.
+        """One spec, generated twice in one process, emits identical bytes.
 
-        The borders/holes file is the one artifact whose absolute placement
-        varies per call (see this module's docstring), so geometry is compared
-        as a translation-invariant multiset of stroke shapes.
+        The in-process half of the determinism contract (the subprocess half is
+        ``tests/test_generate_determinism.py``). Comparing the whole ``plt/`` set
+        rather than only ``*_txt_`` catches a regression in the plate files, whose
+        instability was the original symptom.
         """
-        expr, decimal = twin
-        expr_shapes = _shape_multiset(expr.path("_bh_"))
-        decimal_shapes = _shape_multiset(decimal.path("_bh_"))
-        assert sum(expr_shapes.values()) == sum(decimal_shapes.values())
-        assert expr_shapes == decimal_shapes
+        first, second = expr_twice
+        assert set(first.files) == set(second.files)
+        for name, data in first.files.items():
+            assert data == second.files[name], f"{name} is not deterministic"
 
     def test_engraver_commands_carry_the_evaluated_values(self, twin: Tuple[_Run, _Run]) -> None:
         """The tool_options seam, end to end: VS0.75 / ZO75 in both spellings.
@@ -307,7 +287,7 @@ class TestTwinOutput:
             assert "ZO124,75;" in header, f"{label} twin lost the evaluated dwell time"
 
     def test_usage_totals_match(self, twin: Tuple[_Run, _Run]) -> None:
-        """Counts and areas agree; placement-derived distance/time is excluded."""
+        """Counts, areas, distances, and times agree between the twins."""
         expr, decimal = twin
         assert expr.report.get("usage") is not None
         expr_usage = _stable_usage(expr.report["usage"])
@@ -335,9 +315,9 @@ class TestSelfConsistency:
     def test_text_path_is_self_consistent(self, expr_twice: Tuple[_Run, _Run]) -> None:
         """The same spec, twice in one process, draws the same text strokes.
 
-        If this ever fails, the ``*_txt_`` byte identity asserted above stops
-        meaning anything and the comparison has to move to the translation-
-        invariant signature used for the borders/holes file.
+        Kept separate from ``test_all_plts_are_byte_identical_between_self_runs``
+        because it is the narrower claim: if the full-set test fails on a plate
+        file, this one says whether the engraved text itself is still stable.
         """
         first, second = expr_twice
         assert first.txt_files() == second.txt_files()

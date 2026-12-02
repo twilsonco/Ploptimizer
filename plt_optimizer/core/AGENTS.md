@@ -118,9 +118,28 @@ the `benchmark` tool, and the generate pipeline's plate-space optimization
   never `execution_time_seconds`) drives `_select_best_result` and the
   displayed table, so exact-distance ties resolve identically regardless of
   `as_completed` arrival order (the identical-input-identical-output
-  invariant). Known open gap: SA/GA use the unseeded global `random`, so a
-  stochastic winner's tour varies run to run (deterministic seeding is a
-  tracked follow-up).
+  invariant).
+- **Stochastic strategies are seeded from their input:** SA/GA draw from
+  `self._rng` (a `random.Random` built by `_reseed_for_run` from
+  `stable_strategy_seed(name, blocks, initial_position, end_point)` — a
+  `blake2b` digest of the layer geometry and terminals) and **never** from the
+  `random` module globals; the constructor `seed=` kwarg overrides the derived
+  value. Reseeding happens at the top of every `optimize()` — the ensemble keeps
+  shared module-level strategy instances and the watch daemon runs one process
+  across many jobs, so a per-instance seed would leak one job's stream into the
+  next. A digest (not `hash()`): builtin string hashing is salted per process.
+  Spawn workers recompute the seed from the blocks they receive, so output is
+  independent of worker identity, count, and job order. Contract: a new
+  stochastic strategy takes the same shape (`self._rng` + `_reseed_for_run` at
+  `optimize()` entry). Residual: a strategy that exceeds `job_timeout` is
+  dropped from the benchmark set, so under machine load the winner — and
+  therefore the emitted bytes — can change; that case logs
+  `Strategy <name> timed out after Ns and was aborted` at WARNING, so the
+  contract is "deterministic given a completed benchmark set". Pinned by
+  `tests/test_optimizer_determinism.py` (in-process reproducibility, seed
+  derivation across `PYTHONHASHSEED` values in fresh interpreters) and
+  `tests/test_generate_determinism.py` (one spec, three fresh processes →
+  byte-identical `*.plt`).
 - **Cheapest-insertion is incremental (O(n^2), bit-identical):**
   `InsertionHeuristicStrategy.optimize` caches one insertion-cost row per
   unvisited block and, after each insertion at position `p`, recomputes only

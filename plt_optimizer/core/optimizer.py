@@ -4,12 +4,25 @@ This module implements the Strategy Pattern to allow seamless switching between
 different routing algorithms. The optimizer operates on MacroBlock objects,
 determining both the optimal traversal sequence and whether each block should
 be traversed forward or in reverse.
+
+Determinism (root ``AGENTS.md`` section 4: identical input must engrave
+identical output): the stochastic strategies (:class:`SimulatedAnnealingStrategy`,
+:class:`GeneticAlgorithmStrategy`) draw from a per-instance
+:class:`random.Random` that :meth:`optimize` reseeds from
+:func:`stable_strategy_seed` -- a digest of the strategy name, the layer's block
+geometry, and the run's terminals. They must never touch the ``random`` module
+globals: an unseeded global stream made every call a new tour, which flipped the
+ensemble winner and reordered the strokes of the emitted PLT run to run. Pinned
+by ``tests/test_optimizer_determinism.py`` and
+``tests/test_generate_determinism.py``.
 """
 
 from __future__ import annotations
 
+import hashlib
 import math
 import multiprocessing
+import random
 import sys
 import time
 from abc import ABC, abstractmethod
@@ -24,7 +37,7 @@ from concurrent.futures import (
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from multiprocessing.context import BaseContext
-from typing import Dict, List, Optional, Set, Tuple, Type
+from typing import Dict, List, Optional, Sequence, Set, Tuple, Type
 
 from plt_optimizer.core.chunker import MacroBlock
 from plt_optimizer.utils.logging import get_text_logger
@@ -108,6 +121,59 @@ def _is_pool_broken_error(error: BaseException) -> bool:
     if isinstance(error, BrokenProcessPool):
         return True
     return "process pool was terminated abruptly" in str(error)
+
+
+def stable_strategy_seed(
+    strategy_name: str,
+    blocks: Sequence[MacroBlock],
+    initial_position: Optional[Tuple[float, float]] = None,
+    end_point: Optional[Tuple[float, float]] = None,
+) -> int:
+    """Return the deterministic random seed for one stochastic strategy run.
+
+    The seed is a pure function of the work: the strategy's name, the layer's
+    block geometry (id, entrance, exit) in chronological order, and the run's
+    start/end terminals. Two runs of the same layer therefore explore the same
+    neighbourhoods and converge on the same tour, which is what makes the emitted
+    toolpath byte-reproducible across processes, machines, and the ensemble's
+    spawned workers (each worker recomputes the seed from the blocks it
+    reconstructs, so it never depends on worker identity, count, or job order).
+
+    Why a digest and not :func:`hash`: builtin string hashing is salted per
+    process, so a ``hash``-derived seed would change run to run -- the very defect
+    this function removes. ``repr`` of the coordinates is exact and round-trips,
+    and ``blake2b`` (Python 3.6+, so Windows 7 / Python 3.8 safe) keeps the seed
+    independent of the platform's float formatting.
+
+    Args:
+        strategy_name: The strategy's ``name``; keeps two strategies on one layer
+            from sharing a search trajectory.
+        blocks: The layer to optimize, in chronological order. May be empty.
+        initial_position: Fixed start terminal, or ``None`` when the strategy
+            derives its own candidates. ``None`` and ``(0.0, 0.0)`` differ.
+        end_point: Fixed end terminal, or ``None``.
+
+    Returns:
+        A 64-bit non-negative integer suitable for :meth:`random.Random.seed`.
+    """
+    digest = hashlib.blake2b(digest_size=8)
+    digest.update(strategy_name.encode("utf-8"))
+    digest.update(b"\x00")
+    digest.update(f"{len(blocks)}\x00".encode("ascii"))
+    for block in blocks:
+        digest.update(
+            (
+                f"{block.block_id}:{block.entrance.x!r},{block.entrance.y!r},"
+                f"{block.exit.x!r},{block.exit.y!r};"
+            ).encode("ascii")
+        )
+    digest.update(b"\x00")
+    for terminal in (initial_position, end_point):
+        if terminal is None:
+            digest.update(b"None;")
+        else:
+            digest.update(f"{terminal[0]!r},{terminal[1]!r};".encode("ascii"))
+    return int.from_bytes(digest.digest(), "big")
 
 
 class OptimizationError(Exception):
@@ -273,13 +339,49 @@ class OptimizationStrategy(ABC):
             terminal argument in its optimization. Strategies that accept but
             ignore ``end_point`` leave this as False so callers (e.g. the
             parallel ensemble) avoid re-running them once per end candidate.
+        _rng: Random source for stochastic strategies. Determinism contract: a
+            stochastic strategy draws from this instance and NEVER from the
+            ``random`` module globals, and :meth:`optimize` reseeds it at entry
+            from :func:`stable_strategy_seed` so identical input engraves an
+            identical toolpath (reseeding per call is what makes a reused
+            instance -- the ensemble keeps shared module-level ones -- independent
+            of the calls that came before it).
     """
 
     supports_end_point: bool = False
 
     def __init__(self) -> None:
-        """Initialize the optimization strategy."""
+        """Initialize the optimization strategy with a deterministic RNG."""
         self._logger = get_text_logger()
+        # Seed 0: an instance that never reseeds (a deterministic strategy, or a
+        # unit test calling a helper directly) still has a stable stream.
+        self._rng = random.Random(0)
+        # Explicit seed override for stochastic strategies (constructor knob);
+        # ``None`` means "derive it from the layer", see _reseed_for_run.
+        self._seed: Optional[int] = None
+
+    def _reseed_for_run(
+        self,
+        blocks: List[MacroBlock],
+        initial_position: Optional[Tuple[float, float]] = None,
+        end_point: Optional[Tuple[float, float]] = None,
+    ) -> None:
+        """Rebuild :attr:`_rng` for one ``optimize`` call (determinism contract).
+
+        Stochastic strategies call this at the top of every :meth:`optimize`: the
+        stream is then a pure function of the layer and terminals, so identical
+        input yields an identical tour and identical PLT bytes. An explicit
+        ``seed`` (constructor) wins over the derived value.
+
+        Args:
+            blocks: The layer being optimized.
+            initial_position: Fixed start terminal for this run, if any.
+            end_point: Fixed end terminal for this run, if any.
+        """
+        seed = self._seed
+        if seed is None:
+            seed = stable_strategy_seed(self.name, blocks, initial_position, end_point)
+        self._rng = random.Random(seed)
 
     @property
     @abstractmethod
@@ -2486,6 +2588,7 @@ class SimulatedAnnealingStrategy(OptimizationStrategy):
         cooling_rate: float = DEFAULT_COOLING_RATE,
         iterations_per_temp: int = DEFAULT_ITERATIONS_PER_TEMP,
         min_temperature: float = DEFAULT_MIN_TEMPERATURE,
+        seed: Optional[int] = None,
     ) -> None:
         """Initialize the Simulated Annealing strategy.
 
@@ -2494,12 +2597,16 @@ class SimulatedAnnealingStrategy(OptimizationStrategy):
             cooling_rate: Temperature multiplier per level (0 < rate < 1). Default 0.9995.
             iterations_per_temp: Iterations at each temperature level. Default 50.
             min_temperature: Stopping criterion temperature. Default 1e-8.
+            seed: Explicit random seed. ``None`` (the default) derives one from the
+                layer itself via :func:`stable_strategy_seed`, which is what keeps
+                shop output reproducible; pass a number to re-roll a tour by hand.
         """
         super().__init__()
         self._initial_temperature = initial_temperature
         self._cooling_rate = cooling_rate
         self._iterations_per_temp = iterations_per_temp
         self._min_temperature = min_temperature
+        self._seed = seed
 
     DEFAULT_N_CANDIDATES: int = 2
 
@@ -2529,6 +2636,9 @@ class SimulatedAnnealingStrategy(OptimizationStrategy):
         Returns:
             OptimizationResult with optimized traversal order.
         """
+        # Reseed from the work itself, every call: identical input -> identical
+        # tour (and therefore identical PLT bytes). See stable_strategy_seed.
+        self._reseed_for_run(blocks, initial_position, end_point)
         self._logger.info(f"Running {self.name} on {len(blocks)} blocks")
 
         if not blocks:
@@ -2538,9 +2648,6 @@ class SimulatedAnnealingStrategy(OptimizationStrategy):
                 total_travel_distance=0.0,
                 initial_position=None,
             )
-
-        start_pos: Tuple[float, float]
-        candidates: List[Tuple[tuple[float, float], int, bool, float]]
 
         if initial_position is not None:
             start_pos = initial_position
@@ -2735,20 +2842,18 @@ class SimulatedAnnealingStrategy(OptimizationStrategy):
         Returns:
             New traverse order as a neighbor of the input.
         """
-        import random
-
         new_tour = list(tour)
 
         if len(new_tour) < 2:
             return new_tour
 
-        if random.random() < 0.7:
-            i = random.randint(0, len(new_tour) - 1)
-            j = random.randint(i + 1, len(new_tour))
+        if self._rng.random() < 0.7:
+            i = self._rng.randint(0, len(new_tour) - 1)
+            j = self._rng.randint(i + 1, len(new_tour))
             new_tour[i:j] = reversed(new_tour[i:j])
         else:
-            idx1 = random.randint(0, len(new_tour) - 1)
-            idx2 = random.randint(0, len(new_tour) - 1)
+            idx1 = self._rng.randint(0, len(new_tour) - 1)
+            idx2 = self._rng.randint(0, len(new_tour) - 1)
             if idx1 != idx2:
                 new_tour[idx1], new_tour[idx2] = new_tour[idx2], new_tour[idx1]
 
@@ -2767,12 +2872,10 @@ class SimulatedAnnealingStrategy(OptimizationStrategy):
         Returns:
             True if the worse solution should be accepted, False otherwise.
         """
-        import random
-
         if temperature <= 0:
             return False
         probability = math.exp(-delta / temperature)
-        return random.random() < probability
+        return self._rng.random() < probability
 
     def _optimize_single_block(
         self,
@@ -2857,6 +2960,7 @@ class GeneticAlgorithmStrategy(OptimizationStrategy):
         mutation_rate: float = DEFAULT_MUTATION_RATE,
         tournament_size: int = DEFAULT_TOURNAMENT_SIZE,
         elitism_count: int = DEFAULT_ELITISM_COUNT,
+        seed: Optional[int] = None,
     ) -> None:
         """Initialize the Genetic Algorithm strategy.
 
@@ -2866,6 +2970,9 @@ class GeneticAlgorithmStrategy(OptimizationStrategy):
             mutation_rate: Probability of mutation per offspring. Default 0.15.
             tournament_size: Number of individuals in tournament selection. Default 3.
             elitism_count: Number of top individuals preserved each generation. Default 2.
+            seed: Explicit random seed. ``None`` (the default) derives one from the
+                layer itself via :func:`stable_strategy_seed`, which is what keeps
+                shop output reproducible; pass a number to re-roll a tour by hand.
         """
         super().__init__()
         self._population_size = population_size
@@ -2873,6 +2980,7 @@ class GeneticAlgorithmStrategy(OptimizationStrategy):
         self._mutation_rate = mutation_rate
         self._tournament_size = tournament_size
         self._elitism_count = elitism_count
+        self._seed = seed
 
     DEFAULT_N_CANDIDATES: int = 2
 
@@ -2902,6 +3010,9 @@ class GeneticAlgorithmStrategy(OptimizationStrategy):
         Returns:
             OptimizationResult with optimized traversal order.
         """
+        # Reseed from the work itself, every call: identical input -> identical
+        # tour (and therefore identical PLT bytes). See stable_strategy_seed.
+        self._reseed_for_run(blocks, initial_position, end_point)
         self._logger.info(f"Running {self.name} on {len(blocks)} blocks")
 
         if not blocks:
@@ -3046,8 +3157,6 @@ class GeneticAlgorithmStrategy(OptimizationStrategy):
         Returns:
             List of chromosomes (tours with direction encoding).
         """
-        import random
-
         population: List[list[int]] = []
 
         greedy_tour = self._greedy_initial_tour(blocks, start_pos)
@@ -3056,7 +3165,7 @@ class GeneticAlgorithmStrategy(OptimizationStrategy):
 
         for _ in range(self._population_size - 1):
             block_indices = list(range(len(blocks)))
-            random.shuffle(block_indices)
+            self._rng.shuffle(block_indices)
 
             chromosome: List[int] = []
             current_pos = start_pos
@@ -3143,12 +3252,10 @@ class GeneticAlgorithmStrategy(OptimizationStrategy):
         Returns:
             Selected chromosome for crossover.
         """
-        import random
-
         if not population:
             return []
 
-        tournament_indices = random.sample(
+        tournament_indices = self._rng.sample(
             range(len(population)), min(self._tournament_size, len(population))
         )
 
@@ -3176,14 +3283,12 @@ class GeneticAlgorithmStrategy(OptimizationStrategy):
         Returns:
             Offspring chromosome with unique block indices.
         """
-        import random
-
         n = len(parent1)
         if n < 2:
             return list(parent1)
 
-        start = random.randint(0, n - 1)
-        end = random.randint(start + 1, n)
+        start = self._rng.randint(0, n - 1)
+        end = self._rng.randint(start + 1, n)
 
         # Collect all block indices in the segment from parent1
         segment_set: Set[int] = set()
@@ -3201,6 +3306,12 @@ class GeneticAlgorithmStrategy(OptimizationStrategy):
                 offspring.append(parent1[i])
             else:
                 # Find next gene from parent2 not in segment_set
+                #
+                # Bound up front for the while-else fallback below. The loop body
+                # reassigns the same value on its first iteration, so this changes
+                # no reachable behaviour; it only removes a static-analysis path
+                # where the fallback appends an unbound name.
+                gene = parent2[parent2_pos]
                 attempts = 0
                 while attempts < n:
                     gene = parent2[parent2_pos]
@@ -3237,23 +3348,21 @@ class GeneticAlgorithmStrategy(OptimizationStrategy):
         Returns:
             Mutated chromosome.
         """
-        import random
-
         if not chromosome or len(chromosome) < 2:
             return list(chromosome)
 
         mutated = list(chromosome)
 
-        if random.random() < self._mutation_rate:
-            mutation_type = random.choice(["swap", "inversion"])
+        if self._rng.random() < self._mutation_rate:
+            mutation_type = self._rng.choice(["swap", "inversion"])
 
             if mutation_type == "swap":
-                idx1 = random.randint(0, len(mutated) - 1)
-                idx2 = random.randint(0, len(mutated) - 1)
+                idx1 = self._rng.randint(0, len(mutated) - 1)
+                idx2 = self._rng.randint(0, len(mutated) - 1)
                 mutated[idx1], mutated[idx2] = mutated[idx2], mutated[idx1]
             else:
-                start = random.randint(0, len(mutated) - 2)
-                end = random.randint(start + 1, len(mutated))
+                start = self._rng.randint(0, len(mutated) - 2)
+                end = self._rng.randint(start + 1, len(mutated))
                 mutated[start:end] = list(reversed(mutated[start:end]))
 
         return mutated

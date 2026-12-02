@@ -221,13 +221,12 @@ What fixed what:
    effect); coolsys + sunwest + round-tags `--fast-mode` runs are
    byte-identical across repeated runs.
 
-**Remaining determinism gap (open, follow-up):** SA/GA use the unseeded
-global `random`, so on specs where a stochastic strategy wins (round-tags
-`bh`/`text`), the winning tour — and therefore the emitted stroke order —
-varies run to run (`--fast-mode` runs are byte-identical, proving the RNG
-is the source). Seeding each strategy job deterministically (e.g. from a
-hash of the serialized blocks + job payload) is the remaining step toward
-the identical-input-identical-output invariant.
+**Determinism gap closed 2026-12-02:** SA/GA seeded each run from
+`stable_strategy_seed` (a `blake2b` digest of the strategy name, the layer's
+block geometry and the run's terminals), so the winning tour — and the emitted
+stroke order — is now reproducible (`plt_optimizer/core/optimizer.py`,
+`tests/test_optimizer_determinism.py`, `docs/DONE.md`). Verified: the round-tag
+spec that produced 3 distinct MD5s from 3 fresh processes pre-fix now produces 1.
 
 ## Current bottlenecks (2026-10-19, post-shift-memo re-profile, full sweep)
 
@@ -358,8 +357,8 @@ root AGENTS.md) and is independent of this profiling work.
 start/end terminals and selection uses a canonical total-order key
 (improvement desc, distance asc, strategy name, terminals — never
 execution time), so the winner and the benchmark table are pure functions
-of the results. The remaining run-to-run byte differences on
-SA/GA-winning specs are the unseeded-RNG gap documented above, not ties.
+of the results. The run-to-run byte differences that remained on
+SA/GA-winning specs were the unseeded-RNG gap, closed 2026-12-02 (above).
 
 `-OO` (docstring stripping) was rejected outright: it strips
 matplotlib/pydantic docstrings consumed by `inspect.signature`-style
