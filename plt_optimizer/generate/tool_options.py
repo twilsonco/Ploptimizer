@@ -31,6 +31,7 @@ from typing import (
     Tuple,
 )
 
+from plt_optimizer.core.expression import coerce_number, coerce_to_int
 from plt_optimizer.core.units import Z_UNITS_PER_INCH
 
 if TYPE_CHECKING:
@@ -650,27 +651,68 @@ def generate_tool_option_headers(
     return headers
 
 
+def _evaluate_option_bound(value: Any, option_key: str, bound_name: str) -> Any:
+    """Evaluate a configured ``min``/``max`` bound, which may be an expression.
+
+    Bounds come from ``job-config.json`` and are hand-edited, so
+    ``{"min": "1/2"}`` is as readable as ``{"min": 0.5}``. Non-strings are
+    returned untouched, so numeric bounds behave exactly as before.
+
+    Args:
+        value: The configured bound (number, expression string, or ``None``).
+        option_key: The option key, for logging.
+        bound_name: ``"min"`` or ``"max"``, for logging.
+
+    Returns:
+        The evaluated bound, or ``value`` unchanged when it is not a string.
+
+    Raises:
+        ValueError: The bound is not a valid math expression.
+    """
+    if not isinstance(value, str):
+        return value
+    try:
+        return coerce_number(value)
+    except ValueError as exc:
+        logger.error(
+            f"Tool option '{option_key}' has an invalid {bound_name} bound {value!r}: {exc}"
+        )
+        raise
+
+
 def _clamp_float(value: Any, option_key: str, metadata: dict[str, Any]) -> float:
     """Clamp a float value to its configured range.
+
+    A string value is a math expression (``"3/4"`` -> ``0.75``) and a string
+    bound is evaluated the same way, so ``job-config.json`` can spell its limits
+    as fractions. See :mod:`plt_optimizer.core.expression`.
 
     Logs a WARNING if the value was out of bounds and had to be clamped.
 
     Args:
-        value: The value to clamp.
+        value: The value to clamp; number, bool, or expression string.
         option_key: The option key (for logging).
         metadata: The option metadata dict (with 'min' and 'max' keys).
 
     Returns:
         The clamped float value.
+
+    Raises:
+        ValueError: The value is not a number and not a valid expression, e.g.
+            ``"1/0"``.
     """
     try:
-        fvalue = float(value)
-    except (ValueError, TypeError):
-        logger.error(f"Tool option '{option_key}' expected float, got {type(value).__name__}")
+        resolved: Any = coerce_number(value)
+        fvalue = float(resolved)
+    except (ValueError, TypeError) as exc:
+        detail = f" (expression {value!r}: {exc})" if isinstance(value, str) else ""
+        logger.error(
+            f"Tool option '{option_key}' expected float, got {type(value).__name__}{detail}"
+        )
         raise
 
-    min_val = metadata.get("min")
-    max_val = metadata.get("max")
+    min_val = _evaluate_option_bound(metadata.get("min"), option_key, "min")
+    max_val = _evaluate_option_bound(metadata.get("max"), option_key, "max")
 
     if min_val is not None and fvalue < min_val:
         logger.warning(
@@ -692,24 +734,34 @@ def _clamp_float(value: Any, option_key: str, metadata: dict[str, Any]) -> float
 def _clamp_int(value: Any, option_key: str, metadata: dict[str, Any]) -> int:
     """Clamp an int value to its configured range.
 
+    A string value is a math expression, evaluated and rounded to the nearest
+    integer (``"5/2"`` -> ``3``), matching the integer fields of a job spec; a
+    string bound is evaluated too. A literal ``2.5`` keeps its existing
+    behaviour (truncation by :func:`int`).
+
     Logs a WARNING if the value was out of bounds and had to be clamped.
 
     Args:
-        value: The value to clamp.
+        value: The value to clamp; number, bool, or expression string.
         option_key: The option key (for logging).
         metadata: The option metadata dict (with 'min' and 'max' keys).
 
     Returns:
         The clamped int value.
+
+    Raises:
+        ValueError: The value is not a number and not a valid expression.
     """
     try:
-        ivalue = int(value)
-    except (ValueError, TypeError):
-        logger.error(f"Tool option '{option_key}' expected int, got {type(value).__name__}")
+        resolved: Any = coerce_to_int(value)
+        ivalue: int = int(resolved)
+    except (ValueError, TypeError) as exc:
+        detail = f" (expression {value!r}: {exc})" if isinstance(value, str) else ""
+        logger.error(f"Tool option '{option_key}' expected int, got {type(value).__name__}{detail}")
         raise
 
-    min_val = metadata.get("min")
-    max_val = metadata.get("max")
+    min_val = _evaluate_option_bound(metadata.get("min"), option_key, "min")
+    max_val = _evaluate_option_bound(metadata.get("max"), option_key, "max")
 
     if min_val is not None and ivalue < min_val:
         logger.warning(
