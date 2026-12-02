@@ -36,7 +36,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Set, Tuple
 
 import pytest
 import yaml
@@ -187,11 +187,9 @@ class TestTwinFixturePair:
         assert "width: 3.5" not in expr_text
 
 
-# Per-run identity: auto label ids are ``uuid4`` per call, so the ``by_label``
-# breakdowns re-key every run, ``time.by_spec[].placements`` lists those ids, and
-# ``distance.files[].path`` is the absolute path of the run's output directory.
-# None of the four says anything about the job, so all four are stripped.
-_VOLATILE_USAGE_KEYS = frozenset({"label_id", "spec_id", "placements", "path"})
+# Per-run plumbing: ``distance.files[].path`` is the absolute path of this run's
+# output directory, which says nothing about the job.
+_VOLATILE_USAGE_KEYS = frozenset({"path"})
 
 # Every top-level family of the usage block. Measured 2026-12-02 (after the
 # determinism fix), the twins agree on all of them -- including ``distance``,
@@ -210,11 +208,14 @@ _USAGE_TWIN_KEYS = (
 
 
 def _stable_usage(usage: object) -> object:
-    """Usage block with per-run identity stripped from every nesting level.
+    """Usage block with the per-run output paths stripped from every level.
 
-    Auto label ids are ``uuid4`` per call, so ``usage.by_label`` entries are
-    re-keyed every run; the counts and distances under them are what a twin
-    comparison can pin.
+    Everything else is pinned, label identity included: the ids are a digest of
+    the label's content, so the twins - one job authored in two notations - share
+    their ``by_label`` / ``by_spec`` / ``by_material`` keys, and the whole
+    accounting block is comparable. Identity used to be a fresh ``uuid4`` per
+    call, which forced this comparison to strip ``label_id`` / ``spec_id`` /
+    ``placements`` and left the shop's join keys unpinned.
     """
     if isinstance(usage, dict):
         return {
@@ -295,6 +296,49 @@ class TestTwinOutput:
         assert isinstance(expr_usage, dict) and isinstance(decimal_usage, dict)
         picked = {key: expr_usage[key] for key in _USAGE_TWIN_KEYS}
         assert picked == {key: decimal_usage[key] for key in _USAGE_TWIN_KEYS}
+
+    def test_label_identity_keys_match_between_twins(self, twin: Tuple[_Run, _Run]) -> None:
+        """The shop's join keys are shared: the two notations are one label.
+
+        Identity is a digest of evaluated content, so ``by_label`` / ``by_spec`` /
+        ``by_material`` and the ``spec_id`` the per-label distance and time rows
+        carry are identical between the twins. Pinned separately from
+        :meth:`test_usage_totals_match` so a regression names label identity
+        instead of surfacing as a diff over the whole usage block.
+        """
+        expr, decimal = twin
+        expr_usage = expr.report["usage"]
+        decimal_usage = decimal.report["usage"]
+        assert isinstance(expr_usage, dict) and isinstance(decimal_usage, dict)
+
+        def keys(usage: object) -> Set[str]:
+            """Every label / spec / placement id anywhere in the accounting block.
+
+            Walked rather than addressed by path: the rows are keyed on identity
+            all over the block (``distance.by_label[].label_id`` is a placement,
+            ``time.by_spec[].label_id`` a spec, ``characters.by_label`` a spec),
+            and a pin of identity should not be coupled to that shape.
+            """
+            found: Set[str] = set()
+
+            def walk(node: object) -> None:
+                if isinstance(node, dict):
+                    for key, value in node.items():
+                        if key in ("label_id", "spec_id"):
+                            found.add(str(value))
+                        elif key == "placements" and isinstance(value, list):
+                            found.update(str(item) for item in value)
+                        else:
+                            walk(value)
+                elif isinstance(node, list):
+                    for item in node:
+                        walk(item)
+
+            walk(usage)
+            return found
+
+        assert keys(expr_usage) == keys(decimal_usage)
+        assert all(key.startswith("label_") for key in keys(expr_usage)), keys(expr_usage)
 
     def test_hole_geometry_used_the_evaluated_diameter(self, twin: Tuple[_Run, _Run]) -> None:
         """``holes: 1/16`` drilled 0.0625in, four corners x three copies."""

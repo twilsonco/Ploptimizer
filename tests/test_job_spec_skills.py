@@ -194,6 +194,12 @@ _EXTRA_ALLOWED = {
     "effective_used_cutters",  # resolved-line property (widest engraved strokes)
     "toolpath_text_height",  # resolved-line field (rendered cap height)
     "toolpath_optimization",  # report.json block (toolpath pre-pass aggregate)
+    "label_id",  # usage block row key (one packed copy / placement)
+    "spec_id",  # usage block row key (the design, a resolved label id)
+    "by_label",  # usage block row family (per label)
+    "by_cutter",  # usage block row family (per cutter)
+    "by_material",  # usage block row family (per stock)
+    "by_plate",  # usage block row family (per plate)
 }
 
 #: `badge_0000`-style synthesized label ids are legal prose tokens.

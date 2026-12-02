@@ -7,6 +7,17 @@ autonomously after modifying the codebase.
 
 ## Conventions
 
+- **Label identity is content-derived; never pin the digest bytes.** A label
+  with no declared `id` is keyed `label_{sha256-of-its-content}`
+  (`resolution.py::generate_label_id`), and that key is what the `usage` report
+  is joined on - so tests assert the FORM (`startswith("label_")`, equal between
+  two runs, equal between the expression/decimal twins) and never a literal
+  digest like `label_99d69b7b`: the literal changes with the digest scheme
+  (`LABEL_ID_SCHEME`) and with any new schema field, which is by design.
+  `tests/test_label_identity.py` owns the contract; see
+  `docs/skills/engraving-jobs/running-and-troubleshooting/references/semantics.md`
+  for the key contract the shop reads.
+
 - 83 `test_<module_or_feature>.py` files; every module in `plt_optimizer/` plus
   CLI, UI, and integration coverage. `pytest` + `pytest-cov`.
 - **Fixtures live in `tests_deps/` (frozen)** - see its README. Never move,

@@ -17,15 +17,20 @@ stable -- label placement is deterministic, the *stroke order* of the engraved
 toolpath was not (the opposite of what ``docs/TODO.md`` recorded; see
 ``docs/DONE.md``).
 
-Why ``*.plt`` only: ``generation_report/report.json`` is not byte-pinnable.
-``plt_optimizer/generate/resolution.py`` mints ``label_{uuid4().hex[:8]}`` ids per
-call, so the report embeds run-volatile identity. The user kept that id scheme
-(PLT output is the production artifact), so the pin covers the engraved files.
+Why the pin covers ``*.plt`` and the ``usage`` block: the report's *identity*
+keys are content-derived (``plt_optimizer/generate/resolution.py`` digests the
+label, see ``tests/test_label_identity.py``), so the production-accounting block
+in ``generation_report/report.json`` is byte-comparable too, once the run's own
+output paths are normalized. The whole ``report.json`` is deliberately NOT
+pinned: it carries ``generated_at``, stage timings and log paths, which are
+legitimately volatile - so the pin extracts its ``usage`` key and re-serializes
+that, which is exactly the part the shop joins between runs.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -49,14 +54,20 @@ def _sha256(data: bytes) -> str:
 
 
 def _generate_once(base_dir: Path, hash_seed: str) -> Dict[str, bytes]:
-    """Run one fresh ``generate`` in a subprocess and return its PLT artifacts.
+    """Run one fresh ``generate`` in a subprocess and return its pinned artifacts.
 
     Args:
         base_dir: Directory to write this run's output into.
         hash_seed: Value for ``PYTHONHASHSEED``.
 
     Returns:
-        Mapping of output-relative POSIX path -> exact file bytes, for ``*.plt``.
+        Mapping of output-relative POSIX path -> exact file bytes, for ``*.plt``
+        plus the ``usage`` accounting block of ``generation_report/report.json``
+        (key ``report.json:usage``, re-serialized as canonical JSON - the report
+        file itself is not pinnable, see the module docstring). Every occurrence
+        of this run's own output directory is replaced with ``<OUT>`` first: the
+        shop runs the same job into a new directory, so a recorded absolute path
+        is a fact about where the run wrote, not about what it engraved.
 
     Raises:
         AssertionError: If the run fails, or emits no PLT files.
@@ -93,9 +104,21 @@ def _generate_once(base_dir: Path, hash_seed: str) -> Dict[str, bytes]:
     )
 
     files = {
-        path.relative_to(out_dir).as_posix(): path.read_bytes()
+        path.relative_to(out_dir).as_posix(): path.read_bytes().replace(
+            str(out_dir).encode("utf-8"), b"<OUT>"
+        )
         for path in sorted(out_dir.rglob("*.plt"))
     }
+    report_path = out_dir / "generation_report" / "report.json"
+    assert report_path.is_file(), f"generate emitted no report.json under {out_dir}"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    usage = report.get("usage")
+    assert isinstance(usage, dict), f"report.json carries no usage block: {sorted(report)}"
+    files["report.json:usage"] = (
+        json.dumps(usage, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        .encode("utf-8")
+        .replace(str(out_dir).encode("utf-8"), b"<OUT>")
+    )
     assert files, f"generate emitted no PLT files under {out_dir}"
     return files
 
@@ -132,7 +155,7 @@ class TestFreshProcessesEmitIdenticalPlts:
     def test_every_plt_is_byte_identical_across_processes(
         self, runs: Dict[str, Dict[str, bytes]]
     ) -> None:
-        """All PLT bytes agree between fresh interpreters."""
+        """All pinned artifact bytes (PLTs and the ``usage`` block) agree between interpreters."""
         assert len(runs) == len(HASH_SEEDS)
         assert _first_difference(runs) == "", (
             "generate output is not a deterministic function of the spec; "
@@ -157,3 +180,15 @@ class TestFreshProcessesEmitIdenticalPlts:
         names = set(next(iter(runs.values())))
         assert any("_txt_" in name for name in names), names
         assert any("_bh_" in name for name in names), names
+
+    def test_pin_covers_the_usage_block(self, runs: Dict[str, Dict[str, bytes]]) -> None:
+        """The ``usage`` accounting block is in the byte-pinned set, keys included.
+
+        The accounting block is what the shop joins between runs, so its keys
+        (``distance.by_label[].label_id`` / ``spec_id``, the ``placements`` lists
+        in ``time.by_spec``) are part of the determinism contract, not only the
+        engraved bytes. A fresh ``uuid4`` in ``resolution.py`` used to move every
+        one of them.
+        """
+        baseline = next(iter(runs.values()))["report.json:usage"]
+        assert b"by_label" in baseline and b"label_" in baseline, baseline[:400]

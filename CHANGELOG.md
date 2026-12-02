@@ -73,6 +73,38 @@
 
 ### Fixed
 
+* **generate:** the `usage` report is keyed identically on every run, so production accounting can
+  be joined between runs. A label with no declared `id` - every root-level job, which has no `id`
+  field at all - was keyed by a fresh `label_{uuid4}` per call, so two runs' `usage` blocks of one job
+  shared no key: per-label distance, material and time could not be tracked run over run, and the
+  twin comparison had to strip identity before comparing the report. Identity is now the `id` the
+  shop authored when a label declares one, and `label_{sha256}` of that label's own content when it
+  does not (`resolution.py::mint_label_ids` / `generate_label_id`), taken from the validated model as
+  canonical JSON - so a spec rewritten in decimals (`width: 3.5`) keys identically to the shop-floor
+  form (`width: 3 + 1/2`), which is the property the twin fixtures test.
+  - **Identity follows the label's content, not its placement.** The sheet and the packer (`plates`,
+    `plate_fill`, `layout`, `label_spacing`, `allow_rotation`, the clearance fields), the display
+    `name`, the copy `count`, and the reporting density behind the weight estimate are excluded from
+    the digest; text, fonts, sizes, cutters, holes, markup, relief and the cutter header settings
+    are included. Renaming a job or printing more copies re-keys nothing - a copy
+    count adds rows (`X_0`, `X_1`, …), a plate-size edit moves the label on the sheet, and neither is
+    a new label. Editing what the label engraves starts a new key and leaves the old row as the
+    history of the old art.
+  - **Two labels with identical content** are keyed `X` and `X~2` in job order - never a random
+    suffix, never `_2`, which the `"{spec_id}_{i}"` placement join would read as copy 2 - and a
+    generated key never lands on a declared one. `ResolvedLabel.key_source` (`"declared"` /
+    `"content_hash"`) records which source each label used.
+  - **The digest input is the whole model minus an explicit exclusion list**, so a new schema field
+    joins identity automatically: the safe failure mode of adding a field is a one-time re-key
+    (loud), never two labels sharing a key (silent - it merges their usage rows and corrupts a joined
+    history). `LABEL_ID_SCHEME` is a version tag mixed into the digest; bump it to re-key
+    deliberately, in one loud step.
+  - Measured on two specs, two runs each in one process: the only `usage` leaves that still move are
+    the absolute output paths (`2` of 349 and `3` of 646) - the `21` of 349 this item reported, and
+    the `5` identity leaves left after the 2026-12-02 seeding fix, are gone. The reconciliation
+    invariant is untouched: `by_cutter` / `by_material` / `by_plate` / `by_label` each still sum to
+    `distance.total`, and a stroke in no label slot is still `unattributed`.
+
 * **optimization:** the generated plate is now byte-reproducible from the same input spec.
   Simulated annealing and the genetic strategy drew from the **unseeded global `random`**, so on
   every job where a stochastic strategy won the benchmark - the common case on round tags - the

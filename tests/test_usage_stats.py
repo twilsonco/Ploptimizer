@@ -92,9 +92,15 @@ def label(
     holes: Sequence[ResolvedHoleSpec] = (),
     **overrides: Any,
 ) -> ResolvedLabel:
-    """A resolved label with shop-default margins filled in."""
+    """A resolved label with shop-default margins filled in.
+
+    ``key_source`` is ``"declared"`` because these fixtures name their labels
+    explicitly, which is exactly the case in which the pipeline keeps an id
+    verbatim (see ``resolution.mint_label_ids``).
+    """
     fields: Dict[str, Any] = {
         "id": label_id,
+        "key_source": "declared",
         "count": count,
         "width": width,
         "height": height,

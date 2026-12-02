@@ -71,6 +71,35 @@ Determinism
 Every bucket list is ordered by count (descending) then key (ascending), and
 every float is rounded to :data:`USAGE_FLOAT_DECIMALS`, so two identical runs
 produce byte-comparable JSON.
+
+Key identity
+------------
+
+Two label keys appear throughout, and both are stable across runs of an
+unchanged spec, which is what lets the shop diff one job's ``usage`` blocks
+plot per-label distance over time:
+
+* **spec id** - the resolved label's ``id``, the design. A label that declares
+  ``id`` in the YAML keeps it; one that does not (a root-level job, ``JobSpec``
+  has no ``id`` field) gets ``label_{sha256}`` from
+  :func:`plt_optimizer.generate.resolution.generate_label_id`, a digest of the
+  label's own content. Provenance is ``ResolvedLabel.key_source``. It is the row
+  key of ``characters.by_label``, ``holes.by_label`` and ``weight.by_label``, it
+  is ``label_id`` on a ``time.by_spec`` row, and ``distance.by_label`` /
+  ``time.by_label`` carry it as ``spec_id``.
+* **placement id** (``label_id`` on a ``distance`` / ``time`` row) - one
+  ``PackedLabel`` instance, ``"{spec_id}_{i}"`` for a multi-copy label. It is the
+  key of the ``jobset.job_of_label`` side table, so it stays per-copy.
+
+The distance / time sections are per-copy because they measure the emitted
+files, and a copy that was not packed has no travel to attribute. Each of those
+rows also carries its ``spec_id``, so per-design accounting is a join away. A
+plate edit (adding a copy, resizing the sheet) re-keys only the placement rows
+it moves; the spec key of every label already accounted for is unchanged.
+
+See
+``docs/skills/engraving-jobs/running-and-troubleshooting/references/semantics.md``
+for the shop-facing statement of the same contract.
 """
 
 from __future__ import annotations

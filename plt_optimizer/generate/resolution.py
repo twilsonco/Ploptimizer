@@ -23,9 +23,10 @@ Example:
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import math
-import uuid
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
@@ -33,6 +34,7 @@ from typing import (
     Any,
     Callable,
     Dict,
+    FrozenSet,
     List,
     Mapping,
     Optional,
@@ -42,6 +44,7 @@ from typing import (
     Union,
 )
 
+from plt_optimizer.core.expression import ExpressionError, evaluate_expression
 from plt_optimizer.core.units import HPGL_UNITS_PER_INCH
 from plt_optimizer.generate.font_registry import (
     DEFAULT_FONT_NAME,
@@ -54,6 +57,7 @@ from plt_optimizer.generate.markup import (
     Run,
     SupSub,
     parse_markup,
+    serialize_runs,
     split_brackets,
 )
 from plt_optimizer.generate.schema import (
@@ -2848,6 +2852,14 @@ class ResolvedLabel:
     :meth:`plt_optimizer.generate.toolpath.ToolpathGeometry.optimization` is the
     per-line view of the same record. The generate CLI flattens these into
     `generation_report/report.json`'s `toolpath_optimization` block.
+    """
+    key_source: str = "content_hash"
+    """Where :attr:`id` came from: `"declared"` (the spec's own `id`, the shop's
+    own naming) or `"content_hash"` (minted by :func:`generate_label_id` from a
+    digest of the label's content). Diagnostics only -- the `usage` report keys
+    are the same shape either way, and
+    `docs/skills/engraving-jobs/running-and-troubleshooting/references/semantics.md`
+    documents both.
     """
 
     @property
@@ -6307,6 +6319,259 @@ def _verify_toolpath_items(
         )
 
 
+# ---------------------------------------------------------------------------
+# Label identity - the key contract of the ``usage`` report block
+# ---------------------------------------------------------------------------
+
+#: Prefix of an auto-generated label id (a label that declares no ``id``).
+LABEL_ID_PREFIX: str = "label_"
+
+#: Hex characters of the content digest in an auto-generated label id.
+LABEL_ID_DIGEST_CHARS: int = 8
+
+#: Version tag mixed into the digest input. Bump it (``plt-label-identity/2``)
+#: together with a change to :data:`_LABEL_ID_EXCLUDED_FIELDS`, so consumers of
+#: the ``usage`` keys see one loud, deliberate re-key instead of a silent
+#: change of meaning.
+LABEL_ID_SCHEME: str = "plt-label-identity/1"
+
+#: Model fields left OUT of the identity digest. Everything not listed here IS
+#: the label's identity, so a new schema field joins the digest automatically:
+#: the safe failure mode of adding a field is a one-time re-key (loud), never
+#: two different labels sharing a key (silent - it merges two labels' usage
+#: rows and corrupts a joined accounting history).
+#:
+#: * ``id`` - the digest's own output (self-referential).
+#: * ``name`` - display text; renaming a job engraves the same label.
+#: * ``count`` - how many COPIES to pack. Copies carry their own index in the
+#:   placement id (``"{spec_id}_{i}"``, ``packing/layout.py``), so adding a
+#:   copy adds a row and must not re-key the copies already accounted for.
+#: * ``order`` - report/presentation ordering only.
+#: * ``labels`` - sibling labels: editing one must not re-key the others.
+#: * ``plates`` / ``plate_fill`` / ``layout`` / ``label_spacing`` /
+#:   ``allow_rotation`` / ``rotation_preference`` / ``left_clearance`` /
+#:   ``top_clearance`` - the sheet and the packer, not the label. Placement
+#:   coordinates are packer OUTPUT: keying identity to them re-imports exactly
+#:   the run-sensitivity the 2026-12-02 determinism fix removed (a plate-size
+#:   edit moves every label and would silently re-key every accounting row).
+#: * ``material_weight_per_square_inch`` - a reporting density for the weight
+#:   estimate; nothing the machine engraves.
+#:
+#: A jobset run is not a second identity scheme: it namespaces the ids of its
+#: members as ``"{job_key}::{id}"`` (``jobset.py``), so the same label appearing
+#: under two members stays two keys, and each member's own ids keep digesting
+#: from their own content.
+_LABEL_ID_EXCLUDED_FIELDS: FrozenSet[str] = frozenset(
+    {
+        "id",
+        "name",
+        "count",
+        "order",
+        "labels",
+        "plates",
+        "plate_fill",
+        "layout",
+        "label_spacing",
+        "allow_rotation",
+        "rotation_preference",
+        "left_clearance",
+        "top_clearance",
+        "material_weight_per_square_inch",
+    }
+)
+
+
+#: Exceptions a string can raise on the way to canonical form. A string that is
+#: not markup, not an expression, or an expression with a domain error
+#: (``sqrt(-1)`` is a VALID job - the renderer reports it, identity must not)
+#: canonicalizes to itself.
+_CANONICALIZE_ERRORS = (
+    ExpressionError,
+    MarkupError,
+    ValueError,
+    TypeError,
+    ArithmeticError,
+)
+
+
+def _canonical_number(value: int | float) -> int | float:
+    """Canonicalize one number for the identity digest.
+
+    An integral value becomes an ``int``, so a field authored ``75``, ``75.0``
+    and ``"150/2"`` all serialize to the same JSON token. Non-integral values
+    keep their ``float`` form (exact byte form is the requirement - the digest
+    must be identical in both twin runs, not merely close).
+
+    Args:
+        value: The numeric leaf of a serialized model.
+
+    Returns:
+        ``int(value)`` when the value is integral, otherwise ``float(value)``.
+    """
+    number = float(value)
+    return int(number) if number.is_integer() else number
+
+
+def _canonical_text_for_digest(text: str) -> Any:
+    """Canonicalize one authored string for the identity digest.
+
+    Two passes, both best-effort:
+
+    1. Markup round-trip (:func:`~plt_optimizer.generate.markup.parse_markup`
+       then :func:`~plt_optimizer.generate.markup.serialize_runs`), which
+       re-emits every tag argument through its canonical value, so
+       ``"<scale:3/4>TWIN</scale>"`` and ``"<scale:0.75>TWIN</scale>"``
+       canonicalize identically.
+    2. Whole-string expression evaluation, which is how the pipeline reads a
+       numeric string (``tool_options`` values are evaluated at consumption, so
+       the validated model still carries ``"3/4"``). A number is returned as a
+       number, not as text, so the canonical JSON writes it bare and
+       ``"3/4"`` matches a field authored ``0.75``.
+
+    Args:
+        text: The authored string.
+
+    Returns:
+        The canonical form: a number for a numeric expression, otherwise the
+        markup-canonicalized text (the input itself when it does not parse).
+    """
+    try:
+        canonical = serialize_runs(parse_markup(text).runs)
+    except _CANONICALIZE_ERRORS:
+        canonical = text
+    try:
+        return _canonical_number(evaluate_expression(canonical))
+    except _CANONICALIZE_ERRORS:
+        return canonical
+
+
+def _canonical_for_digest(value: Any) -> Any:
+    """Recursively canonicalize a serialized model for the identity digest.
+
+    Args:
+        value: Any node of a :meth:`pydantic.BaseModel.model_dump` result.
+
+    Returns:
+        The same tree with every string canonicalized by
+        :func:`_canonical_text_for_digest`.
+    """
+    if isinstance(value, str):
+        return _canonical_text_for_digest(value)
+    if isinstance(value, bool) or value is None:
+        return value
+    if isinstance(value, (int, float)):
+        return _canonical_number(value)
+    if isinstance(value, Mapping):
+        return {str(key): _canonical_for_digest(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_canonical_for_digest(item) for item in value]
+    return value
+
+
+def label_content_digest(label_input: LabelSpec | JobSpec) -> str:
+    """Return the stable content digest of a label specification.
+
+    The digest is taken over the label as authored, in canonical form: every
+    ``ExprFloat`` / ``ExprInt`` has already evaluated during validation, and the
+    expression strings that validation deliberately leaves alone -
+    ``tool_options`` values (evaluated at consumption) and markup tag arguments
+    (glyph text) - are canonicalized by :func:`_canonical_for_digest`. So
+    ``width: 3 + 1/2`` and ``width: 3.5``, and ``<scale:3/4>`` and
+    ``<scale:0.75>``, digest identically (pinned by the twin fixtures
+    ``tests_deps/expr_twin_*_spec.yaml``). The model is serialized to canonical
+    JSON (keys sorted, no whitespace) so the mapping order a user typed in the
+    YAML cannot change the id, then hashed with SHA-256 and truncated to
+    :data:`LABEL_ID_DIGEST_CHARS` hex characters.
+
+    Deliberately NOT in the digest: :data:`_LABEL_ID_EXCLUDED_FIELDS` - above
+    all the placement coordinates, which are the packer's output, not the
+    label's content. And deliberately NOT canonicalized: font names and stroke
+    colors, which :func:`_canonical_font_name` / :func:`_canonical_text_color`
+    canonicalize for *lookup*. Identity must not depend on which fonts the
+    machine has installed, so a cosmetic re-spelling of a font re-keys the label
+    (loud, the safe direction) rather than merging two spellings that a given
+    catalog happens to resolve to the same face (silent).
+
+    Args:
+        label_input: The authored label, or a root-level job masquerading as a
+            single label (see :func:`resolve_job_spec`).
+
+    Returns:
+        The truncated hex digest of the label's content.
+    """
+    payload = _canonical_for_digest(
+        label_input.model_dump(mode="json", exclude=set(_LABEL_ID_EXCLUDED_FIELDS))
+    )
+    canonical = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+        default=str,
+    )
+    digest = hashlib.sha256(f"{LABEL_ID_SCHEME}\n{canonical}".encode()).hexdigest()
+    return digest[:LABEL_ID_DIGEST_CHARS]
+
+
+def generate_label_id(label_input: LabelSpec | JobSpec) -> str:
+    """Mint the deterministic id of a label that declares no ``id``.
+
+    Deterministic is a product requirement, not a nicety: the ``usage`` block
+    keys its per-label accounting rows on this id (``distance.by_label`` /
+    ``time.by_label`` / ``time.by_spec`` / ``weight.by_label``), so the shop joins
+    a job's production accounting between runs on it (a fresh ``uuid4`` per call
+    made every one of those keys move, see ``docs/DONE.md``).
+
+    Args:
+        label_input: The label (or root-level job) being resolved.
+
+    Returns:
+        ``"label_{digest}"`` - stable for stable content.
+    """
+    return f"{LABEL_ID_PREFIX}{label_content_digest(label_input)}"
+
+
+def mint_label_ids(label_inputs: Sequence[LabelSpec | JobSpec]) -> List[str]:
+    """Assign one id to every label of a job, declared ids first.
+
+    A label that declares an ``id`` keeps it verbatim - user-authored ids are
+    the contract, and :class:`~plt_optimizer.generate.schema.LabelSpec` makes
+    ``id`` required, so the auto-generated form is only reached by a root-level
+    job (``JobSpec`` has no ``id`` field) and by an explicit empty ``id: ""``.
+    A generated id that collides with a declared one (the pathological case of
+    a user authoring the very digest string) is suffixed ``~2``, ``~3``, ... in
+    resolution order - never a random suffix, and never ``_2``, which the
+    placement-id join (``"{spec_id}_{i}"``) would make ambiguous with copy 2 of
+    the colliding spec.
+
+    Args:
+        label_inputs: The labels to resolve, in job order.
+
+    Returns:
+        One id per input, in the same order.
+    """
+    taken: set[str] = {
+        str(declared)
+        for declared in (getattr(item, "id", None) for item in label_inputs)
+        if declared
+    }
+    ids: List[str] = []
+    for label_input in label_inputs:
+        declared = getattr(label_input, "id", None)
+        if declared:
+            ids.append(str(declared))
+            continue
+        base = generate_label_id(label_input)
+        candidate = base
+        suffix = 2
+        while candidate in taken:
+            candidate = f"{base}~{suffix}"
+            suffix += 1
+        taken.add(candidate)
+        ids.append(candidate)
+    return ids
+
+
 def _resolve_label(
     label_input: LabelSpec | JobSpec,
     job: JobSpec,
@@ -6315,6 +6580,7 @@ def _resolve_label(
     boundary_hole_cutter_size: Optional[float] = None,
     extents_probe: Optional[LineExtentsProbe] = None,
     spec_dir: Optional[Path] = None,
+    assigned_id: Optional[str] = None,
 ) -> ResolvedLabel:
     """Resolve a single label (or root-level job) into a ResolvedLabel.
 
@@ -6336,12 +6602,26 @@ def _resolve_label(
             margin-fitting math measures the real descender extents (see
             :func:`_resolve_auto_line_spacing`); `None` (the default) keeps
             the nominal-height arithmetic and costs no renders.
+        assigned_id: The id to give this label, from :func:`mint_label_ids`
+            (which resolves a collision between a generated id and a declared
+            one across the whole job). `None` (a direct caller resolving one
+            label) mints it from this label alone: :func:`generate_label_id`
+            for a label with no declared `id`, which cannot collide with a
+            sibling because there is no sibling in scope.
 
     Returns:
         A fully resolved label with all dimensions guaranteed non-None.
     """
-    # Generate ID if this is a root-level job masquerading as a label
-    label_id: str = getattr(label_input, "id", None) or f"label_{uuid.uuid4().hex[:8]}"
+    # Identity: the id assigned by resolve_job_spec, else the label's own
+    # declared id, else a digest of its content. Never random - the `usage`
+    # report keys production accounting on this id, so two runs of one spec
+    # must produce the same key (see "Label identity" above, and
+    # docs/skills/engraving-jobs/running-and-troubleshooting/references/
+    # semantics.md for the key contract the shop reads).
+    label_id: str = str(
+        assigned_id or getattr(label_input, "id", None) or generate_label_id(label_input)
+    )
+    key_source: str = "declared" if getattr(label_input, "id", None) else "content_hash"
     label_count: int = getattr(label_input, "count", 1) or 1
 
     # Resolve label-level styles (Label -> Job -> Fallback)
@@ -6809,6 +7089,7 @@ def _resolve_label(
     # Construct the resolved label (before computing hole-aware shifts)
     resolved = ResolvedLabel(
         id=label_id,
+        key_source=key_source,
         count=label_count,
         width=final_width,
         height=final_height,
@@ -7098,6 +7379,7 @@ def resolve_job_spec(
             boundary_hole_cutter_size,
             extents_probe,
             spec_dir,
+            assigned_id=label_id,
         )
-        for label_input in labels_to_process
+        for label_input, label_id in zip(labels_to_process, mint_label_ids(labels_to_process))
     ]

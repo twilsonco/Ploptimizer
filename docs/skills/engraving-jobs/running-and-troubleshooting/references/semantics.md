@@ -131,9 +131,45 @@ the first is the switch to reach for when re-running one label of a batch you ha
 already partly engraved. Clearing is best-effort: a sheet the plotter controller
 still holds open is a WARNING and the run continues.
 
+## `usage`: the keys you join on
+
+`plt/` is what the machine gets; the `usage` block of
+`generation_report/report.json` (and the `Job usage:` lines of `summary.txt`) is
+what the shop keeps. Its keys
+are a contract: two runs of the same job produce the same keys, so per-label
+consumption can be tracked run over run.
+
+- **Label identity is the `id` you author.** A label that declares `id` is keyed
+  by that string, verbatim — it is the `label_id` / `spec_id` on every
+  `distance.by_label`, `time.by_label`, `time.by_spec` and `weight.by_label` row.
+- **A label with no `id`** (a job file used directly as one label — a job has no
+  `id` field) is keyed `label_<8 hex>`, a SHA-256 digest of that label's own
+  content: same content, same key, in any process and on any machine. Nothing in
+  the report is random per run.
+- **Same label = same content.** Renaming a job (`name`), asking for more copies
+  (`count`), changing the sheet (`plates`, `plate_fill`, `layout`,
+  `label_spacing`, `allow_rotation`, the clearance fields) or the density behind
+  the weight estimate re-keys nothing — a copy count adds rows, a plate-size
+  edit moves the label on the sheet, and neither is a new label. Editing what the
+  label engraves (text, fonts, sizes, cutters, holes, markup, relief, the cutter
+  header settings) is a new label and gets a new key, and the old row stays as
+  the history of the old art.
+- **A spec rewritten in decimals is the same spec.** `width: 3 + 1/2` and
+  `width: 3.5` share a key: identity is taken after validation, so the
+  shop-notation form and the evaluated form account together.
+- **Two labels with identical content** are keyed `X` and `X~2`, in job order —
+  they are packed and travelled separately, so they are accounted separately.
+  Their copies are keyed `X_0`, `X_1`, … (the placement ids). A declared `id`
+  always wins, and a generated key never lands on a declared one.
+- **Everything sums to `distance.total`.** `by_cutter`, `by_material`,
+  `by_plate` and `by_label` each add up to the total. A stroke that falls in no
+  label slot is reported under `unattributed` (`plate_id: "unplaced"` for the
+  plate counters) — never silently dumped on the nearest label.
+
 ## Determinism
 
 Identical spec + `job-config.json` + `tools.json` + version ⇒ identical
 engraving. The pipeline is seeded and ordered deterministically; re-running
-an unchanged job produces byte-equal PLTs. If the shop reports a label
-"changed", diff the spec/config, not the run.
+an unchanged job produces byte-equal PLTs and a `usage` block whose keys are the
+same, run over run (see above — the shop's accounting joins on them). If the
+shop reports a label "changed", diff the spec/config, not the run.
