@@ -167,11 +167,19 @@
   - **Determinism**: `+ - * /` are IEEE-exact, so a spec’s fractions resolve bit-identically on
     the dev box and the plotter PC; `sqrt`/trig/`log` come from the platform `libm` and can differ
     by ~1 ULP — authoring convenience, not a byte-for-byte pin
+  - **Twin fixtures pin the whole pipeline**: `tests_deps/expr_twin_expression_spec.yaml` and
+    `tests_deps/expr_twin_decimal_spec.yaml` are one job written in fractions (`width: 3 + 1/2`,
+    `hole_diameter: 1/16`, `count: 5/2`, `cutting_velocity: 3/4`, `<scale:3/4>`) and in the decimals
+    those evaluate to. `tests/test_expression_equivalence.py` generates both through the CLI path
+    and compares the per-cutter `*_txt_` files byte-for-byte, the plate borders/holes file as a
+    translation-invariant stroke-shape multiset, the emitted `VS0.75;` / `ZO124,75;` device
+    commands, and the report's placement-invariant usage counts (12 holes at 0.0625in) — the seam
+    the per-surface pins cannot reach, since each of those proves one surface only
   - Docs: `README.md`, `plt_optimizer/core/AGENTS.md`, `plt_optimizer/generate/AGENTS.md`,
     `plt_optimizer/generate/markup/AGENTS.md`, the `running-and-troubleshooting` skill reference,
     and a new `examples/job_specs/` showcase spec. Pins: `tests/test_expression.py`,
     `tests/test_expr_fields.py`, `tests/test_markup_expressions.py`,
-    `tests/test_tool_options_expressions.py`
+    `tests/test_tool_options_expressions.py`, `tests/test_expression_equivalence.py`
 
 * **generate:** every plate-proof **title names the stock** its sheet was proved on, in the same
   parentheses as the plate: `My Job (plate 2, wk(uv))`. A proof is the sheet a human signs, and the

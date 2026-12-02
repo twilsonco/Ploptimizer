@@ -1,0 +1,41 @@
+# Twin fixture B of two -- every parameter is the plain decimal that
+# evaluated from fixture A (tests_deps/expr_twin_expression_spec.yaml). The
+# pair is pinned by tests/test_expression_equivalence.py, which asserts the two
+# specs validate to identical models and engrave identical output.
+#
+# Values are the repr() of the evaluated expression, so the two agree
+# bit-for-bit: 0.3535533905932738 is sqrt(2)/4, not a rounded 0.3536.
+#
+# DO NOT EDIT ONE WITHOUT THE OTHER. Mirror every parameter change across the
+# pair and the twin tests fail loudly if you forget -- which is the point: they
+# state a relationship between the two files, not a property of this one.
+job:
+  name: Expr Twin
+  material: kw
+  width: 3.5             # 3.5in
+  height: 1.75            # 1.75in
+  text_height: 0.5           # 0.5in
+  line_spacing: 0.3535533905932738  # 0.3535533905932738in
+  h_margin: 0.25              # 0.25in
+  count: 3                 # 3 copies (int field: halves round away from 0)
+  font: dino
+  holes:
+    - location: corners
+      diameter: 0.0625         # 0.0625in
+  hole_margin: 0.375           # 0.375in
+  # Engraver options reach the PLT as device commands (VS / ZO), so the twin
+  # comparison covers the tool_options surface as well: one float option and one
+  # integer option, both inside the bounds configured in job-config.json.
+  tool_options:
+    cutting_velocity: 0.75    # VS0.75 (in/sec)
+    dwell_time: 75        # ZO75 (milliseconds)
+  content:
+    # Glyph TEXT is not a parameter: the "7/8" below is characters, and both
+    # twins must draw the same characters. Only values are decimalized in B.
+    - text: "<scale:0.75>TWIN</scale>"
+    - text: "7/8"
+  plates:
+    - id: wk-12x8
+      width: 12              # the stock sheet
+      height: 8
+      h_margin: 0.375    # 0.375in
