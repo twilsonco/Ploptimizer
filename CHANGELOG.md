@@ -97,7 +97,9 @@
   - Pins: `tests/test_optimizer_determinism.py` (in-process reproducibility, seed derivation stable
     across `PYTHONHASHSEED` in fresh interpreters, the `seed=` override, no strategy touches the
     `random` globals), `tests/test_generate_determinism.py` (one spec, three fresh processes →
-    byte-identical `*.plt`), `tests/test_ensemble_selection.py` (tie order)
+    byte-identical `*.plt`). Ensemble tie order was already a canonical total order and stays
+    pinned by a pre-existing test (`tests/test_optimizer_gaps.py`,
+    `test_select_best_result_ties_break_by_name_then_terminals`), so selection needed no change
 
 * **generate:** a file engraved at a declared speed is billed at THAT speed in
   `usage.time`. A content line (or label) with its own `tool_options` is written to a
