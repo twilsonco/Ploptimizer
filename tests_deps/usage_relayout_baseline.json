@@ -13,6 +13,8 @@
       "own_cutting": 17.113982,
       "rapid": 7.800725,
       "rapid_intra": 6.959599,
+      "tour_model_capped": false,
+      "tour_model_in": 5.878079204476737,
       "tour_share": 2.794947,
       "travel_normalized_in": 26.868528
      },
@@ -21,6 +23,8 @@
       "own_cutting": 17.113982,
       "rapid": 6.846103,
       "rapid_intra": 4.347394,
+      "tour_model_capped": false,
+      "tour_model_in": 5.878079204476738,
       "tour_share": 2.794947,
       "travel_normalized_in": 24.256323
      },
@@ -29,6 +33,8 @@
       "own_cutting": 17.11824,
       "rapid": 11.169671,
       "rapid_intra": 6.12397,
+      "tour_model_capped": false,
+      "tour_model_in": 6.405456268846537,
       "tour_share": 2.795643,
       "travel_normalized_in": 26.037852
      }
@@ -41,6 +47,8 @@
      "own_cutting": 51.346204,
      "rapid_intra": 17.430963,
      "scope": "design",
+     "tour_model_capped": false,
+     "tour_model_in": 18.161615,
      "tour_share": 8.385537,
      "travel_normalized_in": 77.162703
     }
@@ -68,6 +76,8 @@
       "own_cutting": 17.11824,
       "rapid": 7.309203,
       "rapid_intra": 7.309203,
+      "tour_model_capped": false,
+      "tour_model_in": 5.877732019781044,
       "tour_share": 1.653412,
       "travel_normalized_in": 26.080854
      },
@@ -76,6 +86,8 @@
       "own_cutting": 15.36824,
       "rapid": 9.473551,
       "rapid_intra": 6.335756,
+      "tour_model_capped": false,
+      "tour_model_in": 6.05031576934982,
       "tour_share": 1.484383,
       "travel_normalized_in": 23.188379
      }
@@ -88,6 +100,8 @@
      "own_cutting": 32.48648,
      "rapid_intra": 13.644959,
      "scope": "design",
+     "tour_model_capped": false,
+     "tour_model_in": 11.928048,
      "tour_share": 3.137795,
      "travel_normalized_in": 49.269233
     }
@@ -115,6 +129,8 @@
       "own_cutting": 13.613982,
       "rapid": 7.212035,
       "rapid_intra": 4.786026,
+      "tour_model_capped": false,
+      "tour_model_in": 5.657429305797677,
       "tour_share": 2.423435,
       "travel_normalized_in": 20.823444
      },
@@ -123,6 +139,8 @@
       "own_cutting": 17.113982,
       "rapid": 6.725911,
       "rapid_intra": 4.953298,
+      "tour_model_capped": false,
+      "tour_model_in": 5.833565084139111,
       "tour_share": 3.046473,
       "travel_normalized_in": 25.113754
      },
@@ -131,6 +149,8 @@
       "own_cutting": 15.36824,
       "rapid": 8.429758,
       "rapid_intra": 4.422759,
+      "tour_model_capped": false,
+      "tour_model_in": 6.05031576934982,
       "tour_share": 2.735712,
       "travel_normalized_in": 22.526711
      }
@@ -143,6 +163,8 @@
      "own_cutting": 46.096204,
      "rapid_intra": 14.162083,
      "scope": "design",
+     "tour_model_capped": false,
+     "tour_model_in": 17.54131,
      "tour_share": 8.20562,
      "travel_normalized_in": 68.463909
     }
@@ -170,6 +192,8 @@
       "own_cutting": 13.613982,
       "rapid": 7.212035,
       "rapid_intra": 4.786026,
+      "tour_model_capped": false,
+      "tour_model_in": 5.657429305797677,
       "tour_share": 2.423435,
       "travel_normalized_in": 20.823444
      },
@@ -178,6 +202,8 @@
       "own_cutting": 17.113982,
       "rapid": 6.725911,
       "rapid_intra": 4.953298,
+      "tour_model_capped": false,
+      "tour_model_in": 5.833565084139111,
       "tour_share": 3.046473,
       "travel_normalized_in": 25.113754
      },
@@ -186,6 +212,8 @@
       "own_cutting": 15.36824,
       "rapid": 8.429758,
       "rapid_intra": 4.422759,
+      "tour_model_capped": false,
+      "tour_model_in": 6.05031576934982,
       "tour_share": 2.735712,
       "travel_normalized_in": 22.526711
      }
@@ -198,6 +226,8 @@
      "own_cutting": 46.096204,
      "rapid_intra": 14.162083,
      "scope": "design",
+     "tour_model_capped": false,
+     "tour_model_in": 17.54131,
      "tour_share": 8.20562,
      "travel_normalized_in": 68.463909
     }
@@ -235,6 +265,8 @@
       "own_cutting": 17.11824,
       "rapid": 7.309203,
       "rapid_intra": 7.309203,
+      "tour_model_capped": false,
+      "tour_model_in": 5.877732019781044,
       "tour_share": 2.587453,
       "travel_normalized_in": 27.014895
      },
@@ -243,6 +275,8 @@
       "own_cutting": 15.36824,
       "rapid": 10.754318,
       "rapid_intra": 6.658784,
+      "tour_model_capped": false,
+      "tour_model_in": 6.05031576934982,
       "tour_share": 2.322938,
       "travel_normalized_in": 24.349962
      },
@@ -251,6 +285,8 @@
       "own_cutting": 15.36824,
       "rapid": 9.473551,
       "rapid_intra": 6.335756,
+      "tour_model_capped": false,
+      "tour_model_in": 6.05031576934982,
       "tour_share": 2.322938,
       "travel_normalized_in": 24.026934
      }
@@ -263,6 +299,8 @@
      "own_cutting": 47.85472,
      "rapid_intra": 20.303743,
      "scope": "design",
+     "tour_model_capped": false,
+     "tour_model_in": 17.978364,
      "tour_share": 7.233329,
      "travel_normalized_in": 75.391791
     }
@@ -290,6 +328,8 @@
       "own_cutting": 17.11824,
       "rapid": 7.309203,
       "rapid_intra": 7.309203,
+      "tour_model_capped": false,
+      "tour_model_in": 5.877732019781044,
       "tour_share": 3.722959,
       "travel_normalized_in": 28.150401
      },
@@ -298,6 +338,8 @@
       "own_cutting": 17.11824,
       "rapid": 12.041997,
       "rapid_intra": 6.335756,
+      "tour_model_capped": false,
+      "tour_model_in": 6.05031576934982,
       "tour_share": 3.722959,
       "travel_normalized_in": 27.176955
      },
@@ -306,6 +348,8 @@
       "own_cutting": 13.61824,
       "rapid": 8.398414,
       "rapid_intra": 3.696975,
+      "tour_model_capped": false,
+      "tour_model_in": 6.225031702953933,
       "tour_share": 2.961762,
       "travel_normalized_in": 20.276977
      }
@@ -318,6 +362,8 @@
      "own_cutting": 47.85472,
      "rapid_intra": 17.341934,
      "scope": "design",
+     "tour_model_capped": false,
+     "tour_model_in": 18.153079,
      "tour_share": 10.40768,
      "travel_normalized_in": 75.604333
     }
@@ -345,6 +391,8 @@
       "own_cutting": 17.11824,
       "rapid": 6.394052,
       "rapid_intra": 6.394052,
+      "tour_model_capped": false,
+      "tour_model_in": 6.05031576934982,
       "tour_share": 1.483033,
       "travel_normalized_in": 24.995325
      },
@@ -353,6 +401,8 @@
       "own_cutting": 13.61824,
       "rapid": 7.640712,
       "rapid_intra": 5.719385,
+      "tour_model_capped": false,
+      "tour_model_in": 5.8984252783847255,
       "tour_share": 1.179812,
       "travel_normalized_in": 20.517436
      },
@@ -361,6 +411,8 @@
       "own_cutting": 13.61824,
       "rapid": 8.257084,
       "rapid_intra": 6.335756,
+      "tour_model_capped": false,
+      "tour_model_in": 5.8984252783847255,
       "tour_share": 1.179811,
       "travel_normalized_in": 21.133807
      }
@@ -373,6 +425,8 @@
      "own_cutting": 44.35472,
      "rapid_intra": 18.449193,
      "scope": "design",
+     "tour_model_capped": false,
+     "tour_model_in": 17.847166,
      "tour_share": 3.842656,
      "travel_normalized_in": 66.646568
     }
@@ -400,6 +454,8 @@
       "own_cutting": 13.613982,
       "rapid": 7.212035,
       "rapid_intra": 4.786026,
+      "tour_model_capped": false,
+      "tour_model_in": 5.657429305797677,
       "tour_share": 2.423435,
       "travel_normalized_in": 20.823444
      },
@@ -408,6 +464,8 @@
       "own_cutting": 17.113982,
       "rapid": 6.725911,
       "rapid_intra": 4.953298,
+      "tour_model_capped": false,
+      "tour_model_in": 5.833565084139111,
       "tour_share": 3.046473,
       "travel_normalized_in": 25.113754
      },
@@ -416,6 +474,8 @@
       "own_cutting": 15.36824,
       "rapid": 8.429758,
       "rapid_intra": 4.422759,
+      "tour_model_capped": false,
+      "tour_model_in": 6.05031576934982,
       "tour_share": 2.735712,
       "travel_normalized_in": 22.526711
      }
@@ -428,6 +488,8 @@
      "own_cutting": 46.096204,
      "rapid_intra": 14.162083,
      "scope": "design",
+     "tour_model_capped": false,
+     "tour_model_in": 17.54131,
      "tour_share": 8.20562,
      "travel_normalized_in": 68.463909
     }
@@ -455,6 +517,8 @@
       "own_cutting": 17.113982,
       "rapid": 6.965662,
       "rapid_intra": 5.908807,
+      "tour_model_capped": false,
+      "tour_model_in": 5.833565084139111,
       "tour_share": 2.83877,
       "travel_normalized_in": 25.861559
      },
@@ -463,6 +527,8 @@
       "own_cutting": 17.113982,
       "rapid": 8.499208,
       "rapid_intra": 5.302903,
+      "tour_model_capped": false,
+      "tour_model_in": 5.833565084139111,
       "tour_share": 2.83877,
       "travel_normalized_in": 25.255655
      },
@@ -471,6 +537,8 @@
       "own_cutting": 17.11824,
       "rapid": 10.199239,
       "rapid_intra": 5.935383,
+      "tour_model_capped": false,
+      "tour_model_in": 6.278670325255689,
       "tour_share": 2.839476,
       "travel_normalized_in": 25.893098
      }
@@ -483,6 +551,8 @@
      "own_cutting": 51.346204,
      "rapid_intra": 17.147093,
      "scope": "design",
+     "tour_model_capped": false,
+     "tour_model_in": 17.9458,
      "tour_share": 8.517016,
      "travel_normalized_in": 77.010312
     }

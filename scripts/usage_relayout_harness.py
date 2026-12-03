@@ -48,6 +48,9 @@ import yaml  # noqa: E402
 from plt_optimizer.generate.job_config import load_job_config  # noqa: E402
 from plt_optimizer.generate.job_prep import JobPreparationError, prepare_job  # noqa: E402
 from plt_optimizer.generate.usage_stats import (  # noqa: E402
+    NORM_FIELDS,
+    TOUR_MODEL_CAPPED_FIELD,
+    TOUR_MODEL_FIELD,
     build_usage_stats,
     layout_fingerprint,
     measure_label_travel,
@@ -61,8 +64,10 @@ BASELINE_PATH = REPO / "tests_deps" / "usage_relayout_baseline.json"
 
 #: The fixture's three copies are one design, so the design key that rows are
 #: grouped by is derived, not pinned: a fixture edit changes the key, not the
-#: test.
-DESIGN_KEYS = ("own_cutting", "rapid_intra", "tour_share", "travel_normalized_in")
+#: test. The four normalized fields plus the own-art tour MODEL and its cap flag:
+#: the table's whole point is to show `tour_share` moving under a layout knob
+#: while `tour_model_in` does not.
+DESIGN_KEYS = (*NORM_FIELDS, TOUR_MODEL_FIELD, TOUR_MODEL_CAPPED_FIELD)
 
 
 @dataclass
@@ -632,6 +637,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             f"{[round(float(row['own_cutting']), 4) for row in rows]} "
             f"intra={[round(float(row['rapid_intra']), 4) for row in rows]} "
             f"tour={[round(float(row['tour_share']), 4) for row in rows]} "
+            f"model={[row.get(TOUR_MODEL_FIELD) for row in rows]} "
             f"rapid(as reported)={[round(float(row['rapid']), 4) for row in rows]}"
         )
     print(

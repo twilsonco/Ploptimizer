@@ -1907,6 +1907,11 @@ class TestUsageEdgeCases:
                 "rapid_intra": pytest.approx(0.0),
                 "tour_share": pytest.approx(0.0),
                 "travel_normalized_in": pytest.approx(0.0),
+                # The second travel model is part of the row contract on every
+                # travel grain, and it is 0.0 here: no stroke is attributed to a
+                # placement, so there is no art to tour.
+                "tour_model_in": pytest.approx(0.0),
+                "tour_model_capped": False,
             }
         ]
 

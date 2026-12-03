@@ -21,6 +21,7 @@ that owns them).
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -33,12 +34,16 @@ from plt_optimizer.generate.usage_stats import (
     PLATE_ART_SCOPE,
     PLATE_FRAME_LABEL,
     PLATE_TOTAL_SCOPE,
+    TOUR_MODEL_CAPPED_FIELD,
+    TOUR_MODEL_FIELD,
     measure_label_travel,
 )
 from scripts.usage_relayout_harness import (
+    BASELINE_PATH,
     CASES,
     FIXTURE_SPEC,
     RunResult,
+    _moved,  # noqa: PLC2701 - the rig's own movement rule, pinned here
     mutate,
     resolve_knobs,
     summarize,
@@ -610,3 +615,163 @@ def _fixture_job() -> Dict[str, Any]:
     import yaml
 
     return dict(yaml.safe_load(FIXTURE_SPEC.read_text())["job"])
+
+
+# ==============================================================================
+# The shipped baseline: the tour MODEL rides along, and moves only with the art
+# ==============================================================================
+
+
+def _baseline() -> Dict[str, Any]:
+    """The committed re-layout baseline, as the rig wrote it.
+
+    Returns:
+        The parsed ``tests_deps/usage_relayout_baseline.json``.
+    """
+    return json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
+
+
+class TestShippedBaselineCarriesTheTourModel:
+    """The second travel model is recorded, and it is an addition, not a rewrite.
+
+    The baseline is the shop's regression record for the re-layout question, so the
+    model has to be IN it - and the model must not have disturbed the numbers the
+    baseline already pinned. Regenerating the baseline after the model landed added
+    70 keys and changed ZERO existing numbers, which is the property these tests
+    keep true: the field is additive beside the pool, never inside it.
+    """
+
+    def test_every_row_of_the_baseline_carries_the_model(self) -> None:
+        """A row without the field would compare nothing, silently.
+
+        If the model ever stopped being measured, the baseline comparison would
+        quietly go back to testing only the apportionment - the exact failure this
+        feature exists to make visible.
+        """
+        baseline = _baseline()
+        rows: List[Dict[str, Any]] = [
+            row
+            for case in baseline["cases"].values()
+            for copies in case["per_copy"].values()
+            for row in copies
+        ]
+        rows += [row for case in baseline["cases"].values() for row in case["per_design"].values()]
+        assert rows, "the baseline records no rows"
+        for row in rows:
+            assert TOUR_MODEL_FIELD in row, row.get("spec_id") or row.get("label_id")
+            assert TOUR_MODEL_CAPPED_FIELD in row
+
+    def test_the_model_never_moves_without_the_rows_own_art_moving(self) -> None:
+        """The model's whole contract, measured over every shipped case.
+
+        A design's model is computed from that design's own emitted strokes and
+        nothing else, so a layout edit that leaves the copy's art alone cannot move
+        it. The cases where the model DOES move are the cases where the sweep and
+        merge pass rewrote the art (this fixture's copies are packed touching, so
+        spacing, margin, plate size and `plate_fill` all rewrite it) - and each of
+        those moves `own_cutting` or `rapid_intra` on the same row, which is the
+        art moving. A model that moved on a row whose art sat still would be an
+        apportionment wearing a measurement's clothes.
+        """
+        baseline = _baseline()
+        reference = baseline["cases"]["base"]["per_copy"]
+        checked = 0
+        for case_name, case in baseline["cases"].items():
+            for spec_id, rows in case["per_copy"].items():
+                copies = reference.get(spec_id)
+                if copies is None:
+                    continue  # a case whose design key is new has no reference row
+                for index, row in enumerate(rows):
+                    if index >= len(copies):
+                        continue  # `count_2` adds copies; only shared copies compare
+                    base_row = copies[index]
+                    art_moved = _moved(row["own_cutting"], base_row["own_cutting"]) or _moved(
+                        row["rapid_intra"], base_row["rapid_intra"]
+                    )
+                    model_moved = _moved(row[TOUR_MODEL_FIELD], base_row[TOUR_MODEL_FIELD])
+                    assert not model_moved or art_moved, (
+                        case_name,
+                        spec_id,
+                        index,
+                        base_row[TOUR_MODEL_FIELD],
+                        row[TOUR_MODEL_FIELD],
+                    )
+                    checked += 1
+        assert checked, "no shared copies to compare"
+
+    def test_the_stock_case_moves_the_art_and_the_model_follows_it(self) -> None:
+        """A stock change is an ART change, and the model reads it as one.
+
+        Cutting a design in acrylic instead of UV engraves a different cutter set,
+        so the emitted strokes differ (51.3462 -> 46.0962 in of own cutting here) and
+        the model moves with them. Rows are keyed by design identity, which contains
+        the material, so the key changes too. A field that stayed put through this
+        would be measuring the design's SOURCE text, not the art the plotter receives
+        - which is the thing this model is defined over.
+        """
+        baseline = _baseline()
+
+        def cutting(case: Dict[str, Any]) -> float:
+            return sum(
+                float(row["own_cutting"]) for copies in case["per_copy"].values() for row in copies
+            )
+
+        def model(case: Dict[str, Any]) -> float:
+            return sum(
+                float(row[TOUR_MODEL_FIELD])
+                for copies in case["per_copy"].values()
+                for row in copies
+                if row.get(TOUR_MODEL_FIELD) is not None
+            )
+
+        case = baseline["cases"]["material_acrylic"]
+        reference = baseline["cases"]["base"]
+        assert cutting(case) == pytest.approx(46.096204, abs=1e-4)
+        assert cutting(reference) == pytest.approx(51.346204, abs=1e-4)
+        assert model(case) != pytest.approx(model(reference), abs=1e-3)
+
+    def test_the_baseline_pins_the_models_absolute_numbers(self) -> None:
+        """A silent change of convention would move these, and that is the point.
+
+        The tour model is a set of conventions (no entry hop, closures count, the
+        canonical entry end, greedy plus 2-opt). Each one changes the number, so the
+        fixture's values are pinned here: the twin's three copies price 5.878079 /
+        5.878079 / 6.405456 in of air, and the design row is their sum. The design key
+        is derived from the fixture, never written down, per `tests/AGENTS.md`.
+        """
+        baseline = _baseline()["cases"]["base"]
+        (design_row,) = list(baseline["per_design"].values())
+        assert design_row[TOUR_MODEL_FIELD] == pytest.approx(18.161615, abs=1e-4)
+        assert design_row[TOUR_MODEL_CAPPED_FIELD] is False
+        copies = [row for copies in baseline["per_copy"].values() for row in copies]
+        assert sorted(float(row[TOUR_MODEL_FIELD]) for row in copies) == pytest.approx(
+            [5.878079, 5.878079, 6.405456], abs=1e-4
+        )
+        # Independent by construction: it is neither of the pool numbers it sits
+        # beside, so a row cannot be read as reporting the same fact twice.
+        assert design_row[TOUR_MODEL_FIELD] != pytest.approx(
+            float(design_row["tour_share"]), abs=1e-3
+        )
+        assert design_row[TOUR_MODEL_FIELD] != pytest.approx(
+            float(design_row["rapid_intra"]), abs=1e-3
+        )
+
+    def test_the_model_sits_out_of_the_sum_that_reconciles(self) -> None:
+        """`travel_normalized_in` is still exactly the three pool parts.
+
+        The reconciliation the shop depends on (`docs/DONE.md`, 2026-11-16) says the
+        design rows sum to `distance.total`. That only survives if the model is a
+        REPORTED field and not a fourth additive part, so the sum is checked row by
+        row straight out of the baseline: the model is beside it, never inside it.
+        """
+        baseline = _baseline()
+        for case_name, case in baseline["cases"].items():
+            sources = [row for copies in case["per_copy"].values() for row in copies]
+            sources += list(case["per_design"].values())
+            for row in sources:
+                assert float(row["own_cutting"]) + float(row["rapid_intra"]) + float(
+                    row["tour_share"]
+                ) == pytest.approx(float(row["travel_normalized_in"]), abs=1e-4), (
+                    case_name,
+                    row.get("spec_id") or row.get("label_id"),
+                )

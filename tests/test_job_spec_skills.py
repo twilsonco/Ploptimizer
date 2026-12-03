@@ -204,6 +204,8 @@ _EXTRA_ALLOWED = {
     "own_cutting",  # usage travel split: the row's own art
     "rapid_intra",  # usage travel split: air travel inside the row's footprint
     "tour_share",  # usage travel split: apportioned share of the plate's tour
+    "tour_model_in",  # usage travel model: tour air measured over the row's own art
+    "tour_model_capped",  # usage travel model: the row was over the model's price cap
     "travel_normalized_in",  # usage travel split: the re-layout-stable sum
     "plate_frame",  # usage row key: marks the sheet-furniture row
     "per_copy_count",  # usage row key: one placed copy

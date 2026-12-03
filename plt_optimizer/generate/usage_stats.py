@@ -2079,6 +2079,9 @@ class _DistanceTotals:
             empty for a single-job run.
         by_plate: ``[cutting, rapid]`` per plate id.
         by_label: ``[cutting, rapid]`` per label placement id.
+        strokes_by_key: ``(plate, label)`` key -> flat ``(x0, y0, x1, y1)``
+            endpoints (DEVICE plotter units) of the key's own pen-down runs, the
+            input of the tour model :func:`own_art_tour_in`.
         class_by_label: Stroke-class cutting distance per placement id.
         files: One report row per measured file.
         unattributed_strokes: Strokes no slot could explain.
@@ -2118,6 +2121,11 @@ class _DistanceTotals:
     # ``(plate, label)`` key -> the label's own drill-hole contours, counted on
     # the structural layer (a per-path count, not the per-segment `stroke_count`).
     hole_paths: Dict[Tuple[int, str], int] = field(default_factory=dict)
+    # ``(plate, label)`` key -> the key's OWN strokes as flat (x0, y0, x1, y1)
+    # endpoints in device plotter units (see :meth:`add_stroke_span`). Device
+    # units, not inches: this is the geometry as written, and the model converts
+    # once, at the end, so the tour of a design is a function of its art alone.
+    strokes_by_key: Dict[Tuple[int, str], List[float]] = field(default_factory=dict)
     by_class: Dict[str, float] = field(default_factory=_zero_classes)
     by_cutter: Dict[Tuple[Any, Any], List[float]] = field(default_factory=dict)
     by_material: Dict[Any, List[float]] = field(default_factory=dict)
@@ -2265,6 +2273,36 @@ class _DistanceTotals:
         self._touch_key(key)
         if departure_id is not None and departure_id == label_id:
             self.rapid_intra[key] = self.rapid_intra.get(key, 0.0) + value
+
+    def add_stroke_span(
+        self,
+        label_id: str,
+        x0: float,
+        y0: float,
+        x1: float,
+        y1: float,
+        *,
+        plate: Optional[int] = None,
+    ) -> None:
+        """Record one pen-down run of a label's OWN art for the tour model.
+
+        Called once per contiguous cutting run of one owner (see
+        :func:`own_art_tour_in`): a run is the unit the tool visits, so its
+        entrance and exit are the two points a tour flies between.
+
+        Args:
+            label_id: The owning placement id. Never ``None`` - unattributed art
+                belongs to no design, so there is no design to model.
+            x0: Entrance X in device plotter units.
+            y0: Entrance Y in device plotter units.
+            x1: Exit X in device plotter units.
+            y1: Exit Y in device plotter units.
+            plate: Plate number for :attr:`strokes_by_key` keying; ``None`` falls
+                back to :attr:`plate_number` (see :meth:`add_cutting`).
+        """
+        key = self.key_for(label_id) if plate is None else (plate, label_id)
+        self._touch_key(key)
+        self.strokes_by_key.setdefault(key, []).extend((x0, y0, x1, y1))
 
     def add_stroke_cycle(
         self, stroke_class: str, label_id: Optional[str], job_owner: Optional[str] = None
@@ -2461,6 +2499,12 @@ class _DistanceTotals:
             self.cutting_by_key[key] = self.cutting_by_key.get(key, 0.0) + value
         for key, count in other.hole_paths.items():
             self.hole_paths[key] = self.hole_paths.get(key, 0) + count
+        # A design's strokes are spread over the per-cutter files that engrave it
+        # (its text layer, its relief fill, its punches), so the fold is a
+        # concatenation, not a sum: the tour model runs over the UNION of a row's
+        # strokes, which is the art the row actually puts on the sheet.
+        for key, spans in other.strokes_by_key.items():
+            self.strokes_by_key.setdefault(key, []).extend(spans)
         for key in other.intra_keys:
             self._touch_key(key)
 
@@ -2752,6 +2796,49 @@ def _measure_document(
                 owners.append(point_label(mid_x, mid_y, True))
         return owners
 
+    # The art as the tour model needs it: one (entrance, exit) span per pen-down
+    # run of one owner. A path can engrave several labels (the writer merges
+    # contours, and a merged contour is split segment by segment - see
+    # ``contour_owners``), so a run breaks at every owner change and at every
+    # pen-up move. Coordinates stay in DEVICE plotter units: the model converts
+    # once, so a design's tour is a function of its art alone.
+    run_owner: Optional[str] = None
+    run_x0 = run_y0 = run_x1 = run_y1 = 0.0
+
+    def end_run() -> None:
+        """Charge the pen-down run built so far to its owner (no-op when none)."""
+        nonlocal run_owner
+        if run_owner is not None:
+            totals.add_stroke_span(run_owner, run_x0, run_y0, run_x1, run_y1)
+        run_owner = None
+
+    def take_run(owner: Optional[str], x0: float, y0: float, x1: float, y1: float) -> None:
+        """Extend the pen-down run with one cutting segment, or start a new one.
+
+        A run continues only when the segment is the OWNER's art AND starts
+        exactly where the run stopped: a parser path can carry several pen-down
+        runs of one owner with a pen-up move between them (the writer's merged
+        files do, and so does every `PU..;PD..;PU..;PD..;` section a test writes),
+        and the air between them is exactly what the tour model prices. Endpoint
+        equality is exact device-unit equality, the same rule
+        :func:`_chain_spans` chains on.
+
+        Args:
+            owner: The placement this segment's art belongs to, or ``None`` when
+                no slot explains it (unattributed art is no design's tour).
+            x0: Segment start X in device plotter units.
+            y0: Segment start Y in device plotter units.
+            x1: Segment end X in device plotter units.
+            y1: Segment end Y in device plotter units.
+        """
+        nonlocal run_owner, run_x0, run_y0, run_x1, run_y1
+        if run_owner is not None and owner == run_owner and (x0, y0) == (run_x1, run_y1):
+            run_x1, run_y1 = x1, y1
+            return
+        end_run()
+        run_owner = owner
+        run_x0, run_y0, run_x1, run_y1 = x0, y0, x1, y1
+
     for path in document.stroke_paths:
         layer_class = (
             frame.stroke_class.get(_path_signature(path), BORDER_CLASS)
@@ -2826,6 +2913,9 @@ def _measure_document(
                 job_owner,
                 departure_id=point_label(position[0], position[1], structural),
             )
+        # One pen-down run at a time; the run bookkeeping is per path (see
+        # ``take_run``).
+        run_owner = None
         for seg in path.segments:
             # Cutting travel follows the segment's midpoint; a rapid lead
             # follows its destination, which is where the next cut starts.
@@ -2850,6 +2940,7 @@ def _measure_document(
                         else structural_owner
                     )
                     charged_cutting += 1
+                    take_run(owner_id, seg.start.x, seg.start.y, seg.end.x, seg.end.y)
                     totals.add_cutting(
                         length,
                         _segment_class(kind, layer_class, owner),
@@ -2867,11 +2958,13 @@ def _measure_document(
                 else:
                     # A pen-up move inside one contour never leaves its owner's
                     # footprint, so both ends are the unit owner.
+                    end_run()
                     totals.add_rapid(
                         length, structural_owner, job_owner, departure_id=structural_owner
                     )
                 continue
             if seg.is_cutting:
+                take_run(label_id, seg.start.x, seg.start.y, seg.end.x, seg.end.y)
                 if not cycle_charged:
                     totals.add_stroke_cycle(
                         _segment_class(kind, layer_class, owner), label_id, job_owner
@@ -2883,12 +2976,14 @@ def _measure_document(
                 if label_id is not None:
                     owned_cutting += 1
             else:
+                end_run()
                 totals.add_rapid(
                     length,
                     label_id,
                     job_owner,
                     departure_id=point_label(seg.start.x, seg.start.y, structural),
                 )
+        end_run()
         if cutting and owned_cutting == 0:
             totals.unattributed_strokes += 1
         # Where the tool stops is where the next path starts from.
@@ -2990,6 +3085,403 @@ NORM_FIELDS: Tuple[str, ...] = (
     "tour_share",
     "travel_normalized_in",
 )
+
+#: The design-row key carrying :func:`own_art_tour_in`. Deliberately NOT in
+#: :data:`NORM_FIELDS`: it is a second, independent travel MODEL over a design's
+#: own strokes, and adding it to the normalized sum would double-count every hop
+#: the report already measures (it includes what ``rapid_intra`` measures) and
+#: would break the reconciliation with ``distance.total``.
+TOUR_MODEL_FIELD = "tour_model_in"
+
+#: Design-row flag naming the one case ``tour_model_in`` reports ``None``: the
+#: design's art exceeds :data:`TOUR_MODEL_MAX_STROKES`.
+TOUR_MODEL_CAPPED_FIELD = "tour_model_capped"
+
+#: Maximum chained strokes :func:`own_art_tour_in` will model. The tour is a
+#: greedy nearest-neighbour, so its cost is quadratic in the chain count, and the
+#: report is built in the same process as the job on the plotter PC. Chaining
+#: (see :func:`_chain_spans`) collapses a whole pen-down run into ONE node, so a
+#: relief fill's tens of thousands of arcs are a single node and the cap is out of
+#: reach of real art. A design that does exceed it reports ``tour_model_in: null``
+#: with :data:`TOUR_MODEL_CAPPED_FIELD` true - never a value computed over an
+#: arbitrary subset of its art, which would move when the layout moves.
+TOUR_MODEL_MAX_STROKES: int = 4000
+
+#: Chain count up to which :func:`own_art_tour_in` refines its greedy route with
+#: 2-opt and segment moves. Greedy nearest-neighbour is a poor tour on dispersed
+#: art - measured on 40 random artworks of 5-8 strokes it ran up to 1.67x the
+#: optimal route - and a number that is 60% padding is not a cost signal, so small
+#: art (every real glyph, panel and mark, and the whole sheet furniture) gets the
+#: local search that closes that gap. Local search is O(n^2) per sweep, and the
+#: report is built in the job process, so art above this count keeps the greedy
+#: route alone: a monotone, deterministic UPPER bound on a good tour, which is the
+#: same convention the plotter's own fast tour mode documents (2-opt on top of
+#: nearest-neighbour, :mod:`plt_optimizer.generate.vectorize`).
+TOUR_MODEL_REFINE_MAX_CHAINS: int = 256
+
+
+def _chain_spans(spans: Sequence[float]) -> List[Tuple[float, float, float, float]]:
+    """Join strokes that share an exact endpoint into pen-down chains.
+
+    The plotter engraves a stroke pen-down from its entrance to its exit; when one
+    stroke's exit is exactly the next stroke's entrance the tool never lifts, so
+    the pair is ONE visit as far as air travel is concerned. Chaining is a property
+    of the ART, not of the layout - and it is what keeps the tour model of a relief
+    fill (tens of thousands of arcs, one serpentine run) at a single node instead
+    of tens of thousands of nearest-neighbour candidates.
+
+    Args:
+        spans: Flat ``(x0, y0, x1, y1)`` per stroke - entrance then exit - in
+            device plotter units, in measurement order.
+
+    Returns:
+        One ``(x0, y0, x1, y1)`` per maximal pen-down chain, in the order each
+        chain's first stroke was measured. A vertex shared by more than two strokes
+        (contours meeting at one point) is resolved greedily in measurement order;
+        how such a junction is paired changes no distance, only which pair of ends
+        the chain reports.
+    """
+    count = len(spans) // 4
+    if count == 0:
+        return []
+    adj: Dict[Tuple[float, float], List[int]] = {}
+    for index in range(count):
+        base = index * 4
+        adj.setdefault((spans[base], spans[base + 1]), []).append(index)
+        adj.setdefault((spans[base + 2], spans[base + 3]), []).append(index)
+    used = [False] * count
+
+    def take(point: Tuple[float, float]) -> int:
+        """Return the index of one unused stroke touching ``point``, or -1.
+
+        Args:
+            point: The endpoint to extend from.
+
+        Returns:
+            The stroke index, or -1 when every stroke at that point is used.
+        """
+        bucket = adj.get(point)
+        if bucket is None:
+            return -1
+        while bucket:
+            index = bucket.pop()
+            if not used[index]:
+                return index
+        return -1
+
+    chains: List[Tuple[float, float, float, float]] = []
+    for index in range(count):
+        if used[index]:
+            continue
+        used[index] = True
+        base = index * 4
+        start = (spans[base], spans[base + 1])
+        end = (spans[base + 2], spans[base + 3])
+        for extending_start in (True, False):
+            while True:
+                point = start if extending_start else end
+                nxt = take(point)
+                if nxt < 0:
+                    break
+                used[nxt] = True
+                base = nxt * 4
+                head = (spans[base], spans[base + 1])
+                tail = (spans[base + 2], spans[base + 3])
+                other = tail if head == point else head
+                if extending_start:
+                    start = other
+                else:
+                    end = other
+        chains.append((start[0], start[1], end[0], end[1]))
+    return chains
+
+
+def own_art_tour_in(
+    spans: Sequence[float],
+    max_strokes: Optional[int] = None,
+) -> Optional[float]:
+    """MODEL the air travel a tour needs to engrave one design's OWN strokes.
+
+    A MODEL, not a measurement. ``distance.by_label[].rapid`` and
+    ``distance.total.rapid`` are what the machine flew; this function answers a
+    different question - what would a tour spend if it visited nothing but these
+    strokes? Because the answer depends on no plate, no neighbour and no packing,
+    it is the same number in every layout of the same art, which is what the
+    apportioned ``tour_share`` cannot be (see :func:`_normalized_travel`).
+
+    The model: chain the strokes into pen-down runs (:func:`_chain_spans`) - a
+    stroke whose exit is exactly the next stroke's entrance is engraved without a
+    pen-up, so the run is ONE visit; start at the endpoint nearest the lower-left
+    corner of the art's own bounding box, a fact about the art and not about the
+    sheet; fly the greedy nearest-neighbour route, entering each chain at its
+    nearer end and leaving by its far end; then shorten that route with 2-opt
+    reversals (:func:`_two_opt_route`) while the chain count is at or below
+    :data:`TOUR_MODEL_REFINE_MAX_CHAINS`. The path is open - no return to the
+    start, no hop from the plotter origin: where the machine parks is plate
+    context.
+
+    Why the refinement: greedy nearest-neighbour alone is a poor tour on dispersed
+    art - measured against an exact Held-Karp optimum on 60 random artworks of
+    5-9 chains, greedy ran 1.080x the optimum on average and 1.666x at worst,
+    while greedy + 2-opt ran 1.042x on average and 1.356x at worst (18 of 60
+    exactly optimal), and never worse than greedy on any of them. A number that is
+    60% padding is not a cost signal. Real art is small compared with the refine
+    cap: the twin fixture's busiest design is 28 chains; the whole 14x14 sheet
+    furniture is 497 (above the cap, priced by the greedy route alone - a
+    deterministic upper bound on a good tour, the same convention the plotter's own
+    fast tour mode documents: 2-opt on top of nearest-neighbour, see
+    :mod:`plt_optimizer.generate.vectorize`).
+
+    Determinism: ties break on the candidates' own coordinates, never on
+    measurement order, and a 2-opt sweep takes the first strict improvement in
+    index order, so the value is stable across files, processes and the packer's
+    90-degree rotations (a rotation is an isometry - every distance this model
+    reads is preserved, so every accepted move is the same move). Translation
+    invariance is the same fact.
+
+    What it is NOT: an additive term. Its sum over a job's designs is NOT
+    ``distance.total.rapid_tour`` - a real tour shares hops between designs, and a
+    per-design tour counts a hop into and out of every design separately. That is
+    why the field lives beside ``tour_share`` and reconciles with nothing.
+
+    Args:
+        spans: Flat ``(x0, y0, x1, y1)`` per stroke, device plotter units, in
+            measurement order.
+        max_strokes: Refuse above this chain count. Defaults to
+            :data:`TOUR_MODEL_MAX_STROKES`, read at call time.
+
+    Returns:
+        The modelled tour in inches; ``0.0`` for an art with no stroke or one
+        stroke (a single visit flies no hop); ``None`` when the chain count
+        exceeds ``max_strokes``.
+    """
+    limit = TOUR_MODEL_MAX_STROKES if max_strokes is None else max_strokes
+    chains = _chain_spans(spans)
+    count = len(chains)
+    if count <= 1:
+        return 0.0
+    if count > limit:
+        return None
+
+    # Canonical start: the chain endpoint nearest the lower-left corner of the
+    # art's OWN bounding box - a fact about the art, not about the sheet.
+    min_x = min(min(chain[0], chain[2]) for chain in chains)
+    min_y = min(min(chain[1], chain[3]) for chain in chains)
+    best_corner: Optional[Tuple[float, float, float, float, float, float, float]] = None
+    start_chain = 0
+    start_end = 0
+    for chain_index, (x0, y0, x1, y1) in enumerate(chains):
+        for end in (0, 2):
+            px = x0 if end == 0 else x1
+            py = y0 if end == 0 else y1
+            token = ((px - min_x) ** 2 + (py - min_y) ** 2, px, py, x0, y0, x1, y1)
+            if best_corner is None or token < best_corner:
+                best_corner = token
+                start_chain = chain_index
+                start_end = end
+    start = chains[start_chain]
+    # The tool engraves the start chain first, so it is standing at that chain's
+    # FAR end when the first hop begins - the canonical end it entered by is
+    # behind it. Charging the hop from the entry point would price a flight the
+    # machine already made pen-down.
+    exit_end = 2 - start_end
+    x, y = start[exit_end], start[exit_end + 1]
+
+    hypot = math.hypot
+    unvisited = set(range(count))
+    unvisited.discard(start_chain)
+    # The route as a list of (chain index, entry end): entry end 0 means the tool
+    # flies to (x0, y0) and leaves by (x1, y1), entry end 2 the other way round.
+    route: List[Tuple[int, int]] = [(start_chain, start_end)]
+    x, y = start[exit_end], start[exit_end + 1]
+    while unvisited:
+        best_distance = math.inf
+        best_index = -1
+        best_entry = 0
+        best_token: Tuple[float, float, float, float, float, float] = (math.inf,) * 6
+        for chain_index in unvisited:
+            x0, y0, x1, y1 = chains[chain_index]
+            d0 = hypot(x0 - x, y0 - y)
+            d1 = hypot(x1 - x, y1 - y)
+            if d0 <= d1:
+                # Enter at the near end, leave by the far end.
+                distance, entry, entry_end = d0, (x0, y0), 0
+            else:
+                distance, entry, entry_end = d1, (x1, y1), 2
+            if distance < best_distance:
+                take_candidate = True
+            elif distance == best_distance:
+                # Deterministic tie-break on the art's own coordinates, so the
+                # route - and the printed number - never depends on file order.
+                take_candidate = (entry[0], entry[1], x0, y0, x1, y1) < best_token
+            else:
+                take_candidate = False
+            if take_candidate:
+                best_distance = distance
+                best_index = chain_index
+                best_entry = entry_end
+                best_token = (entry[0], entry[1], x0, y0, x1, y1)
+        if best_index < 0:
+            break
+        unvisited.discard(best_index)
+        route.append((best_index, best_entry))
+        chain = chains[best_index]
+        x, y = chain[2 - best_entry], chain[3 - best_entry]
+
+    if count <= TOUR_MODEL_REFINE_MAX_CHAINS:
+        route = _two_opt_route(chains, route)
+    return _route_hops_in(chains, route)
+
+
+def _chain_exit(chain: Tuple[float, float, float, float], entry_end: int) -> Tuple[float, float]:
+    """The point the tool is standing at after engraving a chain pen-down.
+
+    Args:
+        chain: The ``(x0, y0, x1, y1)`` chain.
+        entry_end: 0 when the tool entered at ``(x0, y0)``, 2 when it entered at
+            ``(x1, y1)``.
+
+    Returns:
+        The far endpoint - the exit the next hop starts from.
+    """
+    return (chain[2 - entry_end], chain[3 - entry_end])
+
+
+def _route_hops_in(
+    chains: Sequence[Tuple[float, float, float, float]],
+    route: Sequence[Tuple[int, int]],
+) -> float:
+    """Total hop distance of a route, in inches.
+
+    Args:
+        chains: The art's chains.
+        route: The visit order as ``(chain index, entry end)`` pairs.
+
+    Returns:
+        The sum of the hops between consecutive visits, in inches. No entry hop
+        and no return hop: the same open-path convention as
+        :func:`own_art_tour_in`.
+    """
+    hypot = math.hypot
+    total = 0.0
+    for index in range(1, len(route)):
+        previous = chains[route[index - 1][0]]
+        x, y = _chain_exit(previous, route[index - 1][1])
+        chain = chains[route[index][0]]
+        entry = route[index][1]
+        total += hypot(chain[entry] - x, chain[entry + 1] - y)
+    return units_to_inches(total)
+
+
+def _two_opt_route(
+    chains: Sequence[Tuple[float, float, float, float]],
+    route: List[Tuple[int, int]],
+) -> List[Tuple[int, int]]:
+    """Shorten a route by 2-opt reversals, deterministically.
+
+    A 2-opt move reverses a contiguous slice of the visit order and enters every
+    reversed chain at its OTHER end (the chain is engraved pen-down, so reversing
+    the visit means reversing the cut direction). Reversing a slice leaves every
+    hop INSIDE it the same length - each internal hop is between the same pair of
+    chain ends - so only the two hops at the slice's borders change, and the move
+    is scored from those two alone.
+
+    Determinism: the first strict improvement in index order is applied and the
+    sweep restarts, so the result depends on the geometry alone, never on dict
+    order, file order or a random seed. Under a translation or rotation every
+    distance is preserved, so the accepted moves - and the final length - are the
+    same, which is what keeps the model invariant (see :func:`own_art_tour_in`).
+
+    Args:
+        chains: The art's chains.
+        route: The greedy route to improve, as ``(chain index, entry end)`` pairs.
+
+    Returns:
+        The improved route. Its first visit is untouched: the canonical start is
+        the model's convention, not a variable.
+    """
+    count = len(route)
+    if count < 3:
+        return route
+    hypot = math.hypot
+
+    def hop(left: Tuple[int, int], right: Tuple[int, int]) -> float:
+        """Device-unit hop from one visit's exit to the next visit's entrance.
+
+        Args:
+            left: The visit the tool is leaving.
+            right: The visit it is flying to.
+
+        Returns:
+            The hop length in device plotter units.
+        """
+        x, y = _chain_exit(chains[left[0]], left[1])
+        chain = chains[right[0]]
+        return hypot(chain[right[1]] - x, chain[right[1] + 1] - y)
+
+    def flip(visit: Tuple[int, int]) -> Tuple[int, int]:
+        """The same visit with the chain engraved the other way round.
+
+        Args:
+            visit: The ``(chain index, entry end)`` pair.
+
+        Returns:
+            The pair entering at the opposite end.
+        """
+        return (visit[0], 2 - visit[1])
+
+    # One pass is O(n^2) and each accepted move strictly shortens the route, so
+    # the loop terminates; the sweep cap is a guard for pathological art, not a
+    # normal exit (a 256-chain design converges in a handful of sweeps).
+    for _sweep in range(4 * count):
+        improved = False
+        for i in range(1, count - 1):
+            left = route[i - 1]
+            for j in range(i + 1, count):
+                removed = hop(left, route[i])
+                added = hop(left, flip(route[j]))
+                if j + 1 < count:
+                    removed += hop(route[j], route[j + 1])
+                    added += hop(flip(route[i]), route[j + 1])
+                # Relative improvement, so the acceptance test does not depend on
+                # the absolute scale of the art (a 0.1 in label and a 60 in sheet
+                # are both judged on their own distances).
+                if added < removed * (1.0 - 1e-12):
+                    block = [flip(visit) for visit in reversed(route[i : j + 1])]
+                    route = route[:i] + block + route[j + 1 :]
+                    improved = True
+                    break
+            if improved:
+                break
+        if not improved:
+            break
+    return route
+
+
+def _tour_model_value(model: Optional[float]) -> Optional[float]:
+    """Round a modelled tour for a report row, keeping the refusal to model.
+
+    Args:
+        model: Inches from :func:`own_art_tour_in`, or ``None`` when the design's
+            art exceeds :data:`TOUR_MODEL_MAX_STROKES`.
+
+    Returns:
+        The rounded inches, or ``None``.
+    """
+    return None if model is None else _round(model)
+
+
+def _tour_models(totals: _DistanceTotals) -> Dict[Tuple[int, str], Optional[float]]:
+    """Model the own-art tour of every measured ``(plate, label)`` row.
+
+    Args:
+        totals: The accumulators filled by the measurement pass.
+
+    Returns:
+        ``(plate, label)`` key to :func:`own_art_tour_in` of that row's own
+        strokes, inches (``None`` when the row's art exceeds the cap).
+    """
+    return {key: own_art_tour_in(spans) for key, spans in totals.strokes_by_key.items()}
 
 
 def _allocate_shares(total: float, weights: Sequence[float]) -> List[float]:
@@ -3184,6 +3676,50 @@ def _distance_rows(
     norm = _normalized_travel(totals)
     plate_norm = _normalized_plate_totals(norm)
     norm_fields = NORM_FIELDS
+    # The second travel model, measured over each row's OWN strokes: layout-
+    # invariant by construction, and deliberately outside the reconciliation (see
+    # :func:`own_art_tour_in`).
+    tour_models = _tour_models(totals)
+
+    def tour_model_fields(plate: int, label_id: str) -> Dict[str, Any]:
+        """The own-art tour model of one ``(plate, label)`` row, as report fields.
+
+        Args:
+            plate: The 1-based plate number (or :data:`UNRESOLVED_PLATE`).
+            label_id: The placement id (or :data:`PLATE_FRAME_LABEL`).
+
+        Returns:
+            :data:`TOUR_MODEL_FIELD` / :data:`TOUR_MODEL_CAPPED_FIELD`. A row the
+            measurement pass recorded no strokes for - sheet furniture drawn on a
+            plate that has none - reports ``0.0``: there is no art to tour.
+        """
+        if (plate, label_id) not in tour_models:
+            return {TOUR_MODEL_FIELD: 0.0, TOUR_MODEL_CAPPED_FIELD: False}
+        model = tour_models[(plate, label_id)]
+        return {TOUR_MODEL_FIELD: _tour_model_value(model), TOUR_MODEL_CAPPED_FIELD: model is None}
+
+    def plate_tour_model_fields(plate: int) -> Dict[str, Any]:
+        """The own-art tour model summed over every row of one plate.
+
+        The plate row's other travel fields are plate sums, so this is too. A plate
+        with one over-cap design reports ``null`` with the cap flag set - never a
+        partial sum of the rows that were modelled.
+
+        Args:
+            plate: The 1-based plate number (or :data:`UNRESOLVED_PLATE`).
+
+        Returns:
+            :data:`TOUR_MODEL_FIELD` / :data:`TOUR_MODEL_CAPPED_FIELD`.
+        """
+        models = [value for (row_plate, _label), value in tour_models.items() if row_plate == plate]
+        if not models:
+            return {TOUR_MODEL_FIELD: 0.0, TOUR_MODEL_CAPPED_FIELD: False}
+        total = 0.0
+        for value in models:
+            if value is None:
+                return {TOUR_MODEL_FIELD: None, TOUR_MODEL_CAPPED_FIELD: True}
+            total += value
+        return {TOUR_MODEL_FIELD: _round(total), TOUR_MODEL_CAPPED_FIELD: False}
 
     # Job roll-up of the normalized split, over EVERY row (designs and the
     # plate-frame furniture). The tour is what is left of the plate's rapid once
@@ -3198,6 +3734,9 @@ def _distance_rows(
     # here. No plate, no stock: a design that moves sheets is the same design.
     design_norm: Dict[str, Dict[str, float]] = {}
     design_placements: Dict[str, List[str]] = {}
+    # Spec id -> the modelled tour summed over its copies; ``None`` once any copy
+    # was too large to model (never a partial sum of the copies that were).
+    design_tour: Dict[str, Optional[float]] = {}
     for _plate, label_id in sorted(norm):
         if label_id == PLATE_FRAME_LABEL:
             continue
@@ -3205,6 +3744,12 @@ def _distance_rows(
         bucket = design_norm.setdefault(spec_id, dict.fromkeys(norm_fields, 0.0))
         for field_name in norm_fields:
             bucket[field_name] += float(norm[(_plate, label_id)][field_name])
+        model = tour_models.get((_plate, label_id))
+        running = design_tour.setdefault(spec_id, 0.0)
+        if model is None:
+            design_tour[spec_id] = None
+        elif running is not None:
+            design_tour[spec_id] = running + model
         design_placements.setdefault(spec_id, []).append(label_id)
     by_design_keys = sorted(
         design_norm,
@@ -3317,6 +3862,7 @@ def _distance_rows(
                     field_name: _round(plate_norm.get(key, {}).get(field_name, 0.0))
                     for field_name in NORM_FIELDS
                 },
+                **plate_tour_model_fields(key),
             }
             for key in by_plate_keys
         ],
@@ -3349,6 +3895,7 @@ def _distance_rows(
                     }
                 ),
                 **normalized_fields(label_meta.get(key, (key, UNRESOLVED_PLATE, None))[1], key),
+                **tour_model_fields(label_meta.get(key, (key, UNRESOLVED_PLATE, None))[1], key),
                 "by_class": {
                     class_name: _round(totals.class_by_label.get(key, _zero_classes())[class_name])
                     for class_name in DISTANCE_CLASSES
@@ -3371,6 +3918,19 @@ def _distance_rows(
                 # moves when the art changes, never when its slots move.
                 "holes": holes_by_spec.get(key, (0, 0))[1],
                 **{field_name: _round(design_norm[key][field_name]) for field_name in norm_fields},
+                # A SECOND travel model, not a share of the measured pool: the air
+                # travel a tour would spend visiting this design's own strokes,
+                # summed over its copies (divide by ``copies`` for the per-copy
+                # model). It moves when the ART moves and never when a neighbour,
+                # a sheet size or a spacing moves - which is exactly what
+                # ``tour_share`` cannot promise. It is not in
+                # ``travel_normalized_in`` and reconciles with nothing: a real
+                # tour shares its hops between designs, so the sum of per-design
+                # tours is NOT ``total.rapid_tour`` (see :func:`own_art_tour_in`).
+                # ``null`` pairs with ``tour_model_capped`` - the art is too large
+                # to model, and no subset of it is reported as if it were the whole.
+                TOUR_MODEL_FIELD: _tour_model_value(design_tour.get(key)),
+                TOUR_MODEL_CAPPED_FIELD: design_tour.get(key) is None,
             }
             for key in by_design_keys
         ],
@@ -3935,6 +4495,7 @@ def measure_label_travel(
         rates_by_layer=None,
     )
     norm = _normalized_travel(totals)
+    tour_models = _tour_models(totals)
     holes = _design_holes(resolved_labels)
 
     def row_of(plate: int, label_id: str) -> Dict[str, Any]:
@@ -3946,10 +4507,11 @@ def measure_label_travel(
 
         Returns:
             The row: placement identity, measured cutting / rapid, the design's
-            hole count, and the normalized-travel split.
+            hole count, the normalized-travel split, and the own-art tour model.
         """
         spec_id = label_meta.get(label_id, (label_id, UNRESOLVED_PLATE, None))[0]
         pair = totals.by_label.get(label_id, [0.0, 0.0])
+        model = tour_models.get((plate, label_id))
         return {
             "plate": None if plate == UNRESOLVED_PLATE else plate,
             "label_id": label_id,
@@ -3960,6 +4522,8 @@ def measure_label_travel(
             "rapid": _round(pair[1]),
             "holes": holes.get(spec_id, (0, 0))[0],
             **{field: norm[(plate, label_id)][field] for field in NORM_FIELDS},
+            TOUR_MODEL_FIELD: model,
+            TOUR_MODEL_CAPPED_FIELD: model is None,
         }
 
     copy_rows = [
@@ -3992,6 +4556,10 @@ def measure_label_travel(
 
 #: The distance fields a design row sums over its copies.
 _SUMMED_ROW_FIELDS: Tuple[str, ...] = ("cutting", "rapid", *NORM_FIELDS)
+# The own-art tour model is summed by hand in :func:`_design_rows`, not here:
+# a copy row can report ``None`` (art too large to model), and ``None`` must
+# poison the design row rather than sum as a number - see
+# :data:`TOUR_MODEL_CAPPED_FIELD`.
 
 
 def _design_rows(
@@ -4045,12 +4613,19 @@ def _design_rows(
                 # so the row moves when the art changes, never when slots move.
                 "holes": holes_by_spec.get(spec_id, (0, 0))[1],
                 **dict.fromkeys(_SUMMED_ROW_FIELDS, 0.0),
+                TOUR_MODEL_FIELD: 0.0,
+                TOUR_MODEL_CAPPED_FIELD: False,
             }
         bucket["copies"] += 1
         bucket["placements"].append(str(row["label_id"]))
         bucket["relief"] = bool(bucket["relief"]) or bool(row["relief"])
         for name in _SUMMED_ROW_FIELDS:
             bucket[name] = float(bucket[name]) + float(row[name])
+        model = row.get(TOUR_MODEL_FIELD)
+        if model is None:
+            bucket[TOUR_MODEL_CAPPED_FIELD] = True
+        elif not bucket[TOUR_MODEL_CAPPED_FIELD]:
+            bucket[TOUR_MODEL_FIELD] = float(bucket[TOUR_MODEL_FIELD]) + float(model)
 
     rows: List[Dict[str, Any]] = []
     ordered = sorted(
@@ -4062,6 +4637,9 @@ def _design_rows(
         bucket["placements"] = sorted(bucket["placements"])
         for name in _SUMMED_ROW_FIELDS:
             bucket[name] = _round(float(bucket[name]))
+        bucket[TOUR_MODEL_FIELD] = (
+            None if bucket[TOUR_MODEL_CAPPED_FIELD] else _round(float(bucket[TOUR_MODEL_FIELD]))
+        )
         rows.append(bucket)
     if frame_rows:
         rows.append(
@@ -4081,6 +4659,16 @@ def _design_rows(
                     name: _round(sum(float(row[name]) for row in frame_rows.values()))
                     for name in _SUMMED_ROW_FIELDS
                 },
+                # The model poisons the sum: one sheet too large to model leaves
+                # the furniture row without a model, never a partial one.
+                TOUR_MODEL_FIELD: (
+                    None
+                    if any(row.get(TOUR_MODEL_FIELD) is None for row in frame_rows.values())
+                    else _round(sum(float(row[TOUR_MODEL_FIELD]) for row in frame_rows.values()))
+                ),
+                TOUR_MODEL_CAPPED_FIELD: any(
+                    bool(row.get(TOUR_MODEL_CAPPED_FIELD)) for row in frame_rows.values()
+                ),
             }
         )
     return rows
