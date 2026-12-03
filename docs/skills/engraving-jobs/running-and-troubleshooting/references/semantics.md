@@ -329,11 +329,10 @@ which contains no model at all.)
 
 How the model prices a design, and the four conventions that make it reproducible:
 
-- **One chain per stroke, entered at one end and exited at the other.** A *closed*
-  contour contributes two chains: its runs plus its closing hop, which the plotter
-  really does fly (the export emits `PD` for it). Measured on a 13-glyph run of the
-  production font, counting closures adds 3.587 in of tour hops and reorders the
-  visit sequence.
+- **One chain per stroke, entered at one end and exited at the other.** A *closed* contour is one
+  chain too, and it is priced with its closing hop, which the plotter really does fly (the export
+  emits `PD` for it). Measured on a 13-glyph run of the production font, counting closures adds 3.587
+  in of tour hops and reorders the visit sequence.
 - **No entry and no exit hop.** The plate's tour pays to reach a design and, for the
   last design on a cutter's plate, to leave it. That cost belongs to the tour, not to
   the design, so this model starts at the design's own art and stops there. (Every
@@ -348,7 +347,11 @@ How the model prices a design, and the four conventions that make it reproducibl
   5–9 chains it ran 1.080x the optimum on average and 1.666x at worst. With 2-opt the
   same 60 run 1.042x on average and 1.356x at worst, 18 of them exactly optimal, and
   2-opt never made a route longer, so the sweep converges. A design over the price cap
-  is priced by the greedy route alone and reports `tour_model_capped: true`.
+  (`_TOUR_MODEL_MAX_CHAINS = 4096` chains, `_TOUR_MODEL_MAX_HOPS = 1_000_000` greedy hops) reports
+  `null` with `tour_model_capped: true` rather than a truncated route: 2-opt is quadratic, a
+  truncated tour is not a bound on the full one (a 320-chain relief pocket measures 86.51 in with
+  2-opt against ~300 in of raw greedy hops), and a silently cheap row would be read as a cheap
+  design.
 
 Two reading rules: a curve-heavy design reads high on this field for its cutting,
 because arcs come out as many short chains and a tour over many short chains is
