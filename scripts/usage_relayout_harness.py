@@ -122,7 +122,11 @@ def mutate(base: Mapping[str, Any], changes: Mapping[str, Any]) -> Dict[str, Any
     Args:
         base: The spec mapping (the fixture's YAML, unwrapped from ``job``).
         changes: Dotted paths to values, e.g. ``{"plates.0.width": 14}`` (an
-            all-digit path segment indexes a list).
+            all-digit path segment indexes a list). A ``None`` value REMOVES the
+            key, and prunes every container the removal leaves empty: a spec left
+            with ``plate_fill: {}`` is not a spec with the block removed, and the
+            schema reads an emptied block as an explicit defaulted one - which
+            measures the case the caller thought it dropped.
 
     Returns:
         A mutated deep copy; ``base`` is unchanged.
@@ -138,13 +142,25 @@ def mutate(base: Mapping[str, Any], changes: Mapping[str, Any]) -> Dict[str, Any
     spec: Dict[str, Any] = copy.deepcopy(dict(base))
     for dotted, value in changes.items():
         parts = dotted.split(".")
+        # The containers on the path, outermost first, so a removal can prune
+        # inward-out from the leaf (the spec root is never on the list, so it is
+        # never pruned, and a container that still has keys stops the walk).
+        parents: List[Tuple[Any, str]] = []
         node: Any = spec
         for part in parts[:-1]:
+            parents.append((node, part))
             node = node[int(part)] if part.isdigit() else node[part]
         last = parts[-1]
         if value is None:
             if isinstance(node, dict) and last in node:
                 del node[last]
+                for parent, key in reversed(parents):
+                    index = int(key) if key.isdigit() else key
+                    child = parent[index]
+                    if isinstance(child, (dict, list)) and not child:
+                        del parent[index]
+                    else:
+                        break
             continue
         if isinstance(node, list):
             node[int(last)] = value

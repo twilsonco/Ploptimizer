@@ -3902,6 +3902,14 @@ def measure_label_travel(
     :func:`build_usage_stats`, which uses the same frames, the same attribution
     and the same normalization - so the rows and the block cannot disagree.
 
+    Two grains are returned, and they are not interchangeable. ``per_copy`` is
+    one placed copy, so its ``rapid`` and its ``plate`` are placement facts. The
+    ``per_design`` rows are those copies summed by ``spec_id`` with no plate and
+    no stock key (see :func:`_design_rows`) - keying copies by a shared spec id
+    and keeping one of them would report one arbitrary copy's art as the
+    design's, and a repack renumbers placements, so the row a consumer compares
+    across re-layouts has to be the sum.
+
     Args:
         plt_files: The written per-cutter PLT paths.
         packed_plates: The packed plates whose slots strokes resolve against.
@@ -3910,9 +3918,11 @@ def measure_label_travel(
         resolved_labels: The job's resolved labels (for the design hole counts).
 
     Returns:
-        ``per_copy`` rows (sorted by plate then placement), the ``per_design``
-        projection of the same rows, the plate-frame (sheet furniture) rows, and
-        the ``totals`` the rows must reconcile against.
+        ``per_copy`` rows (sorted by plate then placement, one row per placed
+        copy), the ``per_design`` rows (the same rows rolled up to design scope,
+        with one sheet-furniture row at plate-art scope last), the plate-frame
+        (sheet furniture) rows, and the ``totals`` the rows must reconcile
+        against.
     """
     relief_ids = frozenset(str(label.id) for label in resolved_labels if label.relief_engraving)
     frames = _build_frames(packed_plates, relief_ids, combined_by_plate, material_by_plate)
@@ -3952,18 +3962,24 @@ def measure_label_travel(
             **{field: norm[(plate, label_id)][field] for field in NORM_FIELDS},
         }
 
+    copy_rows = [
+        row_of(plate, label_id)
+        for (plate, label_id) in sorted(norm)
+        if label_id != PLATE_FRAME_LABEL
+    ]
     frame_rows = {
         str(plate): row_of(plate, label_id)
         for (plate, label_id) in sorted(norm)
         if label_id == PLATE_FRAME_LABEL
     }
     return {
-        "per_copy": [
-            row_of(plate, label_id)
-            for (plate, label_id) in sorted(norm)
-            if label_id != PLATE_FRAME_LABEL
-        ],
-        "per_design": _distance_rows(totals, frames, label_meta, holes_by_spec=holes)["by_label"],
+        "per_copy": copy_rows,
+        "per_design": _design_rows(
+            copy_rows,
+            frame_rows,
+            holes_by_spec=holes,
+            frame_holes=sum(totals.hole_paths.values()),
+        ),
         "plate_frame": frame_rows,
         "totals": {
             "cutting": totals.cutting,
@@ -3972,6 +3988,102 @@ def measure_label_travel(
             "unattributed_rapid": totals.unattributed_rapid,
         },
     }
+
+
+#: The distance fields a design row sums over its copies.
+_SUMMED_ROW_FIELDS: Tuple[str, ...] = ("cutting", "rapid", *NORM_FIELDS)
+
+
+def _design_rows(
+    copy_rows: Sequence[Mapping[str, Any]],
+    frame_rows: Mapping[str, Mapping[str, Any]],
+    holes_by_spec: Mapping[str, Tuple[int, int]],
+    frame_holes: int,
+) -> List[Dict[str, Any]]:
+    """Roll per-copy measurement rows up to DESIGN scope.
+
+    A copy row answers "what did this placed copy cost"; a consumer comparing a
+    job against its own re-layout (or a jobset member against its batch) needs
+    the row a placement cannot move - every copy of a design, on every plate, in
+    one number, with no ``plate`` and no ``material`` key to differ on. This is
+    the same roll-up ``usage.distance.by_design_travel`` performs over the same
+    rows, so the two cannot disagree, and it additionally carries the measured
+    ``cutting`` / ``rapid`` so a caller can check a design row against the sum of
+    its copies.
+
+    The sheet's furniture is not a copy of a design, so it is never spread over
+    the copies it was routed between: it gets exactly one row keyed by
+    :data:`PLATE_FRAME_LABEL` at :data:`PLATE_ART_SCOPE`, which is how a consumer
+    tells "the sheet's border moved" apart from "a design's art moved".
+
+    Args:
+        copy_rows: The per-``(plate, placement)`` rows, in any order.
+        frame_rows: The plate-frame (sheet furniture) rows, keyed by plate number.
+        holes_by_spec: Design hole counts from :func:`_design_holes`.
+        frame_holes: Measured drill contours of the sheet's furniture.
+
+    Returns:
+        Design rows ordered by descending ``travel_normalized_in`` then
+        :func:`_sort_token` (the order of ``by_design_travel``), with the
+        sheet-furniture row last.
+    """
+    summed: Dict[str, Dict[str, Any]] = {}
+    for row in copy_rows:
+        spec_id = str(row["spec_id"])
+        bucket = summed.get(spec_id)
+        if bucket is None:
+            bucket = summed[spec_id] = {
+                "spec_id": spec_id,
+                # Design scope: the row's label is its design, exactly as
+                # by_design_travel keys it, so one key works on every row.
+                "label_id": spec_id,
+                "scope": DESIGN_SCOPE,
+                "copies": 0,
+                "placements": [],
+                "relief": False,
+                # Counted from the DESIGN for the whole job (per copy x copies),
+                # so the row moves when the art changes, never when slots move.
+                "holes": holes_by_spec.get(spec_id, (0, 0))[1],
+                **dict.fromkeys(_SUMMED_ROW_FIELDS, 0.0),
+            }
+        bucket["copies"] += 1
+        bucket["placements"].append(str(row["label_id"]))
+        bucket["relief"] = bool(bucket["relief"]) or bool(row["relief"])
+        for name in _SUMMED_ROW_FIELDS:
+            bucket[name] = float(bucket[name]) + float(row[name])
+
+    rows: List[Dict[str, Any]] = []
+    ordered = sorted(
+        summed,
+        key=lambda key: (-float(summed[key]["travel_normalized_in"]), _sort_token(key)),
+    )
+    for key in ordered:
+        bucket = summed[key]
+        bucket["placements"] = sorted(bucket["placements"])
+        for name in _SUMMED_ROW_FIELDS:
+            bucket[name] = _round(float(bucket[name]))
+        rows.append(bucket)
+    if frame_rows:
+        rows.append(
+            {
+                "spec_id": PLATE_FRAME_LABEL,
+                "label_id": PLATE_FRAME_LABEL,
+                "scope": PLATE_ART_SCOPE,
+                "plate_frame": True,
+                "plate_description": PLATE_FURNITURE_TEXT,
+                # One row per sheet that carries furniture, summed: a jobset's
+                # furniture has no design to count holes from.
+                "copies": len(frame_rows),
+                "placements": [],
+                "relief": False,
+                "holes": frame_holes,
+                **{
+                    name: _round(sum(float(row[name]) for row in frame_rows.values()))
+                    for name in _SUMMED_ROW_FIELDS
+                },
+            }
+        )
+    return rows
 
 
 def _slot_is_relief(frames: Mapping[int, _PlateFrame], plate: int, label_id: str) -> bool:

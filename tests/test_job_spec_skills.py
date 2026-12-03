@@ -200,6 +200,7 @@ _EXTRA_ALLOWED = {
     "by_cutter",  # usage block row family (per cutter)
     "by_material",  # usage block row family (per stock)
     "by_plate",  # usage block row family (per plate)
+    "by_design_travel",  # usage block row family (per design, layout-stable grain)
     "own_cutting",  # usage travel split: the row's own art
     "rapid_intra",  # usage travel split: air travel inside the row's footprint
     "tour_share",  # usage travel split: apportioned share of the plate's tour

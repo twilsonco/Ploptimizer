@@ -1488,12 +1488,20 @@ class TestDistanceCounters:
     ) -> None:
         """A gap that stays in the slot is the label's; one that leaves is not.
 
-        One label, two strokes: the gap between them (0.25in) stays inside the
-        slot, so it is INTRA. A second label 3in away then takes a tour share of
-        the job's remaining rapid, and its own row's intra is its own gap only.
+        Two 2in labels 3in apart, each engraved. The 0.25in gap between a's two
+        strokes lifts and lands inside a's slot, so it is INTRA; the 2.75in hop
+        from a's last stroke to b's stroke leaves a's footprint, so it is TOUR.
+        The split closes in AGGREGATE (``total.rapid == rapid_intra +
+        rapid_tour``): a row's measured ``rapid`` is the travel charged where it
+        ARRIVES, while ``tour_share`` is the pool apportioned by each row's own
+        cutting, so the two are the same number only for a row that is all intra.
+
+        The label width is load-bearing: at the helper's 4.0in default the two
+        slots overlap, a contains b's art and its arrival point, every hop reads
+        as intra, and b gets no row at all - the fixture would assert nothing.
         """
-        a = label("a", material="uv")
-        b = label("b", material="uv")
+        a = label("a", material="uv", width=2.0)
+        b = label("b", material="uv", width=2.0)
         place_a = placement(a, label_id="a_0", x=0.4, y=1.1)
         place_b = placement(b, label_id="b_0", x=3.4, y=1.1)
         near = document(
@@ -1515,18 +1523,32 @@ class TestDistanceCounters:
         rows = {row["label_id"]: row for row in usage["by_label"]}
         assert rows["a_0"]["rapid_intra"] == pytest.approx(0.25)
         assert rows["a_0"]["own_cutting"] == pytest.approx(1.0, abs=1e-3)
-        assert rows["a_0"]["rapid"] == pytest.approx(
-            rows["a_0"]["rapid_intra"] + rows["a_0"]["tour_share"], abs=1e-9
-        )
-        # b has no art of its own in the emitted file: its row exists because the
-        # tour ARRIVES at its slot, and that travel is all tour, never intra.
+        # a's only travel is the hop that never left its slot.
+        assert rows["a_0"]["rapid"] == pytest.approx(rows["a_0"]["rapid_intra"])
+        # b has no gap of its own: its row exists because the tour ARRIVES at its
+        # slot, and that travel is all tour, never intra.
         assert rows["b_0"]["rapid_intra"] == pytest.approx(0.0)
-        assert rows["b_0"]["rapid"] == pytest.approx(rows["b_0"]["tour_share"])
+        assert rows["b_0"]["rapid"] == pytest.approx(2.75)
         assert rows["b_0"]["tour_share"] > 0.0
         assert usage["total"]["rapid_intra"] == pytest.approx(0.25)
         assert usage["total"]["rapid"] == pytest.approx(
             usage["total"]["rapid_intra"] + usage["total"]["rapid_tour"]
         )
+        # The split closes over the rows, not inside one row: the intra hops sum
+        # to the job's intra, the tour shares sum to the job's tour pool, and
+        # every measured inch is charged to exactly one row.
+        assert sum(row["rapid_intra"] for row in usage["by_label"]) == pytest.approx(
+            usage["total"]["rapid_intra"]
+        )
+        assert sum(row["tour_share"] for row in usage["by_label"]) == pytest.approx(
+            usage["total"]["rapid_tour"]
+        )
+        assert sum(row["rapid"] for row in usage["by_label"]) == pytest.approx(
+            usage["total"]["rapid"]
+        )
+        # The tour pool is split by the art each row contributed to the tour: a
+        # cut 1.0in and b cut 0.5in, so a claims exactly twice b's share.
+        assert rows["a_0"]["tour_share"] == pytest.approx(2.0 * rows["b_0"]["tour_share"], abs=1e-6)
 
     def test_sheet_furniture_rapid_is_billed_to_the_sheet_not_to_a_label(
         self, tmp_path: Path

@@ -73,6 +73,29 @@
 
 ### Fixed
 
+* **generate:** the travel-split suite is green, and `measure_label_travel`'s `per_design` rows are
+  the DESIGN grain they were documented as. `per_design` returned the per-placed-copy rows, so a
+  consumer that keyed them by `spec_id` - three copies of one design share a content-addressed id -
+  kept one arbitrary copy and reported its art as the design's; a repack renumbers placements, so
+  the "design" number moved between runs with the job unchanged. The new `_design_rows` sums a
+  design's copies (`cutting`, `rapid` and the four layout-normalised fields) with no `plate` and no
+  `material` key, in `by_design_travel`'s order, and appends one sheet-furniture row at `plate_art`
+  scope, so the plate's own border and its holes are never spread over the copies it was routed
+  between. **Emitted report bytes are untouched:** `usage.distance` is built by `build_usage_stats`,
+  which never called this function, and `GOLDEN_TRAVEL` was not re-recorded.
+  - **The re-layout harness's `mutate()` prunes the containers a removal empties.** A case that
+    dropped a knob wrote `plate_fill: {}`, and the schema reads an emptied block as an explicit
+    defaulted one, so the run measured the case the caller thought it dropped. A `None` value now
+    deletes the key and prunes inward-out, stopping at the first container that still has keys.
+  - **One fixture was measuring nothing.**
+    `tests/test_usage_stats.py::TestDistanceCounters::test_a_stroke_inside_a_slot_is_intra_and_a_move_between_slots_is_tour`
+    laid the helper's 4.0in-wide slots 3.0in apart, so a's slot swallowed b's art and its arrival
+    point: every hop read as intra, b got no row at all, and the test passed a 3.0in tour as a
+    label's intra travel. The labels are 2.0in wide now, and the two assertions that hold at no
+    width (`row.rapid == rapid_intra + tour_share`, true only for a row that is all intra) are
+    replaced by the facts that are: a row's measured `rapid` is charged where it ARRIVES,
+    `tour_share` is the pool apportioned by own cutting, and the split closes in aggregate.
+
 * **generate:** the `usage` report is keyed identically on every run, so production accounting can
   be joined between runs. A label with no declared `id` - every root-level job, which has no `id`
   field at all - was keyed by a fresh `label_{uuid4}` per call, so two runs' `usage` blocks of one job
