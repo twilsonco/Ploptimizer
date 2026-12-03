@@ -231,6 +231,8 @@ ships the parts of its travel separately:
 | `rapid_intra` | pen-up hops that lifted from and landed inside the row's footprint — the gaps the art itself owes | No, given the same emitted art |
 | `tour_share` | the plate's remaining rapid, apportioned across its rows in proportion to their own cutting | No (it is an apportionment, not a measurement) |
 | `travel_normalized_in` | `own_cutting + rapid_intra + tour_share` | No, given the same emitted art — **join on this** |
+| `tour_model_in` | the pen-up air a tour would spend visiting ONLY this design's own art, measured on that art (see *The tour a design would cost on its own*) | No — it has no layout input at all, so only an art change moves it |
+| `tour_model_capped` | `true` when the design is over the model's price cap and `tour_model_in` is `null` | — |
 | `cutting` / `rapid` | what the plate's route cost this row as laid out | Yes — a tour number, and the reason the gate exists |
 
 **The one thing the split cannot freeze is the emitted art, and it is right not
@@ -278,16 +280,86 @@ per-copy comparison a shop can run is
 under the layout mutations a shop actually makes (plate size, spacing, margin,
 rotation, stock, `plate_fill`, `count`) and prints which rows drifted.
 
+## The tour a design would cost on its own: `tour_model_in`
+
+`tour_share` is the one number in the split that is not a measurement. The tour
+rapid is a per-plate pool, and each row inherits a share of it in proportion to its
+own cutting — so a design's row moves when a NEIGHBOUR's layout moves, with nothing
+on that row to explain it. The smallest job that shows it: two designs on one sheet,
+grow the second one's art by three strokes and read the FIRST design's row. Its art
+is untouched, its slot is untouched, and the plate's whole tour rapid is identical to
+six decimals (0.700787 in) — yet its `tour_share` falls `0.350394 → 0.194642` and
+`travel_normalized_in` falls with it, because a share of a fixed pool shrank when the
+neighbour's cutting grew. `tour_model_in` on that row moves exactly 0.0.
+(`tests/test_usage_tour_model.py::TestTourModelRows::test_the_model_ignores_a_neighbour_that_moves_the_apportionment`
+pins every number in that sentence.)
+
+`tour_model_in` answers the question `tour_share` cannot: **what would a tour cost if
+it visited only this design's art?** It is computed from the design's own emitted
+strokes — one *chain* per stroke, one hop per visit, from where the previous chain
+ended to where this one starts — and it takes no plate, no neighbour, no packing and
+no pool input at all. The rule for reading it is the rule for reading `own_cutting`
+and `rapid_intra`: **it moves when the copy's emitted art moves and never because a
+neighbour moved.** Measured over the re-layout harness's shipped cases on
+`tests_deps/expr_twin_decimal_spec.yaml`, every case that moved a copy's model also
+moved that copy's `own_cutting` and/or `rapid_intra` — the art moved first, and the
+model moved second, on the same row. This fixture's copies are packed touching, so
+spacing, margin, plate size and `plate_fill` all rewrite the art at the sweep and
+merge pass; the stock case rewrites it too, because a different material engraves a
+different cutter set (one copy's own cutting: 17.1140 → 13.6140 in), and the model follows the
+art down in every one of them. At `label_spacing: 0.25 → 0.5` the design row moves
+`own_cutting` 0.0, `rapid_intra` −0.283870, `tour_share` +0.131479,
+`travel_normalized_in` −0.152391 and `tour_model_in` −0.215815 in — the hops really
+changed, so a row that followed them is accounting correctly, not drifting (see the
+caveat above about the emitted art).
+
+It is reported on every design, per-copy and per-plate row beside `tour_share`, and
+`tour_share` remains the machine-measured truth: **the model does not reconcile with
+`rapid_intra + tour_share` and must never be added to `travel_normalized_in`.**
+`distance.total` and the reconciliation invariant are untouched by it.
+
+**Never add `tour_model_in` across designs.** A real tour shares one hop between two
+designs; the model prices each of them as if it travelled alone. On the two-design job
+above the measured tour rapid is 0.7008 in while the two design models sum to 0.5984
+in; give the second design three more strokes and the models sum to 2.24 in against
+the same unchanged 0.7008 in tour. The gap's sign and size are properties of the job,
+so no arithmetic may be built on the sum — the field is a per-design signal, not a
+ledger line. (`by_design_travel` keeps reconciling through `travel_normalized_in`,
+which contains no model at all.)
+
+How the model prices a design, and the four conventions that make it reproducible:
+
+- **One chain per stroke, entered at one end and exited at the other.** A *closed*
+  contour contributes two chains: its runs plus its closing hop, which the plotter
+  really does fly (the export emits `PD` for it). Measured on a 13-glyph run of the
+  production font, counting closures adds 3.587 in of tour hops and reorders the
+  visit sequence.
+- **No entry and no exit hop.** The plate's tour pays to reach a design and, for the
+  last design on a cutter's plate, to leave it. That cost belongs to the tour, not to
+  the design, so this model starts at the design's own art and stops there. (Every
+  convention here mirrors how the tour is measured on the way in, so the two numbers
+  are the same kind of number.)
+- **The entry end is fixed, not chosen by the tour.** A chain is drawn from its start,
+  so it is exited at its end; the canonical start is whichever end sits nearer the
+  design's lower-left corner. Without this rule a design's cost would depend on the
+  order its neighbours were routed in.
+- **Greedy nearest-neighbour, refined with 2-opt.** Plain nearest-neighbour is a poor
+  tour on dispersed art: against an exact Held-Karp optimum on 60 random artworks of
+  5–9 chains it ran 1.080x the optimum on average and 1.666x at worst. With 2-opt the
+  same 60 run 1.042x on average and 1.356x at worst, 18 of them exactly optimal, and
+  2-opt never made a route longer, so the sweep converges. A design over the price cap
+  is priced by the greedy route alone and reports `tour_model_capped: true`.
+
+Two reading rules: a curve-heavy design reads high on this field for its cutting,
+because arcs come out as many short chains and a tour over many short chains is
+expensive — compare a design against its own versions, not against designs of a
+different kind. And the field is a *model*: use it to rank designs by the air their
+own art costs, and use `tour_share` when the question is what the machine spent.
+
 Two numbers a row does NOT carry, and why: a material row has no travel share
 (the tour crosses stocks, so no stock may claim a share of it), and a per-label
 `holes` count is per *copy*, counted from the design — a row that grew when
 `count` grew would read as a design change.
-
-The counter that keeps the totals honest is `unattributed`: it is a real bucket,
-and the reconciliation invariant (`by_cutter` / `by_material` / `by_plate` /
-`by_label` each summing to `distance.total`) is why it must exist. A growing
-`unattributed` means attribution is losing strokes — not that the plotter wasted
-travel.
 
 ## Determinism
 

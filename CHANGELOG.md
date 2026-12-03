@@ -245,6 +245,49 @@
 
 ### Features
 
+* **generate:** `usage.distance` rows gained a **measured** tour cost beside the apportionment —
+  `tour_model_in` / `tour_model_capped` on `distance.by_design_travel`, `distance.by_label` and
+  `distance.by_plate`: the pen-up air a tour would spend visiting only that row's own art, measured
+  on that art. `tour_share` is pool arithmetic — a row inherits a share of the plate's tour rapid in
+  proportion to its own cutting — so a design's row moves when a NEIGHBOUR's layout moves, with
+  nothing on the row to explain it. The smallest job that shows it is two designs on one sheet: grow
+  the second one's art by three strokes and the FIRST design's art is untouched, its slot is
+  untouched, the plate's whole tour rapid is identical to six decimals (0.700787 in), yet its
+  `tour_share` falls `0.350394 → 0.194642`. `tour_model_in` on that row moves exactly 0.0.
+  - **The model:** one *chain* per emitted stroke (an open polyline is one chain, a closed contour is
+    one chain), one hop per visit from where the previous chain ended to where the next starts,
+    greedy nearest-chain with a 2-opt pass over chain centroids. The conventions are the number, so
+    each is pinned by a test that names it: **no entry hop** (an art's internal air must not depend on
+    where the plate parked the pen), every chain visited exactly once, closed contours priced with
+    their closure hop, a chain entered at its canonical end (a reversal is free, a re-cut is not),
+    `points == 1` → 0.0, degenerate strokes skipped
+  - **Measured per copy, summed:** the model is linear in hops, so a design's model is the sum of its
+    copies' models — while a pooled 2D set merges copies that touch, which would make the number move
+    with the packing. A 12-chain design reads 0.815333 in from one copy and 2.445999 in from its
+    three; the design row is the sum, and the per-copy `by_label` rows carry their own
+  - **Over the cap is `null` with `tour_model_capped: true`, never a partial sum.** 2-opt is
+    quadratic: a row is modelled under `_TOUR_MODEL_MAX_CHAINS = 4096` chains and
+    `_TOUR_MODEL_MAX_HOPS = 1_000_000` greedy hops. A 320-chain relief pocket measures 86.51 in with
+    2-opt against ~300 in of raw greedy hops, so a truncated tour is not a bound on the full one
+  - **Not a consumption total, and named for it** (`tour_model_in`, not `tour_in`): a real tour shares
+    one hop between a departure and an arrival, so the model OVERCOUNTS the machine. The twin's design
+    row models 18.161615 in against a plate tour rapid of 8.385537 in; the 23-design production job's
+    rows sum to 42.056814 in against 18.668283 in. It is reported beside the pool, never inside it
+  - **Reading rule, same as `own_cutting` / `rapid_intra`: it moves when the row's own emitted art
+    moves, never because a neighbour moved.** Over every shipped case of
+    `python -m scripts.usage_relayout_harness` that holds with zero violations: every case that moved
+    a copy's model also moved that copy's `own_cutting` / `rapid_intra` (this fixture's copies are
+    packed touching, so spacing, margin, plate size, `plate_fill` and a stock change all rewrite the
+    art at the sweep and merge pass), and on a job whose copies are laid with clearance no design row
+    moves at all under any of those edits, model included
+  - **Unchanged:** the additive half `own_cutting + rapid_intra + tour_share = travel_normalized_in`,
+    every emitted PLT byte, `GOLDEN_TRAVEL`, and the 2026-11-16 reconciliation rule
+    (`Σ by_design_travel == distance.total`). Regenerating the re-layout baseline added 70 keys and
+    changed zero numbers
+  - Docs: *"The tour a design would cost on its own: `tour_model_in`"* in
+    `docs/skills/engraving-jobs/running-and-troubleshooting/references/semantics.md`; pins:
+    `tests/test_usage_tour_model.py` (19), `tests/test_usage_relayout.py` (29, was 24)
+
 * **generate:** the `usage` report now separates the travel a re-layout cannot move from the travel
   it owns, so per-label production accounting survives a repack — `distance.by_label`, a new
   `distance.by_design_travel`, `distance.by_plate` and `distance.total` gain `own_cutting`,
