@@ -74,9 +74,13 @@
     - We'll abstract the rastering algorithm so that more rastering patterns can be easily added in the future, such as spiral rastering, without changing the core relief engraving logic.
     - Regarding stroke optimization, each contiguous raster/fill stroke will be a single "chunk". The outline around each raster/filled region will also be treated as a separate "chunk" for optimization purposes. All the chunks can then be optimized to reduce rapid travel distance and do each raster/fill region in the most efficient order.
   - During research/planning for this substantial feature, We'll include web research for CNC relief engraving techniques, optimal cutter selection strategies, and rastering algorithms to ensure efficient and high-quality engraving results.
+
 - [ ] Add spiral rastering pattern for relief engraving. See `examples/plt_relief_engraving/A_relief_spiral_coarse_stroke_0.06.plt`, `examples/plt_relief_engraving/A_relief_spiral_fine_stroke_0.005.plt`, and `examples/plt_relief_engraving/A_relief_spiral_0.005-only.plt` for reference.
+
 - [ ] Add "island" rastering for relief engraving. See `examples/plt_relief_engraving/A_relief_island_coarse_stroke_0.06.plt`, `examples/plt_relief_engraving/A_relief_island_fine_stroke_0.005.plt`, and `examples/plt_relief_engraving/A_relief_island_0.005-only.plt` for reference.
+
 - [ ] Optimize unit tests so they complete faster. Let's aim for 120s or less for the entire test suite.
+
 - [ ] Extend the `summary.txt` report to include price calculation based on the material use and size/number of characters.
   - Add an optional float `price` field to the job spec, cascading job -> plate -> label, with no default value.
   - Include the price calculation in the JSON file as well, so that it can be programmatically accessed and used by other tools or scripts.
@@ -150,25 +154,26 @@
       - `min_label_price`: The minimum price for any label, regardless of material usage or character count.
       - `base_label_price`: The base price for any label, before adding material usage or character count costs.
       - `material_price_per_sq_in`: The price per square inch of material used for the label.
+
 - [ ] Implement optical/fluid kerning system.
   - See `docs/optical_fluid_kerning.md`
   - This will *fully replace* the current kerning system; all of the current kerning parameters will be removed. The cleanup of the old kerning system will be a separate task to ensure a smooth transition and avoid breaking existing functionality.
   - Because the current kerning system will be removed, do not utilize any of its existing parameters for the new system.
   - Any new parameters should cascade job -> plate -> label -> line, and have defaults in `job-config.json`.
+
 - [ ] Add new standalone html markdown support for including a toolpath. Is standalone like the `<space>` tag, and will allow to define all the toolpath properties inside the tag, e.g. `<toolpath="path/to/file.plt" scale=1.0 rotation=0.0>`. Will allow toolpaths to be included inline.
+
 - [ ] Add new item type for `content` lists: `shape` that allows the user to define a geometric shape to be included in the job. e.g. `- shape: rectangle`
   - The main `shape` field will be enum type, one of `rectangle`, `square`, `circle`, `ellipse`, `h-line`, `star`, `polygon`.
   - Each shape type will have its own set of required and optional parameters, such as dimensions, radius, number of sides, etc., depending on the shape. e.g. `width` (float), `height` (float), `n-sides` (int; for stars/polygons), `filled` (true/false)
+
 - [ ] Add new standalone html markdown support for including a shape. Is standalone like the `<space>` tag, and will allow to define all the shape properties inside the tag, e.g. `<shape="rectangle" width=100 height=50 filled=true>`. Will allow shapes to be included inline.
+
 - [ ] Add new item type for `content` lists: `image` that points to an image file to be included in the job.
   - This will work similar to the `toolpath` content item type, but it includes the processing of the image file to be included in the label.
   - The image file is expected to be a raster image format such as PNG, JPEG, or BMP.
   - The image will be transformed into a relief (filled) toolpath with one or more connected components. The image must therefore have edge-detection applied, and have a uniform background color to distinguish the foreground from the background.
   - This will be a large and potentially complex operation, as it involves image processing, edge detection, and conversion to a toolpath. Development will need to take place in multiple phases in order to ensure correctness and efficiency.
-- [ ] Give the design-level travel row a travel model that does not depend on the plate's tour
-  - SHIPPED (`docs/DONE.md`, 2026-12-03): `distance.by_design_travel` prices one DESIGN summed over its copies and plates, and `distance.by_label[]` carries the split `own_cutting` / `rapid_intra` / `tour_share` / `travel_normalized_in`, with `summary.txt` printing `travel_normalized_in` per label. `rapid_intra` is a hop that lifts from and lands inside one row's footprint (charged at arrival, so a merged chain splits by segment), the sheet's furniture is billed to `__plate_frame__` (`scope: "plate_art"`), and the plate's remaining tour rapid is apportioned by each row's own cutting. Every roll-up still reconciles with `distance.total`, and the attribution contract (`SLOT_TOL_IN` = 0.02in, else nearest slot within `SLOT_CENTRE_TOL_IN` = 0.25in, else `unattributed`) is unchanged. Contract: `docs/skills/engraving-jobs/running-and-troubleshooting/references/semantics.md` → "`usage.distance`: travel a re-layout cannot move".
-  - THE BOUNDARY, measured and pinned by `tests/test_usage_relayout.py` + `tests_deps/usage_relayout_baseline.json`: the split makes ATTRIBUTION layout-proof, not the ART. The core optimizer's sweep and merge passes join and de-duplicate strokes that lie close together, and "close together" is a fact about where the packer put the copies — so on a job whose copies touch, a plate-size edit moves `own_cutting` because the emitted PLT really contains less cutting: `tests_deps/expr_twin_decimal_spec.yaml` moves `own_cutting` 51.3462 → 47.8547 in at 14×10 and → 46.0962 at `label_spacing: 0`, while the 23-design production job moves by exactly 0.0 under all ten mutations. Read it as: `layout.fingerprint` says the layout moved, the design row says what the art then cost. Do NOT "fix" this by modelling travel from the spec — a modelled number stops being a measurement of what the machine will do, and measurement is the product.
-  - THIS ITEM: `tour_share` is an APPORTIONMENT, not a measurement. A design that contributed nothing to a layout change still inherits the plate's tour delta — measured on the same fixture at `label_spacing: 0.25 → 0.5`, `own_cutting` moves exactly 0.0 and `travel_normalized_in` moves 0.1524 in, which is pool arithmetic alone. Measuring a design's tour cost over its own art (nearest-neighbour attribution over the design's own strokes, so its tour cost is its own and not a share of the plate's) is the remaining work, and it is a modelling decision, not a bug fix. See the item below this one.
 
 - [ ] Measure a design's tour cost instead of apportioning the plate's
   - `tour_share` today is pool arithmetic: a design's row inherits a share of the plate's tour rapid in proportion to its own cutting, so it moves when a NEIGHBOUR's layout moves. Measured on `tests_deps/expr_twin_decimal_spec.yaml` at `label_spacing: 0.25 → 0.5`: `own_cutting` moves exactly 0.0, `travel_normalized_in` moves 0.1524 in — the whole movement is apportionment, no art and no intra travel changed. The 23-design production job moves 0.0 in both, so this is a resolution limit, not a daily breakage.
