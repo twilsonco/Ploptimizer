@@ -200,6 +200,16 @@ _EXTRA_ALLOWED = {
     "by_cutter",  # usage block row family (per cutter)
     "by_material",  # usage block row family (per stock)
     "by_plate",  # usage block row family (per plate)
+    "own_cutting",  # usage travel split: the row's own art
+    "rapid_intra",  # usage travel split: air travel inside the row's footprint
+    "tour_share",  # usage travel split: apportioned share of the plate's tour
+    "travel_normalized_in",  # usage travel split: the re-layout-stable sum
+    "plate_frame",  # usage row key: marks the sheet-furniture row
+    "per_copy_count",  # usage row key: one placed copy
+    "plate_art",  # usage row scope: the sheet's own furniture
+    "plate_total",  # usage row scope: a whole plate
+    "measure_label_travel",  # per-copy ground truth behind the report rows
+    "usage_relayout_harness",  # the dev harness that reads it
 }
 
 #: `badge_0000`-style synthesized label ids are legal prose tokens.

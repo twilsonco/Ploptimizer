@@ -120,9 +120,40 @@ deliberately NOT digested: neither moves a slot, so digesting them would flag
 joins that are valid. See the shop-facing statement in
 ``docs/skills/engraving-jobs/running-and-troubleshooting/references/semantics.md``.
 
-See
-``docs/skills/engraving-jobs/running-and-troubleshooting/references/semantics.md``
-for the shop-facing statement of the same contract.
+Travel that survives a re-layout
+--------------------------------
+
+``distance.by_label[].rapid`` is a TOUR number -- the air travel the plate's route
+spent reaching that copy -- so moving the copy moves the number (three copies of
+one design measured 0.32 / 3.88 / 4.29 in on one plate and 1.85 / 1.92 / 4.71 in
+on a sheet 2 inches wider, same art, same ids). :func:`measure_label_travel`
+therefore splits every row's travel into the parts of :data:`NORM_FIELDS`:
+``own_cutting`` (the row's own art, with the sheet's furniture billed to
+:data:`PLATE_FRAME_LABEL`), ``rapid_intra`` (pen-up hops that lifted from and
+landed inside the row's footprint -- the gaps the art itself owes, charged at
+ARRIVAL so a merged chain that spans labels splits by segment), and
+``tour_share`` (the plate's remaining rapid, apportioned across its rows in
+proportion to their own cutting). ``travel_normalized_in`` is their sum, and
+``distance.by_design_travel`` reports it per DESIGN -- summed over copies and over
+plates, deliberately with no plate and no material key, because a design that
+moves sheets is the same design and a repack renumbers its copies.
+
+The split re-projects measured travel; it never models it. ``rapid_intra`` +
+``tour_share`` + ``unattributed.rapid`` is the job's ``rapid``, and every counter
+still reconciles with ``distance.total``. What it makes layout-proof is
+ATTRIBUTION -- which segments and which hops are billed to which row. It cannot
+make the ART layout-proof, because the core optimizer's sweep and merge passes
+join and de-duplicate strokes that lie close together, and "close together" is a
+fact about where the packer put the copies: measured on
+``tests_deps/expr_twin_decimal_spec.yaml`` (three copies of one design on one
+12x12 plate, copies touching), a 14x10 plate moves the design's ``own_cutting``
+51.3462 -> 47.8547 in, and the PLT really does contain that much less cutting, so
+a row that follows the number down is accounting correctly. On a job whose copies
+never touch (the 23-design production job) the same edits move every design row by
+exactly 0.0 while the raw ``rapid`` of the same rows moves 2.3-4.3 in. Pinned by
+``tests/test_usage_relayout.py``, recorded in
+``tests_deps/usage_relayout_baseline.json``, and re-measurable on any job with
+``python -m scripts.usage_relayout_harness --spec <job.yaml>``.
 """
 
 from __future__ import annotations
@@ -205,9 +236,35 @@ UNATTRIBUTED_JOB: str = "unattributed"
 #: wrote it, and the per-job split must not depend on that accident.
 PLATE_FRAME_LABEL: str = "__plate_frame__"
 
+#: ``scope`` on a ``usage.distance.by_label`` row of a placed design: the row is
+#: one copy on one sheet, and its ``label_id`` is the placement id.
+LABEL_SCOPE: str = "label"
+
+#: ``scope`` on a ``usage.distance.by_label`` row whose travel belongs to the
+#: design (``plate_frame``) or to a plate (``plate_total``) rather than to one
+#: placed copy. Every row carries the key explicitly, so a consumer never has to
+#: infer a row's grain from the absence of a field.
+PLATE_ART_SCOPE: str = "plate_art"
+
+#: ``scope`` on a per-plate row of ``usage.distance.by_plate``.
+PLATE_TOTAL_SCOPE: str = "plate_total"
+
+#: ``scope`` on a row of ``usage.distance.by_design_travel``: one DESIGN, summed
+#: over its copies and its plates. A ``by_label`` row is one placed copy and
+#: carries the ``plate`` it sits on, so joining a history on it breaks the moment
+#: the job re-packs; this row carries no plate and no stock by construction, and
+#: its travel is the part whose ATTRIBUTION a re-layout cannot move (the emitted
+#: art is the art -- see the module docstring's caveat).
+DESIGN_SCOPE: str = "design"
+
+#: Human-readable meaning of :data:`PLATE_FRAME_LABEL`, emitted on the row so a
+#: report reads without a lookup: the plate's own border and registration marks.
+PLATE_FURNITURE_TEXT: str = "plate border and registration marks"
+
 #: Padding of a plate-frame contour's box, in inches. The attribution point is
 #: the cutting segment's midpoint, which lies on the contour; the padding only
 #: has to absorb the cutter radius and the plate's own inset.
+PLATE_FURNITURE_BAND_IN: float = 0.25
 
 #: Every stroke class, in report order. ``by_class`` always carries all of
 #: them: a legitimate zero is information, a missing bucket is a bug.
@@ -2044,6 +2101,23 @@ class _DistanceTotals:
 
     cutting: float = 0.0
     rapid: float = 0.0
+    # ``(plate, label)`` key -> rapid travel whose departure AND arrival both
+    # resolve to that key: the travel a label spends on itself, whose attribution
+    # a re-layout cannot move. The key is a tuple, not a bare label id, because a
+    # sheet's furniture (``PLATE_FRAME_LABEL``) is one label id spread over
+    # every plate and its travel pool is per plate.
+    rapid_intra: Dict[Tuple[int, str], float] = field(default_factory=dict)
+    # ``(plate, label)`` key -> the plate number, kept for the pool arithmetic
+    # (a key's plate is the first element; this exists so the rows can be built
+    # from the accumulator alone).
+    intra_keys: List[Tuple[int, str]] = field(default_factory=list)
+    # ``(plate, label)`` key -> the label's own cutting distance, the weight of
+    # the layout-normalised travel share (a label with twice the art takes twice
+    # the tour). Unattributed cutting has no key and is excluded.
+    cutting_by_key: Dict[Tuple[int, str], float] = field(default_factory=dict)
+    # ``(plate, label)`` key -> the label's own drill-hole contours, counted on
+    # the structural layer (a per-path count, not the per-segment `stroke_count`).
+    hole_paths: Dict[Tuple[int, str], int] = field(default_factory=dict)
     by_class: Dict[str, float] = field(default_factory=_zero_classes)
     by_cutter: Dict[Tuple[Any, Any], List[float]] = field(default_factory=dict)
     by_material: Dict[Any, List[float]] = field(default_factory=dict)
@@ -2090,6 +2164,9 @@ class _DistanceTotals:
         stroke_class: str,
         label_id: Optional[str],
         job_owner: Optional[str] = None,
+        *,
+        plate: Optional[int] = None,
+        hole_path: bool = False,
     ) -> None:
         """Record a cutting distance.
 
@@ -2104,6 +2181,13 @@ class _DistanceTotals:
                 :attr:`unattributed_cutting` never see it - the stroke's owner
                 makes a job account complete, it does not move geometry into a
                 slot it is not in.
+            plate: Plate number for :attr:`rapid_intra` and :attr:`hole_paths`
+                keying. ``None`` (the usual call) falls back to
+                :attr:`plate_number`, the plate of the file being measured; a
+                file whose plate attribution failed keys the row under
+                :data:`UNRESOLVED_PLATE`.
+            hole_path: This cutting belongs to a drill-hole contour, counted
+                once per path into :attr:`hole_paths`.
         """
         self.cutting += value
         self.by_class[stroke_class] = self.by_class.get(stroke_class, 0.0) + value
@@ -2117,9 +2201,41 @@ class _DistanceTotals:
         self._add_job(label_id, cutting=value, job_owner=job_owner)
         row = self.class_by_label.setdefault(label_id, _zero_classes())
         row[stroke_class] = row.get(stroke_class, 0.0) + value
+        key = self.key_for(label_id)
+        self._touch_key(key)
+        self.cutting_by_key[key] = self.cutting_by_key.get(key, 0.0) + value
+        if hole_path:
+            self.hole_paths[key] = self.hole_paths.get(key, 0) + 1
+
+    def key_for(self, label_id: str) -> Tuple[int, str]:
+        """Return the ``(plate, label)`` key of a placement on this file's plate.
+
+        Args:
+            label_id: The placement id (or :data:`PLATE_FRAME_LABEL`).
+
+        Returns:
+            The accumulator key; the plate is :attr:`plate_number`, or
+            :data:`UNRESOLVED_PLATE` when the file's plate is unknown.
+        """
+        return (self.plate_number if self.plate_number is not None else UNRESOLVED_PLATE, label_id)
+
+    def _touch_key(self, key: Tuple[int, str]) -> None:
+        """Register one ``(plate, label)`` key as measured (pool bookkeeping).
+
+        Args:
+            key: The key to register, in first-seen order.
+        """
+        if key not in self.intra_keys:
+            self.intra_keys.append(key)
 
     def add_rapid(
-        self, value: float, label_id: Optional[str], job_owner: Optional[str] = None
+        self,
+        value: float,
+        label_id: Optional[str],
+        job_owner: Optional[str] = None,
+        *,
+        plate: Optional[int] = None,
+        departure_id: Optional[str] = None,
     ) -> None:
         """Record a rapid (pen-up) distance, charged to its destination label.
 
@@ -2128,6 +2244,13 @@ class _DistanceTotals:
             label_id: The owning placement id, or ``None`` when unattributed.
             job_owner: The member the stroke of this travel belongs to; see
                 :meth:`add_cutting`.
+            plate: Plate number for :attr:`rapid_intra` keying; ``None`` falls
+                back to :attr:`plate_number` (see :meth:`add_cutting`).
+            departure_id: The placement the tool lifted from, when attribution
+                resolves it. A hop that starts and ends in the same
+                ``(plate, label)`` key is charged to :attr:`rapid_intra` - the
+                travel whose attribution a re-layout cannot move, because it never
+                leaves the label's own footprint.
         """
         self.rapid += value
         if self.rates is not None:
@@ -2138,6 +2261,10 @@ class _DistanceTotals:
             return
         self.by_label.setdefault(label_id, [0.0, 0.0])[1] += value
         self._add_job(label_id, rapid=value, job_owner=job_owner)
+        key = self.key_for(label_id)
+        self._touch_key(key)
+        if departure_id is not None and departure_id == label_id:
+            self.rapid_intra[key] = self.rapid_intra.get(key, 0.0) + value
 
     def add_stroke_cycle(
         self, stroke_class: str, label_id: Optional[str], job_owner: Optional[str] = None
@@ -2325,6 +2452,58 @@ class _DistanceTotals:
             class_bucket = self.class_by_label.setdefault(label_id, _zero_classes())
             for class_name, value in classes.items():
                 class_bucket[class_name] = class_bucket.get(class_name, 0.0) + value
+        # The layout-normalised travel accumulators key on (plate, label), so a
+        # fold is a plain sum: the same label on the same plate measured in two
+        # files (its text file and its border file) is one row.
+        for key, value in other.rapid_intra.items():
+            self.rapid_intra[key] = self.rapid_intra.get(key, 0.0) + value
+        for key, value in other.cutting_by_key.items():
+            self.cutting_by_key[key] = self.cutting_by_key.get(key, 0.0) + value
+        for key, count in other.hole_paths.items():
+            self.hole_paths[key] = self.hole_paths.get(key, 0) + count
+        for key in other.intra_keys:
+            self._touch_key(key)
+
+
+def _path_slot_owner(
+    frame: Optional[_PlateFrame],
+    path: StrokePath,
+) -> Optional[_Slot]:
+    """Return the one placement slot a whole contour fits inside.
+
+    A structural contour is attributed as one unit (see the module docstring):
+    the sheet's border is a single path whose segments run past every slot on
+    the plate, so the question "whose art is this contour?" must be answered by
+    the contour, not segment by segment. The answer is the slot that contains
+    the contour's bounding box (padded by :data:`SLOT_TOL_IN`, the same pad the
+    point test uses); a contour no single slot contains is the sheet's own.
+
+    Args:
+        frame: The owning plate's frame, or ``None`` when unresolved.
+        path: The structural path being attributed.
+
+    Returns:
+        The containing slot, or ``None`` when the contour spans the sheet (or
+        sits outside every slot).
+    """
+    if frame is None:
+        return None
+    xs: List[float] = []
+    ys: List[float] = []
+    for segment in path.segments:
+        xs.append(segment.start.x)
+        xs.append(segment.end.x)
+        ys.append(segment.start.y)
+        ys.append(segment.end.y)
+    if path.pen_up_position is not None:
+        xs.append(path.pen_up_position.x)
+        ys.append(path.pen_up_position.y)
+    if not xs:
+        return None
+    box = _Rect(min(xs), min(ys), max(xs), max(ys))
+    pad = inches_to_units(SLOT_TOL_IN)
+    hits = [slot for slot in frame.slots if slot.rect.padded(pad).covers(box)]
+    return hits[0] if len(hits) == 1 else None
 
 
 def _in_plate_frame(frame: Optional[_PlateFrame], x: float, y: float) -> bool:
@@ -2435,6 +2614,25 @@ def _measure_document(
         """
         return owner_job(slot.label_id if slot is not None else None)
 
+    def point_label(x: float, y: float, structural: bool) -> Optional[str]:
+        """Resolve one point to the placement (or the sheet) that owns it.
+
+        Args:
+            x: X in device plotter units.
+            y: Y in device plotter units.
+            structural: Whether the measured file is a structural (border /
+                hole) file, where a point in the furniture band names the sheet.
+
+        Returns:
+            The placement id, :data:`PLATE_FRAME_LABEL`, or ``None``.
+        """
+        slot = _point_owner(frame, x, y)
+        if slot is not None:
+            return slot.label_id
+        if structural and _in_plate_frame(frame, x, y):
+            return PLATE_FRAME_LABEL
+        return None
+
     def stroke_job(
         cutting_segments: Sequence[Segment],
         last_path: StrokePath,
@@ -2479,35 +2677,80 @@ def _measure_document(
             if slot is not None:
                 return totals.resolve(slot.label_id)
         if cutting_segments and frame is not None and kind in STRUCTURAL_KINDS:
-            # The sheet's own border / registration marks, tested the way the
-            # per-segment charge tests them (a structural-layer contour with
-            # travel in the furniture band) and on every segment, not on the
-            # first one only: which subpath a mark's contour starts with is an
-            # artefact of the writer, and a gate that reads the first point of
-            # a stroke resolves a mark the charge answers differently for.
-            # Text files are excluded here because the charge site only names
-            # furniture for structural paths (``layer_class``); a text stroke
+            # The sheet's own border / registration marks, answered the same way
+            # the charge answers it (see ``structural_owner`` below): a structural
+            # contour that no single placement slot contains is the sheet's.
+            # Testing the contour, not one of its points, is what keeps the two
+            # in agreement - a sheet border is one path whose segments run past
+            # every slot, so a point rule makes the owner of the same stroke
+            # depend on which point is asked about, and the members stop adding
+            # up to the batch. Text files are excluded because a text stroke
             # outside every slot belongs to the file's owner, not to the sheet.
-            for segment in cutting_segments:
-                if _in_plate_frame(frame, segment.start.x, segment.start.y) and _in_plate_frame(
-                    frame, segment.end.x, segment.end.y
-                ):
-                    return totals.sheet_owner()
-            if totals.job_of_label:
-                # The charge bills EVERY unslotted structural segment to the
-                # sheet in a jobset run, so the gate must claim the whole stroke
-                # too - a mark engraved across the cut line, whose first segment
-                # starts outside the band, is otherwise answered differently by
-                # the two paths and the members stop adding up to the batch.
-                # A single-job run keeps the narrow rule: it has no members to
-                # partition, and widening it here would relabel a stroke that
-                # falls outside its own slot as sheet furniture.
+            if _path_slot_owner(frame, last_path) is None:
                 return totals.sheet_owner()
         if last_path.pen_up_position is not None:
             slot = _point_owner(frame, last_path.pen_up_position.x, last_path.pen_up_position.y)
             if slot is not None:
                 return totals.resolve(slot.label_id)
         return None
+
+    def contour_owners(
+        path: StrokePath, cutting: Sequence[Segment]
+    ) -> Optional[List[Optional[str]]]:
+        """Attribute a structural contour that no single slot contains.
+
+        A contour is attributed as ONE unit when one slot contains it (its own
+        art) and as the sheet's furniture when it spans the sheet. A third case
+        exists and is common: the writer merges several labels' contours, and a
+        label's contours with the plate border, into ONE path, so the merged
+        bounding box covers two slots and neither rule describes it. Charging
+        that unit to :data:`PLATE_FRAME_LABEL` moves a label's border distance
+        into the sheet row depending on how the tour merged paths - 3 copies of
+        one design measured 10.50 / 7.00 / 8.75, and a plate resize permuted
+        those three numbers with no change to the art. Split segment by segment,
+        each part of the merge goes where its own geometry is: a segment inside
+        a slot is that label's art, a segment in the sheet's furniture band is
+        the plate's own. A contour wholly inside one slot takes the unit rule and
+        gets the identical answer for less work.
+
+        Args:
+            path: The structural path being attributed.
+            cutting: Its cutting segments.
+
+        Returns:
+            One owner per cutting segment, or ``None`` when the contour is
+            contained in one slot (the caller uses :data:`structural_owner`).
+        """
+        if not cutting:
+            return None
+
+        def on_furniture(x: float, y: float) -> bool:
+            """Whether a point lies on the sheet's own furniture.
+
+            Args:
+                x: X in device plotter units.
+                y: Y in device plotter units.
+
+            Returns:
+                ``True`` when the point is inside a plate-level contour's box.
+            """
+            return _in_plate_frame(frame, x, y)
+
+        owners: List[Optional[str]] = []
+        for segment in cutting:
+            mid_x = (segment.start.x + segment.end.x) / 2.0
+            mid_y = (segment.start.y + segment.end.y) / 2.0
+            # Furniture first, slot second - the opposite order from
+            # ``point_label``. A sheet border runs along the plate's edge, close
+            # enough to a nearby slot for the nearest-slot fallback to reach it,
+            # and charging that border to whichever label sits nearest is the
+            # very layout-sensitivity this split removes. A contour inside the
+            # furniture band is the sheet's, whoever happens to sit near it.
+            if on_furniture(mid_x, mid_y):
+                owners.append(PLATE_FRAME_LABEL)
+            else:
+                owners.append(point_label(mid_x, mid_y, True))
+        return owners
 
     for path in document.stroke_paths:
         layer_class = (
@@ -2516,6 +2759,25 @@ def _measure_document(
             else None
         )
         cutting = [seg for seg in path.segments if seg.is_cutting]
+        # A structural contour is attributed as ONE unit. The sheet's border is a
+        # single path whose segments run past every slot on the plate, so the
+        # per-segment midpoint rule that is right for a text file - where one
+        # merged path really does engrave several labels - charges the same sheet
+        # contour to whichever labels happen to sit under it: a per-label border
+        # number a re-layout moves without the art changing (3 copies of one
+        # design on one plate measured 10.50 / 7.00 / 8.75 in, and a plate resize
+        # permuted those three numbers with no change to the art). A contour that
+        # fits inside one slot is that label's own art (a relief label's island
+        # frame is a border-class contour inside its own slot); a contour no
+        # single slot contains is the sheet's furniture.
+        structural_owner: Optional[str] = None
+        segment_owners: Optional[List[Optional[str]]] = None
+        if layer_class is not None:
+            contained = _path_slot_owner(frame, path)
+            structural_owner = contained.label_id if contained is not None else PLATE_FRAME_LABEL
+            if contained is None:
+                segment_owners = contour_owners(path, cutting)
+        structural = layer_class is not None
         # One ownership answer per stroke, from the gate - and carried into
         # every charge the stroke produces (``job_owner``). A contour is the
         # unit the gate decides on because a contour is the unit the plotter
@@ -2543,22 +2805,27 @@ def _measure_document(
         # cutting segment so it follows the same attribution as that stroke's
         # cutting distance - a path that spans labels plunges once.
         cycle_charged = False
+        # Index of the cutting segment being charged, to pair a merged contour
+        # with its per-segment owners (see ``contour_owners``).
+        charged_cutting = 0
+        # A drill-hole contour is ONE hole: counted on its first cutting segment,
+        # because the writer draws a hole as many short arcs and a per-segment
+        # count would report 24 holes for one 1/16 in punch.
+        hole_path = layer_class == HOLE_CLASS
         # The gap the tool flew between the previous path's end and this path's
-        # pen-up destination lands on the label it arrived at.
+        # pen-up destination lands on the label it arrived at; the label it
+        # lifted from is what makes the hop intra-label travel.
         if position is not None and path.pen_up_position is not None:
             gap = (
                 (path.pen_up_position.x - position[0]) ** 2
                 + (path.pen_up_position.y - position[1]) ** 2
             ) ** 0.5
-            arrival = _point_owner(frame, path.pen_up_position.x, path.pen_up_position.y)
-            arrival_label = arrival.label_id if arrival is not None else None
-            if (
-                arrival_label is None
-                and kind in STRUCTURAL_KINDS
-                and _in_plate_frame(frame, path.pen_up_position.x, path.pen_up_position.y)
-            ):
-                arrival_label = PLATE_FRAME_LABEL
-            totals.add_rapid(units_to_inches(gap), arrival_label, job_owner)
+            totals.add_rapid(
+                units_to_inches(gap),
+                point_label(path.pen_up_position.x, path.pen_up_position.y, structural),
+                job_owner,
+                departure_id=point_label(position[0], position[1], structural),
+            )
         for seg in path.segments:
             # Cutting travel follows the segment's midpoint; a rapid lead
             # follows its destination, which is where the next cut starts.
@@ -2566,37 +2833,44 @@ def _measure_document(
                 mid_x = (seg.start.x + seg.end.x) / 2.0
                 mid_y = (seg.start.y + seg.end.y) / 2.0
                 owner = _point_owner(frame, mid_x, mid_y)
-                x, y = mid_x, mid_y
             else:
                 owner = _point_owner(frame, seg.end.x, seg.end.y)
-                x, y = seg.end.x, seg.end.y
-            if layer_class is not None and (
-                _in_plate_frame(frame, x, y) or bool(totals.job_of_label)
-            ):
-                # The sheet's own border / registration mark: plate-level
-                # travel, charged through the plate-frame entry of the job map
-                # rather than dumped on the nearest label or left unattributed.
-                # Structural files only - a text layer never draws the sheet. In
-                # a JOBSET run every unslotted structural segment is furniture
-                # (the sheet's first member pays for it, which is the rule
-                # :func:`stroke_job` gates on); a single-job run keeps the narrow
-                # in-band test, so its per-label rows do not change.
-                totals.add_cutting(
-                    units_to_inches(seg.length),
-                    _segment_class(kind, layer_class, owner),
-                    PLATE_FRAME_LABEL,
-                    job_owner,
-                )
-                if not cycle_charged:
-                    totals.add_stroke_cycle(
-                        _segment_class(kind, layer_class, owner), PLATE_FRAME_LABEL, job_owner
-                    )
-                    cycle_charged = True
-                if cutting:
-                    owned_cutting += 1
-                continue
             label_id = owner.label_id if owner is not None else None
             length = units_to_inches(seg.length)
+            if structural:
+                # The contour's unit owner decided above, with the segment's
+                # midpoint only deciding the stroke CLASS (a merged bh file
+                # carries borders and punches in one path) - except for a merged
+                # contour of label art, which is split segment by segment (see
+                # ``contour_owners``).
+                if seg.is_cutting:
+                    owner_id = (
+                        segment_owners[charged_cutting]
+                        if segment_owners is not None
+                        else structural_owner
+                    )
+                    charged_cutting += 1
+                    totals.add_cutting(
+                        length,
+                        _segment_class(kind, layer_class, owner),
+                        owner_id,
+                        job_owner,
+                        hole_path=hole_path and not cycle_charged,
+                    )
+                    if not cycle_charged:
+                        totals.add_stroke_cycle(
+                            _segment_class(kind, layer_class, owner), owner_id, job_owner
+                        )
+                        cycle_charged = True
+                    if owner_id is not None:
+                        owned_cutting += 1
+                else:
+                    # A pen-up move inside one contour never leaves its owner's
+                    # footprint, so both ends are the unit owner.
+                    totals.add_rapid(
+                        length, structural_owner, job_owner, departure_id=structural_owner
+                    )
+                continue
             if seg.is_cutting:
                 if not cycle_charged:
                     totals.add_stroke_cycle(
@@ -2609,7 +2883,12 @@ def _measure_document(
                 if label_id is not None:
                     owned_cutting += 1
             else:
-                totals.add_rapid(length, label_id, job_owner)
+                totals.add_rapid(
+                    length,
+                    label_id,
+                    job_owner,
+                    departure_id=point_label(seg.start.x, seg.start.y, structural),
+                )
         if cutting and owned_cutting == 0:
             totals.unattributed_strokes += 1
         # Where the tool stops is where the next path starts from.
@@ -2703,10 +2982,162 @@ def _label_meta(
     return meta
 
 
+#: The layout-normalised travel keys every ``by_label`` and ``by_plate`` row
+#: carries, in report order (see :func:`_normalized_travel`).
+NORM_FIELDS: Tuple[str, ...] = (
+    "own_cutting",
+    "rapid_intra",
+    "tour_share",
+    "travel_normalized_in",
+)
+
+
+def _allocate_shares(total: float, weights: Sequence[float]) -> List[float]:
+    """Split ``total`` across ``weights`` so the rounded parts add up exactly.
+
+    Rounding each share on its own leaks a few ten-millionths of an inch per row,
+    and a job's rows are compared by summation (``sum(by_label) ==
+    distance.total``), so the split is done in units of
+    :data:`USAGE_FLOAT_DECIMALS` and the leftover units go to the largest
+    fractions (largest-remainder), which keeps the printed rows additive.
+
+    Args:
+        total: The distance to split, in inches.
+        weights: Per-row weights; all zero (or empty) spreads the total evenly.
+
+    Returns:
+        One share per weight, in inches, summing to ``total`` rounded to
+        :data:`USAGE_FLOAT_DECIMALS`.
+    """
+    scale = 10**USAGE_FLOAT_DECIMALS
+    target = int(round(total * scale))
+    if target <= 0 or not weights:
+        return [0.0] * len(weights)
+    weight_sum = sum(weights)
+    if weight_sum <= 0:
+        base = [target // len(weights)] * len(weights)
+        for index in range(target - sum(base)):
+            base[index] += 1
+        return [units / scale for units in base]
+    raw = [target * weight / weight_sum for weight in weights]
+    base = [int(math.floor(value)) for value in raw]
+    leftover = target - sum(base)
+    order = sorted(range(len(weights)), key=lambda index: (-(raw[index] - base[index]), index))
+    for index in order[:leftover]:
+        base[index] += 1
+    return [units / scale for units in base]
+
+
+def _normalized_travel(totals: _DistanceTotals) -> Dict[Tuple[int, str], Dict[str, Any]]:
+    """Split each plate's tour travel onto rows so its attribution survives a re-layout.
+
+    A per-label ``rapid`` number is a tour number: it is the air travel the
+    optimizer spent getting to that copy, and moving the copy moves the number
+    (3 copies of one design measured 0.32 / 3.88 / 4.29 in on one plate and
+    1.85 / 1.92 / 4.71 in on a 14 x 10 in plate - the art never changed).
+    Layout-invariant travel is separated from layout-relative travel:
+
+    * ``rapid_intra`` - the hops that lifted from and landed on the same row, so
+      they never left its footprint (measured: 100% of a text layer's rapid, and
+      of a relief layer's).
+    * ``tour_share`` - the plate's remaining rapid (the pool: plate rapid minus
+      every row's intra) split across the plate's rows in proportion to their
+      own cutting distance, i.e. the art each row contributed to the tour.
+
+    The split is a deliberate apportionment, not a measurement, and it is exact:
+    the shares add to the pool and every plate's pool plus the unattributed rapid
+    is the job's rapid.
+
+    Args:
+        totals: The accumulators filled by the measurement pass.
+
+    Returns:
+        ``(plate, label)`` key to ``own_cutting`` / ``rapid_intra`` /
+        ``tour_share`` / ``travel_normalized_in``, inches rounded to
+        :data:`USAGE_FLOAT_DECIMALS`.
+    """
+    keys = sorted(set(totals.intra_keys) | set(totals.cutting_by_key) | set(totals.rapid_intra))
+    intra_by_key = {key: totals.rapid_intra.get(key, 0.0) for key in keys}
+    own_by_key = {key: totals.cutting_by_key.get(key, 0.0) for key in keys}
+
+    # The pool is per plate: the plate's rapid, minus the travel its rows already
+    # own. A plate whose rows' intra exceeds its rapid (it cannot, in a
+    # consistent measurement: intra travel is charged to the plate too) clamps to
+    # zero rather than handing the rows negative tour travel.
+    plates: Dict[int, List[Tuple[int, str]]] = {}
+    for key in keys:
+        plates.setdefault(key[0], []).append(key)
+    shares: Dict[Tuple[int, str], float] = {}
+    for plate, plate_keys in plates.items():
+        pool = totals.by_plate.get(plate, [0.0, 0.0])[1] - sum(
+            intra_by_key[key] for key in plate_keys
+        )
+        for key, share in zip(
+            plate_keys, _allocate_shares(max(0.0, pool), [own_by_key[key] for key in plate_keys])
+        ):
+            shares[key] = share
+    return {
+        key: {
+            "scope": LABEL_SCOPE if key[1] != PLATE_FRAME_LABEL else PLATE_ART_SCOPE,
+            "own_cutting": _round(own_by_key[key]),
+            "rapid_intra": _round(intra_by_key[key]),
+            "tour_share": _round(shares.get(key, 0.0)),
+            "travel_normalized_in": _round(
+                own_by_key[key] + intra_by_key[key] + shares.get(key, 0.0)
+            ),
+        }
+        for key in keys
+    }
+
+
+def _design_holes(resolved_labels: Sequence[ResolvedLabel]) -> Dict[str, Tuple[int, int]]:
+    """Count the drill holes a DESIGN carries, by design identity.
+
+    ``usage.holes`` counts the holes of every copy (``len(label.holes) * count``),
+    which is what punch consumption wants. A per-COPY accounting row needs the
+    design's own count: a row that grew when `count` grew would read as a design
+    change, and the job-level number is already in ``usage.holes.by_label``.
+
+    Args:
+        resolved_labels: The job's resolved labels.
+
+    Returns:
+        Spec id to ``(holes per copy, holes for the job)``.
+    """
+    holes: Dict[str, Tuple[int, int]] = {}
+    for label in resolved_labels:
+        per_copy = len(label.holes)
+        holes[str(label.id)] = (per_copy, per_copy * max(1, int(label.count)))
+    return holes
+
+
+def _normalized_plate_totals(
+    norm: Mapping[Tuple[int, str], Mapping[str, Any]],
+) -> Dict[int, Dict[str, float]]:
+    """Sum the layout-normalised travel of a plate's rows, per plate.
+
+    Args:
+        norm: The per-row numbers from :func:`_normalized_travel`.
+
+    Returns:
+        Plate number to the plate's ``own_cutting`` / ``rapid_intra`` /
+        ``tour_share`` / ``travel_normalized_in``, inches (unrounded - the
+        renderer rounds).
+    """
+    fields = ("own_cutting", "rapid_intra", "tour_share", "travel_normalized_in")
+    plate_totals: Dict[int, Dict[str, float]] = {}
+    for (plate, _label), row in norm.items():
+        bucket = plate_totals.setdefault(plate, dict.fromkeys(fields, 0.0))
+        for field_name in fields:
+            bucket[field_name] += float(row[field_name])
+    return plate_totals
+
+
 def _distance_rows(
     totals: _DistanceTotals,
     frames: Mapping[int, _PlateFrame],
     label_meta: Mapping[str, Tuple[str, int, Optional[str]]],
+    holes_by_spec: Mapping[str, Tuple[int, int]],
 ) -> Dict[str, Any]:
     """Render the measured distances as the report's ``usage.distance`` block.
 
@@ -2714,6 +3145,9 @@ def _distance_rows(
         totals: The accumulators filled by the measurement pass.
         frames: The per-plate attribution frames (for plate materials).
         label_meta: Placement id to ``(spec id, plate number, material)``.
+        holes_by_spec: Spec id to the design's drill-hole count, per copy and
+            for the job (see :func:`_design_holes`). Counted from the DESIGN, so
+            a row does not move when a plate's slots move.
 
     Returns:
         The distance block, in inches, with a foot conversion on the totals.
@@ -2743,6 +3177,63 @@ def _distance_rows(
         totals.by_label,
         key=lambda key: (-totals.by_label[key][0], key),
     )
+    # The layout-normalised split of every ``(plate, label)`` row, plus its
+    # per-plate sum: a row's ``rapid`` is a tour number a re-layout moves, so the
+    # block also carries the invariant parts of it explicitly (see
+    # :func:`_normalized_travel`).
+    norm = _normalized_travel(totals)
+    plate_norm = _normalized_plate_totals(norm)
+    norm_fields = NORM_FIELDS
+
+    # Job roll-up of the normalized split, over EVERY row (designs and the
+    # plate-frame furniture). The tour is what is left of the plate's rapid once
+    # every row's intra-label hops and the unattributed rapid are taken out, so
+    # the three numbers close against ``rapid`` by construction.
+    intra_total = sum(float(row["rapid_intra"]) for row in norm.values())
+    tour_total = rapid - intra_total - totals.unattributed_rapid
+
+    # The same roll-up one level up: per DESIGN, not per placed copy. A design's
+    # copies are numbered by placement, so a repack renumbers them; the design key
+    # is content-addressed and survives, which is why the fleet history joins
+    # here. No plate, no stock: a design that moves sheets is the same design.
+    design_norm: Dict[str, Dict[str, float]] = {}
+    design_placements: Dict[str, List[str]] = {}
+    for _plate, label_id in sorted(norm):
+        if label_id == PLATE_FRAME_LABEL:
+            continue
+        spec_id = label_meta.get(label_id, (label_id, UNRESOLVED_PLATE, None))[0]
+        bucket = design_norm.setdefault(spec_id, dict.fromkeys(norm_fields, 0.0))
+        for field_name in norm_fields:
+            bucket[field_name] += float(norm[(_plate, label_id)][field_name])
+        design_placements.setdefault(spec_id, []).append(label_id)
+    by_design_keys = sorted(
+        design_norm,
+        key=lambda key: (-design_norm[key]["travel_normalized_in"], _sort_token(key)),
+    )
+
+    def normalized_fields(plate: int, label_id: str) -> Dict[str, Any]:
+        """The normalized-travel keys of one row, summed over its plates.
+
+        Args:
+            plate: The row's plate number, or :data:`UNRESOLVED_PLATE` to sum
+                the label's rows across every plate - a placed design lives on
+                one plate, so the sum is that row, while the plate-frame id is
+                spread over all of them.
+            label_id: The row's placement id (or :data:`PLATE_FRAME_LABEL`).
+
+        Returns:
+            ``own_cutting`` / ``rapid_intra`` / ``tour_share`` /
+            ``travel_normalized_in``, inches rounded.
+        """
+        keys = [
+            key
+            for key in norm
+            if key[1] == label_id and (plate == UNRESOLVED_PLATE or key[0] == plate)
+        ]
+        return {
+            field_name: _round(sum(float(norm[key][field_name]) for key in keys))
+            for field_name in norm_fields
+        }
 
     return {
         "available": available,
@@ -2760,6 +3251,14 @@ def _distance_rows(
             "cutting_ft": _round(cutting / IN_PER_FT),
             "rapid_ft": _round(rapid / IN_PER_FT),
             "total_ft": _round((cutting + rapid) / IN_PER_FT),
+            # The split of ``rapid`` whose attribution a re-layout cannot move (see
+            # :func:`_normalized_travel`): hops inside a row's own footprint, plus
+            # the tour travel apportioned onto rows. ``travel_normalized_in``
+            # leaves the unattributed rapid OUT - it belongs to no row, so no row
+            # may claim it - and is the number a consumption history compares.
+            "rapid_intra": _round(intra_total),
+            "rapid_tour": _round(tour_total),
+            "travel_normalized_in": _round(cutting + intra_total + tour_total),
         },
         "by_movement": {"cutting": _round(cutting), "rapid": _round(rapid)},
         "by_class": {
@@ -2807,9 +3306,17 @@ def _distance_rows(
         "by_plate": [
             {
                 "plate": None if key == UNRESOLVED_PLATE else key,
+                "scope": PLATE_TOTAL_SCOPE,
                 "material": plate_material(key),
                 "cutting": _round(totals.by_plate[key][0]),
                 "rapid": _round(totals.by_plate[key][1]),
+                "holes": sum(
+                    count for (plate, _label), count in totals.hole_paths.items() if plate == key
+                ),
+                **{
+                    field_name: _round(plate_norm.get(key, {}).get(field_name, 0.0))
+                    for field_name in NORM_FIELDS
+                },
             }
             for key in by_plate_keys
         ],
@@ -2821,12 +3328,51 @@ def _distance_rows(
                 "material": label_meta.get(key, (key, UNRESOLVED_PLATE, None))[2],
                 "cutting": _round(totals.by_label[key][0]),
                 "rapid": _round(totals.by_label[key][1]),
+                # The row's grain, always explicit: one placed copy, or the
+                # sheet's own furniture (whose `label_id` is the plate-frame id).
+                "scope": LABEL_SCOPE if key != PLATE_FRAME_LABEL else PLATE_ART_SCOPE,
+                **(
+                    {
+                        "plate_frame": True,
+                        "plate_description": PLATE_FURNITURE_TEXT,
+                        # Counted from the MEASURED geometry: a sheet's furniture
+                        # has no design to count holes from, and the plate-frame
+                        # id is spread over every plate's furniture.
+                        "holes": sum(totals.hole_paths.values()),
+                    }
+                    if key == PLATE_FRAME_LABEL
+                    else {
+                        "holes": holes_by_spec.get(
+                            label_meta.get(key, (key, UNRESOLVED_PLATE, None))[0], (0, 0)
+                        )[0],
+                        "per_copy_count": 1,
+                    }
+                ),
+                **normalized_fields(label_meta.get(key, (key, UNRESOLVED_PLATE, None))[1], key),
                 "by_class": {
                     class_name: _round(totals.class_by_label.get(key, _zero_classes())[class_name])
                     for class_name in DISTANCE_CLASSES
                 },
             }
             for key in by_label_keys
+        ],
+        # DESIGN SCOPE - the row a consumption history joins on. ``by_label`` is
+        # one placed copy and carries the plate it sits on, so a re-layout moves
+        # its ``rapid`` and its ``plate``; this array has neither key, and its
+        # travel is the split whose attribution a re-layout cannot move. Mirrors
+        # ``time.by_spec`` in inches.
+        "by_design_travel": [
+            {
+                "spec_id": key,
+                "scope": DESIGN_SCOPE,
+                "copies": len(design_placements[key]),
+                "placements": sorted(design_placements[key]),
+                # Counted from the DESIGN (per copy x the copies laid), so a row
+                # moves when the art changes, never when its slots move.
+                "holes": holes_by_spec.get(key, (0, 0))[1],
+                **{field_name: _round(design_norm[key][field_name]) for field_name in norm_fields},
+            }
+            for key in by_design_keys
         ],
         "files": totals.files,
         "unattributed": {
@@ -3297,6 +3843,154 @@ def _hms(seconds: Optional[float]) -> Optional[str]:
 # --------------------------------------------------------------------------
 
 
+def _build_frames(
+    attr_plates: Sequence[Any],
+    relief_ids: FrozenSet[str],
+    combined_by_plate: Mapping[int, str],
+    material_by_plate: Mapping[int, Optional[str]],
+) -> Dict[int, _PlateFrame]:
+    """Build the stroke-attribution frame of every plate in the attribution pool.
+
+    Args:
+        attr_plates: The packed plates whose slots every measured stroke resolves
+            against, in plate order.
+        relief_ids: The spec ids the pool runs as relief-engraved.
+        combined_by_plate: 1-based plate number to the assembled plate content
+            (the source of the structural stroke classes and the sheet's
+            furniture band).
+        material_by_plate: Stock material name per 1-based plate number.
+
+    Returns:
+        1-based plate number to its attribution frame.
+    """
+    frames: Dict[int, _PlateFrame] = {}
+    for number, plate in enumerate(attr_plates, start=1):
+        combined = combined_by_plate.get(number)
+        frame = _PlateFrame(
+            plate_number=number,
+            material=material_by_plate.get(number, getattr(plate, "material", None)),
+            slots=_slots_for(list(getattr(plate, "labels", ()) or ()), relief_ids),
+        )
+        if combined:
+            frame.stroke_class = _structural_classes(combined)
+            frame.plate_frame = _plate_frame_rects(
+                combined,
+                frame.stroke_class,
+                frame.slots,
+                _plate_size_inches(plate),
+            )
+        frames[number] = frame
+    return frames
+
+
+def measure_label_travel(
+    plt_files: Sequence[Path],
+    packed_plates: Sequence[Any],
+    combined_by_plate: Mapping[int, str],
+    material_by_plate: Mapping[int, Optional[str]],
+    resolved_labels: Sequence[ResolvedLabel],
+) -> Dict[str, Any]:
+    """Measure the per-COPY travel rows that ``usage.distance`` is folded from.
+
+    The report block is per design and per plate; this is the ground truth it
+    projects, one row per ``(plate, placement)`` with the label's own cutting,
+    its intra-label rapid, its share of the plate's tour travel and the sum of
+    the three. It exists for the re-layout regression harness
+    (``scripts/usage_relayout_harness.py``), which has to compare numbers a
+    per-design report cannot express (three copies of one design, three
+    different tour numbers). The report itself is built by
+    :func:`build_usage_stats`, which uses the same frames, the same attribution
+    and the same normalization - so the rows and the block cannot disagree.
+
+    Args:
+        plt_files: The written per-cutter PLT paths.
+        packed_plates: The packed plates whose slots strokes resolve against.
+        combined_by_plate: 1-based plate number to the assembled document.
+        material_by_plate: Stock material name per 1-based plate number.
+        resolved_labels: The job's resolved labels (for the design hole counts).
+
+    Returns:
+        ``per_copy`` rows (sorted by plate then placement), the ``per_design``
+        projection of the same rows, the plate-frame (sheet furniture) rows, and
+        the ``totals`` the rows must reconcile against.
+    """
+    relief_ids = frozenset(str(label.id) for label in resolved_labels if label.relief_engraving)
+    frames = _build_frames(packed_plates, relief_ids, combined_by_plate, material_by_plate)
+    label_meta = _label_meta(list(packed_plates), material_by_plate)
+    totals, _file_count = _distance_usage(
+        plt_files=plt_files,
+        frames=frames,
+        material_by_plate=material_by_plate,
+        label_meta=label_meta,
+        rates_by_layer=None,
+    )
+    norm = _normalized_travel(totals)
+    holes = _design_holes(resolved_labels)
+
+    def row_of(plate: int, label_id: str) -> Dict[str, Any]:
+        """One ``(plate, placement)`` row of the ground-truth measurement.
+
+        Args:
+            plate: The 1-based plate number (or :data:`UNRESOLVED_PLATE`).
+            label_id: The placement id (or :data:`PLATE_FRAME_LABEL`).
+
+        Returns:
+            The row: placement identity, measured cutting / rapid, the design's
+            hole count, and the normalized-travel split.
+        """
+        spec_id = label_meta.get(label_id, (label_id, UNRESOLVED_PLATE, None))[0]
+        pair = totals.by_label.get(label_id, [0.0, 0.0])
+        return {
+            "plate": None if plate == UNRESOLVED_PLATE else plate,
+            "label_id": label_id,
+            "spec_id": spec_id,
+            "relief": _slot_is_relief(frames, plate, label_id),
+            "per_copy_count": 1,
+            "cutting": _round(pair[0]),
+            "rapid": _round(pair[1]),
+            "holes": holes.get(spec_id, (0, 0))[0],
+            **{field: norm[(plate, label_id)][field] for field in NORM_FIELDS},
+        }
+
+    frame_rows = {
+        str(plate): row_of(plate, label_id)
+        for (plate, label_id) in sorted(norm)
+        if label_id == PLATE_FRAME_LABEL
+    }
+    return {
+        "per_copy": [
+            row_of(plate, label_id)
+            for (plate, label_id) in sorted(norm)
+            if label_id != PLATE_FRAME_LABEL
+        ],
+        "per_design": _distance_rows(totals, frames, label_meta, holes_by_spec=holes)["by_label"],
+        "plate_frame": frame_rows,
+        "totals": {
+            "cutting": totals.cutting,
+            "rapid": totals.rapid,
+            "unattributed_cutting": totals.unattributed_cutting,
+            "unattributed_rapid": totals.unattributed_rapid,
+        },
+    }
+
+
+def _slot_is_relief(frames: Mapping[int, _PlateFrame], plate: int, label_id: str) -> bool:
+    """Report whether a placement is a relief-engraved slot.
+
+    Args:
+        frames: The attribution frames.
+        plate: The 1-based plate number (or :data:`UNRESOLVED_PLATE`).
+        label_id: The placement id.
+
+    Returns:
+        ``True`` when the slot is relief-engraved.
+    """
+    frame = frames.get(plate)
+    if frame is None:
+        return False
+    return any(slot.label_id == label_id and slot.is_relief for slot in frame.slots)
+
+
 def build_usage_stats(
     *,
     resolved_labels: Sequence[ResolvedLabel],
@@ -3401,23 +4095,9 @@ def build_usage_stats(
         if attribution_plates is not None
         else dict(material_by_plate)
     )
-    frames: Dict[int, _PlateFrame] = {}
-    for number, plate in enumerate(attr_plates, start=1):
-        combined = combined_by_plate.get(number)
-        frame = _PlateFrame(
-            plate_number=number,
-            material=material_by_plate.get(number, getattr(plate, "material", None)),
-            slots=_slots_for(list(getattr(plate, "labels", ()) or ()), relief_ids),
-        )
-        if combined:
-            frame.stroke_class = _structural_classes(combined)
-            frame.plate_frame = _plate_frame_rects(
-                combined,
-                frame.stroke_class,
-                frame.slots,
-                _plate_size_inches(plate),
-            )
-        frames[number] = frame
+    frames: Dict[int, _PlateFrame] = _build_frames(
+        attr_plates, relief_ids, combined_by_plate, material_by_plate
+    )
     rates_by_layer: Dict[str, _LayerRates] = {}
     for plt_type in ("text", "borders_holes"):
         rates = _build_layer_rates(job_spec, job_config, plt_type)
@@ -3472,7 +4152,9 @@ def build_usage_stats(
             attribution_fingerprint=layout_fingerprint(attr_plates),
         ),
         "weight": _weight_usage(packed_plates, counts_materials, job_spec),
-        "distance": _distance_rows(totals, frames, label_meta),
+        "distance": _distance_rows(
+            totals, frames, label_meta, holes_by_spec=_design_holes(resolved_labels)
+        ),
         "time": _time_rows(
             totals,
             frames,
@@ -3945,6 +4627,16 @@ def _distance_lines(usage: Mapping[str, Any]) -> List[str]:
         f"{_fmt3(total.get('rapid'))} = {_fmt3(total.get('total'))} "
         f"({_fmt3(total.get('total_ft'))} ft)"
     )
+    if total.get("travel_normalized_in") is not None:
+        # The consumption number: what the job's art costs, with the tour travel
+        # apportioned instead of charged to whichever slot the layout happened to
+        # pick. Degrades by omission on a block that carries no split.
+        lines.append(
+            f"    travel re-attributed independently of the layout: art + intra-label rapid + "
+            f"apportioned tour = "
+            f"{_fmt3(total.get('travel_normalized_in'))} "
+            f"(intra {_fmt3(total.get('rapid_intra'))} + tour {_fmt3(total.get('rapid_tour'))})"
+        )
     by_class = distance.get("by_class", {})
     lines.append(
         "    by class: "

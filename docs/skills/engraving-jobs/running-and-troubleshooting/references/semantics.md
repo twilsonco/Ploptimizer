@@ -165,6 +165,18 @@ consumption can be tracked run over run.
   `by_plate` and `by_label` each add up to the total. A stroke that falls in no
   label slot is reported under `unattributed` (`plate_id: "unplaced"` for the
   plate counters) — never silently dumped on the nearest label.
+- **`own_cutting`, not `cutting`, is the number that means the art.** A row's
+  `cutting` includes the sheet's own furniture (border and clearance strips)
+  that happens to lie nearest to it, so growing the sheet's furniture moves it.
+  `own_cutting` is the row's own art, with the furniture billed to the sheet
+  (`label_id: "__plate_frame__"`, `scope: "plate_art"`).
+- **A row's `scope` says what its grain is.** `"label"` = one placed copy
+  (`per_copy_count: 1`); `"plate_art"` = the sheet's furniture; `"plate_total"`
+  = a whole plate, in `distance.by_plate` and `time.by_plate`; `"design"` = one
+  design summed over all its copies and all the plates it sits on, in
+  `distance.by_design_travel` — the travel grain whose *attribution* a re-layout
+cannot move (the art itself is the art; see “The travel that survives a
+re-layout”).
 
 ## `usage.layout`: the fingerprint that gates a join
 
@@ -202,6 +214,74 @@ the rows are new, not moved), a copy added or removed, a label that changes
 material (so the batch re-packs it), or labels that swap sheet. Packing is
 job-wide, so one of those edits on ONE label usually moves EVERY plate's
 fingerprint, not just the plate that label sits on.
+
+## The travel that survives a re-layout
+
+A fingerprint says whether two runs are comparable; it does not make a row that
+isn't. `distance.by_label[].rapid` is a **tour** number — the air travel the
+optimizer spent reaching that copy — and moving the copy moves the number. Three
+copies of one design measured 0.32 / 3.88 / 4.29 in on one plate and 1.85 / 1.92
+/ 4.71 in on a sheet 2 inches wider: same art, same label id, nothing about the
+job changed. Every `distance.by_label` and `distance.by_plate` row therefore
+ships the parts of its travel separately:
+
+| Key | What it prices | Moves under a re-layout? |
+|---|---|---|
+| `own_cutting` | the row's own art, sheet furniture billed to the sheet | No, given the same emitted art — see the caveat below the table |
+| `rapid_intra` | pen-up hops that lifted from and landed inside the row's footprint — the gaps the art itself owes | No, given the same emitted art |
+| `tour_share` | the plate's remaining rapid, apportioned across its rows in proportion to their own cutting | No (it is an apportionment, not a measurement) |
+| `travel_normalized_in` | `own_cutting + rapid_intra + tour_share` | No, given the same emitted art — **join on this** |
+| `cutting` / `rapid` | what the plate's route cost this row as laid out | Yes — a tour number, and the reason the gate exists |
+
+**The one thing the split cannot freeze is the emitted art, and it is right not
+to.** What the split makes layout-proof is *attribution*: which segments and which
+hops are billed to which row. It cannot make the art itself layout-proof, because
+the pipeline rewrites strokes on the way out — the sweep and merge passes join and
+de-duplicate strokes that lie close together, and "close together" is a fact about
+where the packer put the copies. Measured on
+`tests_deps/expr_twin_decimal_spec.yaml` (three copies of one design packed on one
+12×12 plate, copies touching): a 14×10 plate moves that design's `own_cutting`
+51.3462 → 47.8547 in and `label_spacing: 0` moves it to 46.0962 in, while the same
+edits on the 23-design job below move it by exactly 0.0. The PLT really does
+contain less cutting there, so a row that followed the number down is accounting
+correctly, not drifting. Shop rule: a design whose copies are laid with clear
+separation has a stable row; a design whose copies touch has a row that tracks the
+art, and a layout edit that merges their strokes is a real consumption change —
+engraving them that way is the point.
+
+**Join a history on `distance.by_design_travel`, not on `by_label`.** A
+`by_label` row is one *placed copy* and carries the `plate` it sits on, so even a
+perfectly split number on it is a fact about one placement; a repack renumbers the
+copies. `by_design_travel` is one **design** (`spec_id`, `scope: "design"`) summed
+over its copies and its plates, and it deliberately carries **no `plate` and no
+material key** — a design that moves sheets is the same design. Its row is
+`own_cutting` / `rapid_intra` / `tour_share` / `travel_normalized_in` + `holes`
+(per copy, counted from the design) + `copies` + `placements`, and it is the same
+roll-up as `time.by_spec`, in inches. The job totals carry the same split as
+`distance.total.rapid_intra` / `.rapid_tour` / `.travel_normalized_in`, and
+`summary.txt` prints the job's normalized travel on its own line. Measured on a
+23-design production job: every design row is **identical** under a plate-size,
+`label_spacing`, `margin`, `allow_rotation`, stock and `plate_fill` change, while
+the raw `rapid` of the same rows moves 2.3–4.3 in; only a real design change (a
+`count` edit) moves `own_cutting`. On a job whose copies are packed touching, the
+same fields move `own_cutting` because the emitted art changes — see the caveat
+above.
+
+The split is exact, not an estimate: `rapid_intra` + `tour_share` +
+`unattributed.rapid` is the job's `rapid`, and it re-projects measured travel, so
+it never changes a count, a `total`, or the reconciliation rule above. Apportion
+by **cutting**, not by time: `time.by_label` charges a row the travel of *every*
+cutter assigned to it, so time-weighting would bill an art label a share of a
+relief label's pocket-routing. `distance.by_label` is per **placed copy**, so the
+per-copy comparison a shop can run is
+`python -m scripts.usage_relayout_harness --spec <job.yaml>`: it runs the job
+under the layout mutations a shop actually makes (plate size, spacing, margin,
+rotation, stock, `plate_fill`, `count`) and prints which rows drifted.
+
+Two numbers a row does NOT carry, and why: a material row has no travel share
+(the tour crosses stocks, so no stock may claim a share of it), and a per-label
+`holes` count is per *copy*, counted from the design — a row that grew when
+`count` grew would read as a design change.
 
 The counter that keeps the totals honest is `unattributed`: it is a real bucket,
 and the reconciliation invariant (`by_cutter` / `by_material` / `by_plate` /

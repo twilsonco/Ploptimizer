@@ -222,6 +222,60 @@
 
 ### Features
 
+* **generate:** the `usage` report now separates the travel a re-layout cannot move from the travel
+  it owns, so per-label production accounting survives a repack — `distance.by_label`, a new
+  `distance.by_design_travel`, `distance.by_plate` and `distance.total` gain `own_cutting`,
+  `rapid_intra`, `tour_share` and `travel_normalized_in` (`time.total` gains the same normalized
+  travel). A per-label `rapid` has always been a **tour** number: three copies of one design
+  measured 3.81 / 2.95 / 3.62 in of rapid on a 12 × 12 sheet and 1.17 / 2.85 / 6.36 in on a 14 × 10
+  sheet — a spread of 0.86 in becoming 5.19 in — while their art never changed. The new numbers
+  re-project measured travel, so no count, total, or reconciliation rule moves:
+
+  ```text
+  own_cutting           the row's own art, sheet furniture billed to __plate_frame__
+  rapid_intra           pen-up hops that lifted from and landed inside the row's footprint
+  tour_share            the plate's remaining rapid, apportioned by own cutting
+  travel_normalized_in  own_cutting + rapid_intra + tour_share   -> join a history on this
+  ```
+
+  - **`distance.by_design_travel` is the row a fleet history joins on**: one DESIGN (`spec_id`,
+    `scope: "design"`) summed over its copies and its plates, carrying the four fields above plus
+    `holes` (per copy), `copies` and `placements`, and deliberately **no `plate` and no material
+    key** — a design that moves sheets is the same design. A `by_label` row stays one placed copy,
+    because that is the grain a shop reconciles a sheet at
+  - **The sheet's own furniture is no longer billed to a label**: `by_plate[]` gains a `plate_frame`
+    row (`scope: "plate_art"`) with the border / clearance-strip strokes of that plate, which
+    nearest-slot attribution used to drop on whichever copy sat closest. Plate `rapid` =
+    `plate_frame` + the sum of its label rows, exactly
+  - **`scope` on every row** (`"label"` / `"plate_art"` / `"plate_total"` / `"design"`) says what the
+    row prices, so a consumer cannot read a plate's tour as a label's property. `usage.layout`
+    gains `by_plate[].plate_fingerprint`, a digest of the slot rectangles ONLY (the `fingerprint`
+    beside it includes the furniture corners, so it moves when the sheet resizes)
+  - **Measured on a 23-design production job** (`examples/job_specs/2026-09-28 adk.yaml`, 26
+    plates): every design row is **identical** under a plate-size, `label_spacing`, `margin`,
+    `allow_rotation`, stock and `plate_fill` change — `own_cutting` moves 0.0000 — while the raw
+    `rapid` of the same rows moves 2.34–4.30 in. Only a real design change (a `count` edit) moves
+    `own_cutting`, which is the point
+  - **The one thing the split cannot freeze is the emitted art, and that is correct.** It makes
+    *attribution* layout-proof — which segments and which hops are billed to which row. It cannot
+    make the **art** layout-proof, because the core optimizer's sweep and merge passes join and
+    de-duplicate strokes that lie close together, and “close together” is a fact about where the
+    packer put the copies. Measured on `tests_deps/expr_twin_decimal_spec.yaml` (three copies of
+    one design on one 12×12 plate, copies touching): a 14×10 plate moves the design's
+    `own_cutting` 51.3462 → 47.8547 in — the per-copy rows drop 17.1140 → 15.9524 in because the
+    emitted PLT really does contain that much less cutting. A design laid with clear separation
+    has a stable row; a design laid touching has a row that tracks the art, and a layout edit that
+    merges their strokes is a real consumption change. Read the columns as a diagnosis, never as a
+    verdict
+  - `python3 scripts/usage_relayout_harness.py --spec <job.yaml>` runs any spec through those
+    mutations and prints which rows drifted. Knobs bind to the node the spec declares them on, and a
+    knob the spec has no home for — or a mutation its schema refuses, e.g. `count` beside a
+    `replacement_text_file` — is reported as skipped, never invented. Fixture baseline: pinned by
+    `tests_deps/usage_relayout_baseline.json`
+  - Contract: `docs/skills/engraving-jobs/running-and-troubleshooting/references/semantics.md`
+    → “The travel that survives a re-layout”. Pins: `tests/test_usage_relayout.py`,
+    `tests/test_usage_stats.py::TestTravelSplit`
+
 * **generate:** every number in a job spec, in `job-config.json`, in a markup tag argument and in
   `tool_options` accepts a **math expression**, so a spec can be written the way a shop talks:
   `width: 5/16`, `margin: 1/4 + 1/8`, `<scale:3/2>`, `tool_options: {cutting_velocity: 3/4}`.

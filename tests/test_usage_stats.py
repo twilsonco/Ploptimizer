@@ -41,6 +41,7 @@ from plt_optimizer.generate.usage_stats import (
     DISTANCE_CLASSES,
     DWELL_TIME_KEY,
     OZ_PER_LB,
+    PLATE_FRAME_LABEL,
     PLUNGE_VELOCITY_KEY,
     SUMMARY_USAGE_LABEL_LIMIT,
     TIME_OPERATIONS,
@@ -1438,6 +1439,100 @@ class TestDistanceCounters:
             assert cutting == pytest.approx(distance["total"]["cutting"]), key
             assert rapid == pytest.approx(distance["total"]["rapid"]), key
 
+    def test_the_travel_split_reconciles_with_the_total(self, tmp_path: Path) -> None:
+        """The intra / tour split is a partition, not a second measurement.
+
+        Every inch of rapid is exactly one of the three: inside a label's own
+        slot, a tour move between slots, or the sheet's own furniture. The three
+        per-label and per-plate fields sum to the job's rapid, so the new fields
+        cannot invent or lose travel.
+        """
+        distance = stats_for(**make_job(tmp_path))["distance"]
+        total = distance["total"]
+        assert total["rapid"] == pytest.approx(
+            total["rapid_intra"] + total["rapid_tour"] + total["rapid_out_of_slots"]
+        )
+        for key in ("by_label", "by_plate"):
+            for field in ("own_cutting", "rapid_intra", "rapid_tour", "rapid_out_of_slots"):
+                assert sum(row.get(field, 0.0) for row in distance[key]) == pytest.approx(
+                    total[field]
+                ), f"{key}.{field}"
+
+    def test_a_stroke_inside_a_slot_is_intra_and_a_move_between_slots_is_tour(
+        self, tmp_path: Path
+    ) -> None:
+        """A gap that stays in the slot is the label's; one that leaves is not.
+
+        One label, two strokes: the gap between them (0.25in) stays inside the
+        slot, so it is INTRA. A second label 3in away then takes a tour share of
+        the job's remaining rapid, and its own row's intra is its own gap only.
+        """
+        a = label("a", material="uv")
+        b = label("b", material="uv")
+        place_a = placement(a, label_id="a_0", x=0.4, y=1.1)
+        place_b = placement(b, label_id="b_0", x=3.4, y=1.1)
+        near = document(
+            section(
+                f"PU{u(0.5)},{u(1.2)};PD{u(0.5)},{u(1.7)};",
+                f"PU{u(0.75)},{u(1.7)};PD{u(0.75)},{u(1.2)};",
+            )
+        )
+        usage = stats_for(
+            resolved_labels=[a, b],
+            packed_plates=[plate(material="uv", labels=[place_a, place_b])],
+            combined_by_plate={1: near},
+            plt_files=[write_plt(tmp_path, "uv_p01_30_txt_job.plt", near)],
+            material_by_plate={1: "uv"},
+        )["distance"]
+        rows = {row["label_id"]: row for row in usage["by_label"]}
+        assert rows["a_0"]["rapid"] == pytest.approx(0.25)
+        assert rows["a_0"]["rapid_intra"] == pytest.approx(0.25)
+        assert rows["a_0"]["own_cutting"] == pytest.approx(1.0)
+        # b's travel is all tour (it has one stroke, so no intra gap), and the
+        # approach that crossed the sheet is what the tour share prices.
+        assert rows["b_0"]["rapid_intra"] == pytest.approx(0.0)
+        assert rows["b_0"]["rapid"] == pytest.approx(rows["b_0"]["rapid_tour"])
+        assert usage["total"]["rapid_intra"] == pytest.approx(0.25)
+        assert usage["total"]["rapid"] == pytest.approx(
+            usage["total"]["rapid_intra"] + usage["total"]["rapid_tour"]
+        )
+
+    def test_sheet_furniture_rapid_is_not_buried_in_a_label_row(self, tmp_path: Path) -> None:
+        """Travel spent on the plate's own frame is the plate's, not a label's.
+
+        The sheet's border is furniture (it is in no slot), so the rapid that
+        reaches it is charged to the plate-frame row. A label's `rapid` is
+        intra + its tour share, which excludes it; `travel_normalized_in` is the
+        label's art plus the travel that reaches its art.
+        """
+        a = label("a", material="uv")
+        place = placement(a, label_id="a_0", x=0.5, y=2.5)
+        art = document(section(f"PU{u(0.6)},{u(2.6)};PD{u(1.4)},{u(2.6)};"))
+        frame = document(section(f"PU{u(0.05)},{u(0.05)};PD{u(4.95)},{u(0.05)};"))
+        usage = stats_for(
+            resolved_labels=[a],
+            packed_plates=[plate(material="uv", width=5.0, height=4.0, labels=[place])],
+            combined_by_plate={1: art + frame},
+            plt_files=[
+                write_plt(tmp_path, "uv_p01_30_txt_job.plt", art),
+                write_plt(tmp_path, "uv_p01_30_bh_job.plt", frame),
+            ],
+            material_by_plate={1: "uv"},
+        )["distance"]
+        rows = {row["label_id"]: row for row in usage["by_label"]}
+        sheet = rows[PLATE_FRAME_LABEL]
+        assert sheet["scope"] == "plate_frame"
+        assert sheet["rapid"] == pytest.approx(usage["total"]["rapid_out_of_slots"])
+        assert sheet["rapid_intra"] == pytest.approx(0.0)
+        label_row = rows["a_0"]
+        assert label_row["own_cutting"] == pytest.approx(0.8)
+        assert label_row["rapid_out_of_slots"] == pytest.approx(0.0)
+        assert label_row["rapid"] == pytest.approx(
+            label_row["rapid_intra"] + label_row["rapid_tour"]
+        )
+        # The plate row keeps the sheet's travel: a plate pays for its frame.
+        assert usage["by_plate"][0]["rapid_out_of_slots"] == pytest.approx(usage["total"]["rapid_out_of_slots"])
+
     def test_cutter_and_kind_come_from_the_file_name(self, tmp_path: Path) -> None:
         distance = stats_for(**make_job(tmp_path))["distance"]
         rows = {(row["cutter"], row["kind"]): row for row in distance["by_cutter"]}
@@ -1729,13 +1824,22 @@ class TestUsageEdgeCases:
             plt_files=[write_plt(tmp_path, "uv_60_bh_job.plt", document(content))],
         )["distance"]
         assert distance["files"][0]["plate"] is None
-        # The travel is not dropped: it is reported against no plate.
+        # The travel is not dropped: it is reported against no plate. The
+        # normalized-travel keys are all zero here: nothing on this sheet is
+        # attributed to a placement, so no row owns art, intra travel, or a
+        # share of the tour (see :func:`_normalized_travel`).
         assert distance["by_plate"] == [
             {
                 "plate": None,
+                "scope": "plate_total",
                 "material": None,
                 "cutting": pytest.approx(UV_TEXT_IN),
                 "rapid": pytest.approx(0.0),
+                "holes": 0,
+                "own_cutting": pytest.approx(0.0),
+                "rapid_intra": pytest.approx(0.0),
+                "tour_share": pytest.approx(0.0),
+                "travel_normalized_in": pytest.approx(0.0),
             }
         ]
 

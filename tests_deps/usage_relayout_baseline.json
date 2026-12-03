@@ -1,0 +1,502 @@
+{
+ "cases": {
+  "base": {
+   "case": "base",
+   "layout": {
+    "plate:1": "lay_ec7d9a64",
+    "total": "lay_ec7d9a64"
+   },
+   "per_copy": {
+    "label_1090a20a": [
+     {
+      "cutting": 17.113982,
+      "own_cutting": 17.113982,
+      "rapid": 7.800725,
+      "rapid_intra": 6.959599,
+      "tour_share": 2.794947,
+      "travel_normalized_in": 26.868528
+     },
+     {
+      "cutting": 17.113982,
+      "own_cutting": 17.113982,
+      "rapid": 6.846103,
+      "rapid_intra": 4.347394,
+      "tour_share": 2.794947,
+      "travel_normalized_in": 24.256323
+     },
+     {
+      "cutting": 17.11824,
+      "own_cutting": 17.11824,
+      "rapid": 11.169671,
+      "rapid_intra": 6.12397,
+      "tour_share": 2.795643,
+      "travel_normalized_in": 26.037852
+     }
+    ]
+   },
+   "per_design": {
+    "label_1090a20a": {
+     "copies": 3,
+     "holes": 12,
+     "own_cutting": 51.346204,
+     "rapid_intra": 17.430963,
+     "scope": "design",
+     "tour_share": 8.385537,
+     "travel_normalized_in": 77.162703
+    }
+   },
+   "plate_frame": {},
+   "plates": 1,
+   "skipped": "",
+   "totals": {
+    "cutting": 51.346204,
+    "rapid": 25.816499,
+    "unattributed_cutting": 0.0,
+    "unattributed_rapid": 0.0
+   }
+  },
+  "count_2": {
+   "case": "count_2",
+   "layout": {
+    "plate:1": "lay_031dada1",
+    "total": "lay_031dada1"
+   },
+   "per_copy": {
+    "label_1090a20a": [
+     {
+      "cutting": 17.11824,
+      "own_cutting": 17.11824,
+      "rapid": 7.309203,
+      "rapid_intra": 7.309203,
+      "tour_share": 1.653412,
+      "travel_normalized_in": 26.080854
+     },
+     {
+      "cutting": 15.36824,
+      "own_cutting": 15.36824,
+      "rapid": 9.473551,
+      "rapid_intra": 6.335756,
+      "tour_share": 1.484383,
+      "travel_normalized_in": 23.188379
+     }
+    ]
+   },
+   "per_design": {
+    "label_1090a20a": {
+     "copies": 2,
+     "holes": 8,
+     "own_cutting": 32.48648,
+     "rapid_intra": 13.644959,
+     "scope": "design",
+     "tour_share": 3.137795,
+     "travel_normalized_in": 49.269233
+    }
+   },
+   "plate_frame": {},
+   "plates": 1,
+   "skipped": "",
+   "totals": {
+    "cutting": 32.486479,
+    "rapid": 16.782754,
+    "unattributed_cutting": 0.0,
+    "unattributed_rapid": 0.0
+   }
+  },
+  "margin_1p0": {
+   "case": "margin_1p0",
+   "layout": {
+    "plate:1": "lay_eaf3a5d4",
+    "total": "lay_eaf3a5d4"
+   },
+   "per_copy": {
+    "label_1090a20a": [
+     {
+      "cutting": 13.613982,
+      "own_cutting": 13.613982,
+      "rapid": 7.212035,
+      "rapid_intra": 4.786026,
+      "tour_share": 2.423435,
+      "travel_normalized_in": 20.823444
+     },
+     {
+      "cutting": 17.113982,
+      "own_cutting": 17.113982,
+      "rapid": 6.725911,
+      "rapid_intra": 4.953298,
+      "tour_share": 3.046473,
+      "travel_normalized_in": 25.113754
+     },
+     {
+      "cutting": 15.36824,
+      "own_cutting": 15.36824,
+      "rapid": 8.429758,
+      "rapid_intra": 4.422759,
+      "tour_share": 2.735712,
+      "travel_normalized_in": 22.526711
+     }
+    ]
+   },
+   "per_design": {
+    "label_1090a20a": {
+     "copies": 3,
+     "holes": 12,
+     "own_cutting": 46.096204,
+     "rapid_intra": 14.162083,
+     "scope": "design",
+     "tour_share": 8.20562,
+     "travel_normalized_in": 68.463909
+    }
+   },
+   "plate_frame": {},
+   "plates": 1,
+   "skipped": "",
+   "totals": {
+    "cutting": 46.096204,
+    "rapid": 22.367704,
+    "unattributed_cutting": 0.0,
+    "unattributed_rapid": 0.0
+   }
+  },
+  "material_acrylic": {
+   "case": "material_acrylic",
+   "layout": {
+    "plate:1": "lay_4e42782b",
+    "total": "lay_4e42782b"
+   },
+   "per_copy": {
+    "label_2e0dd47b": [
+     {
+      "cutting": 13.613982,
+      "own_cutting": 13.613982,
+      "rapid": 7.212035,
+      "rapid_intra": 4.786026,
+      "tour_share": 2.423435,
+      "travel_normalized_in": 20.823444
+     },
+     {
+      "cutting": 17.113982,
+      "own_cutting": 17.113982,
+      "rapid": 6.725911,
+      "rapid_intra": 4.953298,
+      "tour_share": 3.046473,
+      "travel_normalized_in": 25.113754
+     },
+     {
+      "cutting": 15.36824,
+      "own_cutting": 15.36824,
+      "rapid": 8.429758,
+      "rapid_intra": 4.422759,
+      "tour_share": 2.735712,
+      "travel_normalized_in": 22.526711
+     }
+    ]
+   },
+   "per_design": {
+    "label_2e0dd47b": {
+     "copies": 3,
+     "holes": 12,
+     "own_cutting": 46.096204,
+     "rapid_intra": 14.162083,
+     "scope": "design",
+     "tour_share": 8.20562,
+     "travel_normalized_in": 68.463909
+    }
+   },
+   "plate_frame": {},
+   "plates": 1,
+   "skipped": "",
+   "totals": {
+    "cutting": 46.096204,
+    "rapid": 22.367704,
+    "unattributed_cutting": 0.0,
+    "unattributed_rapid": 0.0
+   }
+  },
+  "no_rotation": {
+   "case": "no_rotation",
+   "layout": {},
+   "per_copy": {},
+   "per_design": {},
+   "plate_frame": {},
+   "plates": 0,
+   "skipped": "schema rejects it: 1 validation error for JobSpec",
+   "totals": {}
+  },
+  "plate_10x14": {
+   "case": "plate_10x14",
+   "layout": {
+    "plate:1": "lay_0f426558",
+    "total": "lay_0f426558"
+   },
+   "per_copy": {
+    "label_1090a20a": [
+     {
+      "cutting": 17.11824,
+      "own_cutting": 17.11824,
+      "rapid": 7.309203,
+      "rapid_intra": 7.309203,
+      "tour_share": 2.587453,
+      "travel_normalized_in": 27.014895
+     },
+     {
+      "cutting": 15.36824,
+      "own_cutting": 15.36824,
+      "rapid": 10.754318,
+      "rapid_intra": 6.658784,
+      "tour_share": 2.322938,
+      "travel_normalized_in": 24.349962
+     },
+     {
+      "cutting": 15.36824,
+      "own_cutting": 15.36824,
+      "rapid": 9.473551,
+      "rapid_intra": 6.335756,
+      "tour_share": 2.322938,
+      "travel_normalized_in": 24.026934
+     }
+    ]
+   },
+   "per_design": {
+    "label_1090a20a": {
+     "copies": 3,
+     "holes": 12,
+     "own_cutting": 47.85472,
+     "rapid_intra": 20.303743,
+     "scope": "design",
+     "tour_share": 7.233329,
+     "travel_normalized_in": 75.391791
+    }
+   },
+   "plate_frame": {},
+   "plates": 1,
+   "skipped": "",
+   "totals": {
+    "cutting": 47.854719,
+    "rapid": 27.537072,
+    "unattributed_cutting": 0.0,
+    "unattributed_rapid": 0.0
+   }
+  },
+  "plate_14x10": {
+   "case": "plate_14x10",
+   "layout": {
+    "plate:1": "lay_4302ea48",
+    "total": "lay_4302ea48"
+   },
+   "per_copy": {
+    "label_1090a20a": [
+     {
+      "cutting": 17.11824,
+      "own_cutting": 17.11824,
+      "rapid": 7.309203,
+      "rapid_intra": 7.309203,
+      "tour_share": 3.722959,
+      "travel_normalized_in": 28.150401
+     },
+     {
+      "cutting": 17.11824,
+      "own_cutting": 17.11824,
+      "rapid": 12.041997,
+      "rapid_intra": 6.335756,
+      "tour_share": 3.722959,
+      "travel_normalized_in": 27.176955
+     },
+     {
+      "cutting": 13.61824,
+      "own_cutting": 13.61824,
+      "rapid": 8.398414,
+      "rapid_intra": 3.696975,
+      "tour_share": 2.961762,
+      "travel_normalized_in": 20.276977
+     }
+    ]
+   },
+   "per_design": {
+    "label_1090a20a": {
+     "copies": 3,
+     "holes": 12,
+     "own_cutting": 47.85472,
+     "rapid_intra": 17.341934,
+     "scope": "design",
+     "tour_share": 10.40768,
+     "travel_normalized_in": 75.604333
+    }
+   },
+   "plate_frame": {},
+   "plates": 1,
+   "skipped": "",
+   "totals": {
+    "cutting": 47.854719,
+    "rapid": 27.749614,
+    "unattributed_cutting": 0.0,
+    "unattributed_rapid": 0.0
+   }
+  },
+  "plate_fill_global": {
+   "case": "plate_fill_global",
+   "layout": {
+    "plate:1": "lay_4017078a",
+    "total": "lay_4017078a"
+   },
+   "per_copy": {
+    "label_1090a20a": [
+     {
+      "cutting": 17.11824,
+      "own_cutting": 17.11824,
+      "rapid": 6.394052,
+      "rapid_intra": 6.394052,
+      "tour_share": 1.483033,
+      "travel_normalized_in": 24.995325
+     },
+     {
+      "cutting": 13.61824,
+      "own_cutting": 13.61824,
+      "rapid": 7.640712,
+      "rapid_intra": 5.719385,
+      "tour_share": 1.179812,
+      "travel_normalized_in": 20.517436
+     },
+     {
+      "cutting": 13.61824,
+      "own_cutting": 13.61824,
+      "rapid": 8.257084,
+      "rapid_intra": 6.335756,
+      "tour_share": 1.179811,
+      "travel_normalized_in": 21.133807
+     }
+    ]
+   },
+   "per_design": {
+    "label_1090a20a": {
+     "copies": 3,
+     "holes": 12,
+     "own_cutting": 44.35472,
+     "rapid_intra": 18.449193,
+     "scope": "design",
+     "tour_share": 3.842656,
+     "travel_normalized_in": 66.646568
+    }
+   },
+   "plate_frame": {},
+   "plates": 1,
+   "skipped": "",
+   "totals": {
+    "cutting": 44.354719,
+    "rapid": 22.291848,
+    "unattributed_cutting": 0.0,
+    "unattributed_rapid": 0.0
+   }
+  },
+  "spacing_0p0": {
+   "case": "spacing_0p0",
+   "layout": {
+    "plate:1": "lay_eaf3a5d4",
+    "total": "lay_eaf3a5d4"
+   },
+   "per_copy": {
+    "label_1090a20a": [
+     {
+      "cutting": 13.613982,
+      "own_cutting": 13.613982,
+      "rapid": 7.212035,
+      "rapid_intra": 4.786026,
+      "tour_share": 2.423435,
+      "travel_normalized_in": 20.823444
+     },
+     {
+      "cutting": 17.113982,
+      "own_cutting": 17.113982,
+      "rapid": 6.725911,
+      "rapid_intra": 4.953298,
+      "tour_share": 3.046473,
+      "travel_normalized_in": 25.113754
+     },
+     {
+      "cutting": 15.36824,
+      "own_cutting": 15.36824,
+      "rapid": 8.429758,
+      "rapid_intra": 4.422759,
+      "tour_share": 2.735712,
+      "travel_normalized_in": 22.526711
+     }
+    ]
+   },
+   "per_design": {
+    "label_1090a20a": {
+     "copies": 3,
+     "holes": 12,
+     "own_cutting": 46.096204,
+     "rapid_intra": 14.162083,
+     "scope": "design",
+     "tour_share": 8.20562,
+     "travel_normalized_in": 68.463909
+    }
+   },
+   "plate_frame": {},
+   "plates": 1,
+   "skipped": "",
+   "totals": {
+    "cutting": 46.096204,
+    "rapid": 22.367704,
+    "unattributed_cutting": 0.0,
+    "unattributed_rapid": 0.0
+   }
+  },
+  "spacing_0p5": {
+   "case": "spacing_0p5",
+   "layout": {
+    "plate:1": "lay_c26b2aae",
+    "total": "lay_c26b2aae"
+   },
+   "per_copy": {
+    "label_1090a20a": [
+     {
+      "cutting": 17.113982,
+      "own_cutting": 17.113982,
+      "rapid": 6.965662,
+      "rapid_intra": 5.908807,
+      "tour_share": 2.83877,
+      "travel_normalized_in": 25.861559
+     },
+     {
+      "cutting": 17.113982,
+      "own_cutting": 17.113982,
+      "rapid": 8.499208,
+      "rapid_intra": 5.302903,
+      "tour_share": 2.83877,
+      "travel_normalized_in": 25.255655
+     },
+     {
+      "cutting": 17.11824,
+      "own_cutting": 17.11824,
+      "rapid": 10.199239,
+      "rapid_intra": 5.935383,
+      "tour_share": 2.839476,
+      "travel_normalized_in": 25.893098
+     }
+    ]
+   },
+   "per_design": {
+    "label_1090a20a": {
+     "copies": 3,
+     "holes": 12,
+     "own_cutting": 51.346204,
+     "rapid_intra": 17.147093,
+     "scope": "design",
+     "tour_share": 8.517016,
+     "travel_normalized_in": 77.010312
+    }
+   },
+   "plate_frame": {},
+   "plates": 1,
+   "skipped": "",
+   "totals": {
+    "cutting": 51.346204,
+    "rapid": 25.664109,
+    "unattributed_cutting": 0.0,
+    "unattributed_rapid": 0.0
+   }
+  }
+ },
+ "fixture": "expr_twin_decimal_spec.yaml"
+}
