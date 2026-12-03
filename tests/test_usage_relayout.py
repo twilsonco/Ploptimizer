@@ -756,6 +756,39 @@ class TestShippedBaselineCarriesTheTourModel:
             float(design_row["rapid_intra"]), abs=1e-3
         )
 
+    def test_the_todo_case_moves_the_hops_and_the_cutting_stays_put(self) -> None:
+        """`label_spacing: 0.25 -> 0.5` on the twin, in the numbers the item named.
+
+        The `docs/TODO.md` item described this case as showing movement with "no art and
+        no intra travel changed". Re-measured on the current HEAD: the cutting really is
+        identical (51.346204 in both cases) and `travel_normalized_in` really moves
+        0.152391 in - but `rapid_intra` moves 0.283870 in, and those are hops inside this
+        design's own footprint, which the model is defined to price. So the model follows
+        them down 0.215815 in. That is the field working: a design whose copies were
+        pulled apart costs less air between their strokes, and a model that refused to
+        see it would be pricing the design's SOURCE text, not the art on the plate. The
+        pure apportionment the item described - a row that moves with nothing at all on it
+        changed - is isolated in `tests/test_usage_tour_model.py`, where the art sits
+        still and `tour_share` is the only number that moves.
+        """
+        baseline = _baseline()["cases"]
+        (base_key, base) = next(iter(baseline["base"]["per_design"].items()))
+        (wide_key, wide) = next(iter(baseline["spacing_0p5"]["per_design"].items()))
+        assert base_key == wide_key, "spacing moved the design identity"
+        assert float(base["own_cutting"]) == pytest.approx(float(wide["own_cutting"]), abs=1e-6)
+        assert float(wide["rapid_intra"]) - float(base["rapid_intra"]) == pytest.approx(
+            -0.283870, abs=1e-4
+        )
+        assert float(wide["tour_share"]) - float(base["tour_share"]) == pytest.approx(
+            0.131479, abs=1e-4
+        )
+        assert float(wide["travel_normalized_in"]) - float(
+            base["travel_normalized_in"]
+        ) == pytest.approx(-0.152391, abs=1e-4)
+        assert float(wide["tour_model_in"]) - float(base["tour_model_in"]) == pytest.approx(
+            -0.215815, abs=1e-4
+        )
+
     def test_the_model_sits_out_of_the_sum_that_reconciles(self) -> None:
         """`travel_normalized_in` is still exactly the three pool parts.
 
