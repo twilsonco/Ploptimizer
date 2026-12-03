@@ -387,10 +387,21 @@ class TestPerCopyMeasurement:
         assert measured["per_design"][0]["own_cutting"] == pytest.approx(2.7, abs=3 * ABS)
 
     def test_the_plate_frame_is_reported_apart_from_the_designs(self, tmp_path: Path) -> None:
-        """The sheet's furniture is not a design, and is not in ``per_copy``."""
+        """The sheet's furniture is not a placed copy, and is priced apart.
+
+        It is absent from ``per_copy`` (it has no placement), and its design row
+        carries the plate-frame id as its spec - the furniture is a design of the
+        SHEET, so it gets a row of its own rather than being spread over the
+        copies it was routed between.
+        """
         measured = _measured(tmp_path, with_sheet_border=True)
         assert PLATE_FRAME_LABEL not in {row["label_id"] for row in measured["per_copy"]}
-        assert PLATE_FRAME_LABEL not in {row["spec_id"] for row in measured["per_design"]}
+        frame_rows = [row for row in measured["per_design"] if row["spec_id"] == PLATE_FRAME_LABEL]
+        assert len(frame_rows) == 1
+        designs = [row for row in measured["per_design"] if row["spec_id"] != PLATE_FRAME_LABEL]
+        assert designs, "the job's designs must still be priced"
+        assert all(row["scope"] == DESIGN_SCOPE for row in designs)
+        assert frame_rows[0]["scope"] == PLATE_ART_SCOPE
         frame = measured["plate_frame"]["1"]
         assert frame["label_id"] == PLATE_FRAME_LABEL
         assert frame["own_cutting"] == pytest.approx(BORDER_CUTTING_IN, abs=ABS)
@@ -448,10 +459,12 @@ class TestDesignTravelRows:
         for row in distance["by_label"]:
             by_spec.setdefault(str(row["spec_id"]), []).append(row)
         rows = {str(row["spec_id"]): row for row in distance["by_design_travel"]}
-        # The sheet's furniture is a design row of its own and has no copy rows to
-        # roll up, so it is the one key the copy rows cannot account for.
-        assert set(rows) == set(by_spec) | {PLATE_FRAME_LABEL}
+        # The sheet's furniture is priced as a design row of its own (it is the
+        # SHEET's design), so the copy roll-up is everything except that key.
+        assert set(rows) - {PLATE_FRAME_LABEL} == set(by_spec) - {PLATE_FRAME_LABEL}
         for spec_id, copies in by_spec.items():
+            if spec_id == PLATE_FRAME_LABEL:
+                continue
             for field in NORM_FIELDS:
                 assert rows[spec_id][field] == pytest.approx(
                     sum(float(row[field]) for row in copies), abs=1e-4
@@ -481,13 +494,9 @@ class TestDesignTravelRows:
         distance = stats_for(**_job(tmp_path, with_sheet_border=True))["distance"]
         total = distance["total"]
         assert total["rapid_intra"] == pytest.approx(
-            _sum(distance["by_label"], "rapid_intra") + _sum(distance["by_plate"], "rapid_intra")
-            - _sum(distance["by_plate"], "rapid_intra"),
-            abs=1e-4,
+            _sum(distance["by_label"], "rapid_intra"), abs=1e-4
         )
-        assert total["rapid_intra"] + total["rapid_tour"] == pytest.approx(
-            total["rapid"], abs=1e-4
-        )
+        assert total["rapid_intra"] + total["rapid_tour"] == pytest.approx(total["rapid"], abs=1e-4)
         assert total["travel_normalized_in"] == pytest.approx(
             total["total"] - distance["unattributed"]["rapid"], abs=1e-4
         )

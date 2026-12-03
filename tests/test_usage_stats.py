@@ -1227,6 +1227,11 @@ class TestDistanceCutting:
             "cutting_ft": 0.0,
             "rapid_ft": 0.0,
             "total_ft": 0.0,
+            # The travel split is part of the row contract even when the job is
+            # empty: a consumer must not have to branch on a missing key.
+            "rapid_intra": 0.0,
+            "rapid_tour": 0.0,
+            "travel_normalized_in": 0.0,
         }
 
     def test_job_with_labels_but_no_files_has_no_distance_rows(self, tmp_path: Path) -> None:
@@ -1442,21 +1447,41 @@ class TestDistanceCounters:
     def test_the_travel_split_reconciles_with_the_total(self, tmp_path: Path) -> None:
         """The intra / tour split is a partition, not a second measurement.
 
-        Every inch of rapid is exactly one of the three: inside a label's own
-        slot, a tour move between slots, or the sheet's own furniture. The three
-        per-label and per-plate fields sum to the job's rapid, so the new fields
-        cannot invent or lose travel.
+        Every inch of rapid is exactly one of the three: inside a row's own
+        footprint, a tour move between footprints, or the sheet's own furniture.
+        The per-label rows carry no sheet travel at all, so their intra plus the
+        job's tour pool is the whole rapid, and the label and plate views agree on
+        the fields they share.
         """
         distance = stats_for(**make_job(tmp_path))["distance"]
         total = distance["total"]
-        assert total["rapid"] == pytest.approx(
-            total["rapid_intra"] + total["rapid_tour"] + total["rapid_out_of_slots"]
+        # `rapid_out_of_slots` is a ROW field (the sheet's furniture, billed to
+        # __plate_frame__); the total never carried it, so the partition is stated
+        # on the total's own keys and the sheet's share is checked on the rows.
+        assert total["rapid"] == pytest.approx(total["rapid_intra"] + total["rapid_tour"], abs=1e-9)
+        # A label row is art + intra + its tour share; the sheet's furniture never
+        # leaks into it, so the label view alone rebuilds the job's rapid.
+        assert sum(row["rapid"] for row in distance["by_label"]) == pytest.approx(
+            distance["total"]["rapid"], abs=1e-4
         )
+        for row in distance["by_label"]:
+            # A row's rapid is its own intra plus its share of the plate's tour
+            # pool; `rapid_tour` is a total-level field, rows carry `tour_share`.
+            assert row["rapid"] == pytest.approx(row["rapid_intra"] + row["tour_share"], abs=1e-9)
+        # `own_cutting` is a ROW field (a label's own art plus its intra travel);
+        # the total has no such key, its art is `cutting`.
+        assert "own_cutting" not in total
         for key in ("by_label", "by_plate"):
-            for field in ("own_cutting", "rapid_intra", "rapid_tour", "rapid_out_of_slots"):
-                assert sum(row.get(field, 0.0) for row in distance[key]) == pytest.approx(
-                    total[field]
+            for field in ("rapid_intra", "travel_normalized_in"):
+                assert sum(row[field] for row in distance[key]) == pytest.approx(
+                    total[field], abs=1e-4
                 ), f"{key}.{field}"
+            assert sum(row["rapid"] for row in distance[key]) == pytest.approx(
+                total["rapid"], abs=1e-4
+            ), key
+        assert sum(row["own_cutting"] for row in distance["by_label"]) <= (
+            total["cutting"] + total["rapid_intra"] + 1e-9
+        )
 
     def test_a_stroke_inside_a_slot_is_intra_and_a_move_between_slots_is_tour(
         self, tmp_path: Path
@@ -1475,7 +1500,10 @@ class TestDistanceCounters:
             section(
                 f"PU{u(0.5)},{u(1.2)};PD{u(0.5)},{u(1.7)};",
                 f"PU{u(0.75)},{u(1.7)};PD{u(0.75)},{u(1.2)};",
-            )
+            ),
+            # b is engraved too: a tour hop only exists if the tour goes somewhere,
+            # and a label the emitted files never engrave gets no row at all.
+            section(f"PU{u(3.5)},{u(1.2)};PD{u(3.5)},{u(1.7)};"),
         )
         usage = stats_for(
             resolved_labels=[a, b],
@@ -1485,53 +1513,70 @@ class TestDistanceCounters:
             material_by_plate={1: "uv"},
         )["distance"]
         rows = {row["label_id"]: row for row in usage["by_label"]}
-        assert rows["a_0"]["rapid"] == pytest.approx(0.25)
         assert rows["a_0"]["rapid_intra"] == pytest.approx(0.25)
-        assert rows["a_0"]["own_cutting"] == pytest.approx(1.0)
-        # b's travel is all tour (it has one stroke, so no intra gap), and the
-        # approach that crossed the sheet is what the tour share prices.
+        assert rows["a_0"]["own_cutting"] == pytest.approx(1.0, abs=1e-3)
+        assert rows["a_0"]["rapid"] == pytest.approx(
+            rows["a_0"]["rapid_intra"] + rows["a_0"]["tour_share"], abs=1e-9
+        )
+        # b has no art of its own in the emitted file: its row exists because the
+        # tour ARRIVES at its slot, and that travel is all tour, never intra.
         assert rows["b_0"]["rapid_intra"] == pytest.approx(0.0)
-        assert rows["b_0"]["rapid"] == pytest.approx(rows["b_0"]["rapid_tour"])
+        assert rows["b_0"]["rapid"] == pytest.approx(rows["b_0"]["tour_share"])
+        assert rows["b_0"]["tour_share"] > 0.0
         assert usage["total"]["rapid_intra"] == pytest.approx(0.25)
         assert usage["total"]["rapid"] == pytest.approx(
             usage["total"]["rapid_intra"] + usage["total"]["rapid_tour"]
         )
 
-    def test_sheet_furniture_rapid_is_not_buried_in_a_label_row(self, tmp_path: Path) -> None:
+    def test_sheet_furniture_rapid_is_billed_to_the_sheet_not_to_a_label(
+        self, tmp_path: Path
+    ) -> None:
         """Travel spent on the plate's own frame is the plate's, not a label's.
 
-        The sheet's border is furniture (it is in no slot), so the rapid that
-        reaches it is charged to the plate-frame row. A label's `rapid` is
-        intra + its tour share, which excludes it; `travel_normalized_in` is the
-        label's art plus the travel that reaches its art.
+        Production writes the boundary layer under its own pen select (`SP2;`) and
+        recognises the furniture from that pen layer in the plate's COMBINED
+        content, so the fixture has to be built that way: a bare border glued in
+        with no pen select describes a plate whose border is drawn in the text
+        layer, which is not sheet furniture, and the test measures nothing. Two
+        furniture strokes with a pen-up hop between them give the sheet travel of
+        its own; the hop lifts from the frame and lands on the frame, so it is the
+        sheet's OWN intra travel, a label's `rapid` is its tour share alone, and
+        the plate row keeps the frame's cost because a plate pays for its frame.
         """
         a = label("a", material="uv")
         place = placement(a, label_id="a_0", x=0.5, y=2.5)
-        art = document(section(f"PU{u(0.6)},{u(2.6)};PD{u(1.4)},{u(2.6)};"))
-        frame = document(section(f"PU{u(0.05)},{u(0.05)};PD{u(4.95)},{u(0.05)};"))
+        art_sec = f"PU{u(0.6)},{u(2.6)};PD{u(1.4)},{u(2.6)};"
+        frame_sec = (
+            f"SP2;PU{u(0.05)},{u(0.05)};PD{u(4.95)},{u(0.05)};"
+            f"PU{u(0.05)},{u(0.55)};PD{u(0.05)},{u(3.95)};"
+        )
         usage = stats_for(
             resolved_labels=[a],
             packed_plates=[plate(material="uv", width=5.0, height=4.0, labels=[place])],
-            combined_by_plate={1: art + frame},
+            combined_by_plate={1: f"IN;PA;{art_sec}{frame_sec}PU0,0;"},
             plt_files=[
-                write_plt(tmp_path, "uv_p01_30_txt_job.plt", art),
-                write_plt(tmp_path, "uv_p01_30_bh_job.plt", frame),
+                write_plt(tmp_path, "uv_p01_30_txt_job.plt", f"IN;PA;SP1;{art_sec}PU0,0;"),
+                write_plt(tmp_path, "uv_p01_31_bh_job.plt", f"IN;PA;{frame_sec}PU0,0;"),
             ],
             material_by_plate={1: "uv"},
         )["distance"]
         rows = {row["label_id"]: row for row in usage["by_label"]}
         sheet = rows[PLATE_FRAME_LABEL]
-        assert sheet["scope"] == "plate_frame"
-        assert sheet["rapid"] == pytest.approx(usage["total"]["rapid_out_of_slots"])
-        assert sheet["rapid_intra"] == pytest.approx(0.0)
+        gap = math.hypot(4.9, 0.5)
+        # The frame is plate-scoped ART, so it carries the plate-art scope rather
+        # than a scope of its own: a consumer filtering `scope == "design"` must
+        # not silently drop the row that pays for the sheet's travel.
+        assert sheet["scope"] == "plate_art"
+        assert sheet["own_cutting"] == pytest.approx(4.9 + 3.4, abs=1e-3)
+        assert sheet["rapid"] == pytest.approx(gap, abs=1e-3)
+        assert sheet["rapid_intra"] == pytest.approx(gap, abs=1e-3)
         label_row = rows["a_0"]
-        assert label_row["own_cutting"] == pytest.approx(0.8)
-        assert label_row["rapid_out_of_slots"] == pytest.approx(0.0)
-        assert label_row["rapid"] == pytest.approx(
-            label_row["rapid_intra"] + label_row["rapid_tour"]
-        )
+        # Coordinates are emitted in integer plotter units, so a 0.8in stroke
+        # round-trips as 812 units (0.799213in); the tolerance is the unit grid.
+        assert label_row["own_cutting"] == pytest.approx(0.8, abs=1e-3)
+        assert label_row["rapid"] == pytest.approx(label_row["tour_share"], abs=1e-9)
         # The plate row keeps the sheet's travel: a plate pays for its frame.
-        assert usage["by_plate"][0]["rapid_out_of_slots"] == pytest.approx(usage["total"]["rapid_out_of_slots"])
+        assert usage["by_plate"][0]["rapid_intra"] == pytest.approx(gap, abs=1e-3)
 
     def test_cutter_and_kind_come_from_the_file_name(self, tmp_path: Path) -> None:
         distance = stats_for(**make_job(tmp_path))["distance"]
