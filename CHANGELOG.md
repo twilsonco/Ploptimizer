@@ -276,6 +276,21 @@
     → “The travel that survives a re-layout”. Pins: `tests/test_usage_relayout.py`,
     `tests/test_usage_stats.py::TestTravelSplit`
 
+* **tests:** the travel split is now pinned by **VALUE**, not only across processes, so a change to
+  the accounting cannot pass the suite in silence. `tests/test_generate_determinism.py` compared
+  three fresh interpreters, which can only see a number that MOVES between them: the attribution
+  walk, the tour pool and the rounding are deterministic, so a change there moved
+  `by_design_travel[].own_cutting` / `travel_normalized_in` identically in all three processes and
+  every `*.plt` byte stayed intact. Measured: lowering the report's rounding
+  (`USAGE_FLOAT_DECIMALS` 6 → 5) kept all four pre-existing determinism tests green, and the new
+  golden named 12 rows on the twin fixture and 120 on a 21-design / 2-plate sheet. `GOLDEN_TRAVEL`
+  records the split at the report's precision plus a SHA-256 of the travel projection (job totals,
+  the unattributed remainder, the plate rows); `record_golden()` re-records it through the same
+  3-process harness, and the comparison SKIPS on a machine that dropped a strategy at
+  `job_timeout` — the contract is determinism given a completed benchmark set. Pinned:
+  `own_cutting` / `rapid_intra` / `tour_share` / `travel_normalized_in` on `by_design_travel[]` and
+  `by_label[]`; deliberately not a row's `rapid`, which is a tour number and moves with layout.
+
 * **generate:** every number in a job spec, in `job-config.json`, in a markup tag argument and in
   `tool_options` accepts a **math expression**, so a spec can be written the way a shop talks:
   `width: 5/16`, `margin: 1/4 + 1/8`, `<scale:3/2>`, `tool_options: {cutting_velocity: 3/4}`.
