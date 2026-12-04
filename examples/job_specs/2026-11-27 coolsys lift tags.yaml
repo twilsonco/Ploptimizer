@@ -43,10 +43,10 @@ job:
       hole_text_collision_distance: 1.5
       v_margin: 1.75
       content:
-        # - toolpath: "coolsys-logo_0.060.plt"
-        #   cutter_size: 0.045
-        #   scale: 1.0
-        #   line_spacing: 0.1
+        - toolpath: "coolsys-logo_0.060.plt"
+          cutter_size: 0.045
+          scale: 1.0
+          line_spacing: 0.1
         - text: "1-888-473-3715"
     - id: back
       material: rw-back
@@ -55,19 +55,19 @@ job:
       count: 8
       content:
         - text: "FOREMAN:"
-        #   line_spacing: 0.3
-        # - toolpath: "filled-rect-4.75x1-0.250.plt"
-        #   cutter_size: 0.25
-        #   scale: 1.0
-        #   tool_options:
-        #     cutting_velocity: 0.8
-        #     spindle_speed: 15000
-        #   line_spacing: 0.2
-        # - toolpath: "filled-rect-4.75x1-0.250.plt"
-        #   cutter_size: 0.25
-        #   scale: 1.0
-        #   tool_options:
-        #     cutting_velocity: 0.8
-        #     spindle_speed: 15000
-        #   line_spacing: 0.3
-        # - text: "PHONE:"
+          line_spacing: 0.3
+        - toolpath: "filled-rect-4.75x1-0.250.plt"
+          cutter_size: 0.25
+          scale: 1.0
+          tool_options:
+            cutting_velocity: 0.8
+            spindle_speed: 15000
+          line_spacing: 0.2
+        - toolpath: "filled-rect-4.75x1-0.250.plt"
+          cutter_size: 0.25
+          scale: 1.0
+          tool_options:
+            cutting_velocity: 0.8
+            spindle_speed: 15000
+          line_spacing: 0.3
+        - text: "PHONE:"

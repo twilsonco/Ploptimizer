@@ -134,6 +134,7 @@ from plt_optimizer.generate.resolution import (
     fit_baseline_spacing_to_margins,
     fit_line_spacing_to_margins,
     glyph_render_plan,
+    inline_pitch_charges,
     rounded_rect_content_inset,
     scale_cutter_ladder,
 )
@@ -5444,6 +5445,8 @@ def _baseline_table(
     center_by_band: bool = False,
     by_content: bool = True,
     toolpath_lines: Sequence[bool] = (),
+    inline_above: Sequence[float] = (),
+    inline_below: Sequence[float] = (),
 ) -> List[float]:
     """Return each line's baseline Y in the block-centered frame.
 
@@ -5462,11 +5465,20 @@ def _baseline_table(
         center_by_band: Center the baseline-to-capline band, not the ink block.
         by_content: Band top from the measured ascender (``True``) or the cap
             height (``False``). Ignored unless ``center_by_band``.
+        inline_above: Per line, an inline <toolpath> slot's ink above its
+            baseline, `inline_below` its ink below (see
+            `inline_pitch_charges`); empty = no slot on the label.
 
     Returns:
         One baseline Y per line, ``+y`` up, block-centered.
     """
-    offsets = baseline_offsets(pitch_basis, spacings, toolpath_lines=toolpath_lines)
+    offsets = baseline_offsets(
+        pitch_basis,
+        spacings,
+        toolpath_lines=toolpath_lines,
+        inline_above=inline_above,
+        inline_below=inline_below,
+    )
     top_extent = max(b + a for b, a in zip(offsets, ascenders))
     bottom_extent = min(b - d for b, d in zip(offsets, descenders))
     shift = (top_extent + bottom_extent) / 2.0
@@ -5971,6 +5983,8 @@ def _apply_descender_relief(
     by_content: bool = True,
     texts: Optional[Sequence[str]] = None,
     toolpath_lines: Sequence[bool] = (),
+    inline_above: Sequence[float] = (),
+    inline_below: Sequence[float] = (),
 ) -> _DescenderRelief:
     """Relieve descending glyphs that come close to the glyph below them.
 
@@ -6024,6 +6038,14 @@ def _apply_descender_relief(
             composed ``"marker text"`` of a list line, so the per-glyph
             partition names match the block's strokes). ``None`` reads each
             line's own ``plain_text`` (the historical behavior).
+        toolpath_lines: Per line, whether it is an imported toolpath item (the
+            pitch model charges its ink to the gap above; empty = text only).
+        inline_above: Per line, an inline ``<toolpath>`` slot's ink above its
+            baseline, ``inline_below`` its ink below (see
+            :func:`~plt_optimizer.generate.resolution.inline_pitch_charges`);
+            empty = no slot on the label. The relief measures the gaps with the
+            same charges the caller stacks by, so a slot's ink is not measured
+            as free air it may grow into.
 
     Returns:
         A :class:`_DescenderRelief` carrying the adjusted blocks, spacings and
@@ -6083,6 +6105,8 @@ def _apply_descender_relief(
                 list(spacing_list),
                 charge_descenders=not center_by_band,
                 toolpath_lines=toolpath_lines,
+                inline_above=inline_above,
+                inline_below=inline_below,
             )
         ink_height = sum(
             bounds[3] - bounds[1]
@@ -6268,6 +6292,8 @@ def _apply_descender_relief(
                 center_by_band=center_by_band,
                 by_content=by_content,
                 toolpath_lines=toolpath_lines,
+                inline_above=inline_above,
+                inline_below=inline_below,
             )
         else:
             baselines = _inkbox_baseline_table(
@@ -6413,6 +6439,8 @@ def _apply_descender_relief(
                 center_by_band=center_by_band,
                 by_content=by_content,
                 toolpath_lines=toolpath_lines,
+                inline_above=inline_above,
+                inline_below=inline_below,
             )
         else:
             baselines_after = _inkbox_baseline_table(
@@ -6462,6 +6490,8 @@ def _apply_descender_relief(
             center_by_band=center_by_band,
             by_content=by_content,
             toolpath_lines=toolpath_lines,
+            inline_above=inline_above,
+            inline_below=inline_below,
         )
     else:
         baselines = _inkbox_baseline_table(
@@ -7126,6 +7156,16 @@ def _render_positioned_lines(
     # The cap-height basis above stays the band/ink geometry; only the pitch
     # consumers take the flags.
     toolpath_lines = [line.toolpath is not None for line in label.content]
+    # An inline <toolpath> slot is ink at its own baseline: its ink is
+    # charged to the gaps it borders, the way a cap band and a descender
+    # are (see `inline_pitch_charges`). A slot-free label keeps the empty
+    # sequences = the historical model, so every existing label renders
+    # bit-identically.
+    inline_above, inline_below = (
+        inline_pitch_charges(label.content)
+        if any(line.has_inline_toolpath for line in label.content)
+        else ([], [])
+    )
     ascenders = [ascender for _basis, ascender, _d in baseline_geometry]
     descenders = [descender for _basis, _ascender, descender in baseline_geometry]
     if use_baseline:
@@ -7142,6 +7182,8 @@ def _render_positioned_lines(
             available_height,
             charge_descenders=not center_by_band,
             toolpath_lines=toolpath_lines,
+            inline_above=inline_above,
+            inline_below=inline_below,
         )
     else:
         adjusted_spacings = fit_line_spacing_to_margins(
@@ -7809,6 +7851,8 @@ def _render_positioned_lines(
         by_content=by_content,
         texts=x_display_texts,
         toolpath_lines=toolpath_lines,
+        inline_above=inline_above,
+        inline_below=inline_below,
     )
     if relief.fixes:
         _log_descender_fixes(label, relief.fixes)
@@ -7834,7 +7878,13 @@ def _render_positioned_lines(
     descenders = [descender for _basis, _ascender, descender in baseline_geometry]
     if use_baseline:
         total_rendered_height = baseline_block_height(
-            pitch_basis, ascenders, descenders, adjusted_spacings, toolpath_lines=toolpath_lines
+            pitch_basis,
+            ascenders,
+            descenders,
+            adjusted_spacings,
+            toolpath_lines=toolpath_lines,
+            inline_above=inline_above,
+            inline_below=inline_below,
         )
     else:
         total_rendered_height = sum(relief.heights) + sum(adjusted_spacings)
@@ -7860,6 +7910,8 @@ def _render_positioned_lines(
             center_by_band=center_by_band,
             by_content=by_content,
             toolpath_lines=toolpath_lines,
+            inline_above=inline_above,
+            inline_below=inline_below,
         )
         # The delta is measured in the INK-centered frame, so recompute the
         # unshifted table when the table above applied the band shift.
@@ -7867,7 +7919,13 @@ def _render_positioned_lines(
             baseline_y
             if not center_by_band
             else _baseline_table(
-                pitch_basis, ascenders, descenders, adjusted_spacings, toolpath_lines=toolpath_lines
+                pitch_basis,
+                ascenders,
+                descenders,
+                adjusted_spacings,
+                toolpath_lines=toolpath_lines,
+                inline_above=inline_above,
+                inline_below=inline_below,
             )
         )
     else:

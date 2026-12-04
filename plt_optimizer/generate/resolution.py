@@ -37,6 +37,7 @@ from typing import (
     FrozenSet,
     List,
     Mapping,
+    NamedTuple,
     Optional,
     Sequence,
     Tuple,
@@ -113,6 +114,15 @@ logger = logging.getLogger(__name__)
 # everywhere) keeps the historical nominal-height spacing math and costs no
 # renders.
 LineExtentsProbe = Callable[["ResolvedTextLine"], tuple[float, float]]
+
+#: A caller that measures the natural (uncompressed) width of one line, in
+#: inches. The renderer supplies
+#: :func:`plt_optimizer.generate.label_renderer.measure_line_natural_width`;
+#: resolution imports no renderer (the renderer imports resolution), so a caller
+#: that cannot measure passes ``None`` and the inline fit gate falls back to the
+#: sum of the slot widths -- a wider band than any real placement, which is the
+#: safe direction for a fit check.
+InlineWidthMeasurer = Callable[["ResolvedTextLine"], float]
 
 # Type var of the list-settings cascade: every tier of one setting shares its
 # type, so the resolver returns the tier type (never `object`).
@@ -2940,7 +2950,8 @@ class ResolvedLabel:
     relief_engraving_stroke_overlap_percent: float = DEFAULT_RELIEF_ENGRAVING_STROKE_OVERLAP_PERCENT
     has_toolpath_item: bool = False
     """`True` when any content item is an imported `toolpath` (see
-    :mod:`plt_optimizer.generate.toolpath`).
+    :mod:`plt_optimizer.generate.toolpath`) OR any line embeds an inline
+    ``<toolpath>`` slot (see :attr:`ResolvedTextLine.has_inline_toolpath`).
 
     Relief engraving rejects these labels (its raised-island fill owns the
     whole plate region and has no defined interaction with imported artwork),
@@ -3131,6 +3142,8 @@ def baseline_pitch(
     *,
     toolpath_lines: Sequence[bool] = (),
     toolpath_offsets: Sequence[float] = (),
+    inline_above: Sequence[float] = (),
+    inline_below: Sequence[float] = (),
 ) -> list[float]:
     """Return the baseline-to-baseline pitch of each inter-line gap.
 
@@ -3155,12 +3168,21 @@ def baseline_pitch(
             (length `n`; empty = the historical cap-height model).
         toolpath_offsets: Per line, the item's `translate_y` in inches
             (`+` = down the label); length `n`, ignored on text lines.
+        inline_above: Per line, an inline <toolpath> slot's ink above its
+            baseline, `inline_below` its ink below (see
+            :func:`toolpath_pitch_charges`); empty = no slot on the label.
 
     Returns:
         One pitch per gap (length `min(n - 1, len(line_spacings))`), in
         inches. Negative spacings are clamped to `0.0`.
     """
-    charges = toolpath_pitch_charges(line_heights, toolpath_lines, toolpath_offsets)
+    charges = toolpath_pitch_charges(
+        line_heights,
+        toolpath_lines,
+        toolpath_offsets,
+        inline_above=inline_above,
+        inline_below=inline_below,
+    )
     return [
         float(charge) + max(0.0, float(spacing)) for charge, spacing in zip(charges, line_spacings)
     ]
@@ -3170,6 +3192,9 @@ def toolpath_pitch_charges(
     pitch_basis: Sequence[float],
     toolpath_lines: Sequence[bool],
     toolpath_offsets: Sequence[float] = (),
+    *,
+    inline_above: Sequence[float] = (),
+    inline_below: Sequence[float] = (),
 ) -> List[float]:
     """Return the pitch basis with imported toolpath ink charged to its own side.
 
@@ -3202,6 +3227,16 @@ def toolpath_pitch_charges(
             charged where its ink lands: shifting it ``0.3`` in down moves its
             top ``0.3`` in closer to the line above and hangs its ink ``0.3``
             in below the baseline, so the gap below has to carry that too.
+        inline_above: Per line, the tallest inline ``<toolpath>`` slot's ink
+            ABOVE that line's baseline, inches (see
+            :func:`inline_ink_deltas`). Length `n` (a shorter sequence pads
+            with ``0.0``). It joins the charge of the gap ABOVE the line, the
+            way the cap band does.
+        inline_below: Per line, the deepest inline slot's ink BELOW that line's
+            baseline, inches. Length `n` (a shorter sequence pads with
+            ``0.0``). It joins the charge of the gap BELOW the line, the way a
+            descender does (the pitch model's cap-band charge carries no
+            descender, so a slot's hang is the ink this model can see).
 
     Returns:
         The per-line charge list (length `n`) to pass on as the pitch basis: the
@@ -3212,7 +3247,11 @@ def toolpath_pitch_charges(
     flags += [False] * (len(heights) - len(flags))
     offsets = [float(value) for value in toolpath_offsets]
     offsets += [0.0] * (len(heights) - len(offsets))
-    if not any(flags):
+    inline_rise = [max(0.0, float(value)) for value in inline_above]
+    inline_rise += [0.0] * (len(heights) - len(inline_rise))
+    inline_hang = [max(0.0, float(value)) for value in inline_below]
+    inline_hang += [0.0] * (len(heights) - len(inline_hang))
+    if not any(flags) and not any(inline_rise) and not any(inline_hang):
         return heights
     # Each gap is charged from the band that borders it, exactly as the
     # cap-height model charges a text gap with the cap band. Measured from a
@@ -3230,22 +3269,36 @@ def toolpath_pitch_charges(
             charges.append(height)  # no gap below the last line
             continue
         upper_item, lower_item = flags[index], flags[index + 1]
+        # An inline <toolpath> slot is ink AT its own line's baseline, so it
+        # intrudes into the gap ABOVE that line (its ink top rises there) and
+        # into the gap below it only by the ink it hangs below the baseline.
+        # The rise is a maximum against the band already carrying the gap (an
+        # ink top is one height, and an item's block contains its slot); the
+        # hang is additive, because the cap-band model charges no descender at
+        # all, so a slot's hang is ink this model can otherwise not see. Every
+        # inline term is `0.0` on a slot-free line, so a label with no slot --
+        # every existing job -- is the identity map.
+        rise = inline_rise[index + 1]
+        hang_prev = inline_hang[index]
         if not upper_item and not lower_item:
-            # Text closing a text gap: the historical cap-band charge.
-            charges.append(height)
+            # Text closing a text gap: the historical cap-band charge, plus the
+            # slot ink that borders this gap.
+            charges.append(max(height, rise) + hang_prev)
         elif upper_item and not lower_item:
             # The gap below an item is carried by the LOWER text line's own
             # band, plus any ink the item hangs below its baseline (a downward
             # nudge eats the air gap, so the next line has to move down).
-            charges.append(heights[index + 1] + below[index])
+            charges.append(max(heights[index + 1], rise) + below[index])
         elif upper_item and lower_item:
             # Item to item: the item above hangs `below[i]`, the item below
-            # rises `above[i+1]` from its own baseline.
-            charges.append(above[index + 1] + below[index])
+            # rises `above[i+1]` from its own baseline (its own slot ink is
+            # inside its band, so it is a maximum, not a sum).
+            charges.append(max(above[index + 1], rise) + below[index])
         else:
             # Text above an item: the item's nudged height carries the gap
-            # (the historical charge for the unshifted case).
-            charges.append(above[index + 1])
+            # (the historical charge for the unshifted case), plus a slot on the
+            # item line that towers over the item's own block.
+            charges.append(max(above[index + 1], rise) + hang_prev)
     return charges
 
 
@@ -3254,6 +3307,8 @@ def baseline_offsets(
     line_spacings: Sequence[float],
     *,
     toolpath_lines: Sequence[bool] = (),
+    inline_above: Sequence[float] = (),
+    inline_below: Sequence[float] = (),
 ) -> list[float]:
     """Return each line's baseline Y in a baseline-stacked block.
 
@@ -3267,12 +3322,21 @@ def baseline_offsets(
         line_spacings: Spacing below each line except the last, in inches.
         toolpath_lines: Per line, whether it is an imported toolpath item (see
             :func:`baseline_pitch`; empty = the historical cap-height model).
+        inline_above: Per line, an inline <toolpath> slot's ink above its
+            baseline, `inline_below` its ink below (see
+            :func:`toolpath_pitch_charges`); empty = no slot on the label.
 
     Returns:
         One baseline Y per line (length `len(line_heights)`), in inches.
     """
     offsets = [0.0]
-    for pitch in baseline_pitch(line_heights, line_spacings, toolpath_lines=toolpath_lines):
+    for pitch in baseline_pitch(
+        line_heights,
+        line_spacings,
+        toolpath_lines=toolpath_lines,
+        inline_above=inline_above,
+        inline_below=inline_below,
+    ):
         offsets.append(offsets[-1] - pitch)
     return offsets
 
@@ -3285,6 +3349,8 @@ def baseline_block_height(
     *,
     charge_descenders: bool = True,
     toolpath_lines: Sequence[bool] = (),
+    inline_above: Sequence[float] = (),
+    inline_below: Sequence[float] = (),
 ) -> float:
     """Return the ink height of a baseline-stacked text block.
 
@@ -3304,13 +3370,22 @@ def baseline_block_height(
             descending-character relief handles them).
         toolpath_lines: Per line, whether it is an imported toolpath item (see
             :func:`baseline_pitch`; empty = the historical cap-height model).
+        inline_above: Per line, an inline <toolpath> slot's ink above its
+            baseline, `inline_below` its ink below (see
+            :func:`toolpath_pitch_charges`); empty = no slot on the label.
 
     Returns:
         The distance from the block's highest ink point to its lowest, in
         inches. Equal to the ink-box height when every descender is `0.0`
         and every ascender equals its line's nominal height.
     """
-    offsets = baseline_offsets(line_heights, line_spacings, toolpath_lines=toolpath_lines)
+    offsets = baseline_offsets(
+        line_heights,
+        line_spacings,
+        toolpath_lines=toolpath_lines,
+        inline_above=inline_above,
+        inline_below=inline_below,
+    )
     top = max(offset + ascender for offset, ascender in zip(offsets, ascenders))
     if charge_descenders:
         bottom = min(offset - descender for offset, descender in zip(offsets, descenders))
@@ -3359,6 +3434,8 @@ def fit_baseline_spacing_to_margins(
     *,
     charge_descenders: bool = True,
     toolpath_lines: Sequence[bool] = (),
+    inline_above: Sequence[float] = (),
+    inline_below: Sequence[float] = (),
 ) -> list[float]:
     """Shrink baseline-stacked spacing so the descender-extended block fits.
 
@@ -3379,6 +3456,9 @@ def fit_baseline_spacing_to_margins(
             both vertical margins).
         toolpath_lines: Per line, whether it is an imported toolpath item (see
             :func:`baseline_pitch`; empty = the historical cap-height model).
+        inline_above: Per line, an inline <toolpath> slot's ink above its
+            baseline, `inline_below` its ink below (see
+            :func:`toolpath_pitch_charges`); empty = no slot on the label.
 
     Returns:
         A new list of spacings. Equal to the (clamped) input when the block
@@ -3398,6 +3478,8 @@ def fit_baseline_spacing_to_margins(
             [s * factor for s in spacings],
             charge_descenders=charge_descenders,
             toolpath_lines=toolpath_lines,
+            inline_above=inline_above,
+            inline_below=inline_below,
         )
 
     if height_at(1.0) <= available_height:
@@ -3418,6 +3500,8 @@ def solve_baseline_spacing_to_fill(
     *,
     charge_descenders: bool = True,
     toolpath_lines: Sequence[bool] = (),
+    inline_above: Sequence[float] = (),
+    inline_below: Sequence[float] = (),
 ) -> float:
     """Return the uniform spacing that fills `available_height` exactly.
 
@@ -3434,6 +3518,10 @@ def solve_baseline_spacing_to_fill(
         ascenders: Ink extent above each line's baseline, in inches.
         descenders: Ink depth below each line's baseline, in inches.
         available_height: Inner content height in inches.
+        inline_above: Per line, an inline <toolpath> slot's ink above its
+            baseline, `inline_below` its ink below (see
+            :func:`toolpath_pitch_charges`); empty = no slot on the label.
+
 
     Returns:
         The uniform spacing in inches (`0.0` when the block overflows even
@@ -3451,6 +3539,8 @@ def solve_baseline_spacing_to_fill(
             gaps,
             charge_descenders=charge_descenders,
             toolpath_lines=toolpath_lines,
+            inline_above=inline_above,
+            inline_below=inline_below,
         )
 
     if height_at(0.0) >= available_height:
@@ -3467,6 +3557,8 @@ def solve_baseline_spacing_to_ratio(
     *,
     charge_descenders: bool = True,
     toolpath_lines: Sequence[bool] = (),
+    inline_above: Sequence[float] = (),
+    inline_below: Sequence[float] = (),
 ) -> tuple[float, float]:
     """Return `(interline_spacing, v_margin)` for ratio-balanced gaps.
 
@@ -3484,6 +3576,9 @@ def solve_baseline_spacing_to_ratio(
         descenders: Ink depth below each line's baseline, in inches.
         interline_to_top_bottom_ratio: Inter-line gap as a multiple of the
             top/bottom gap. `1.0` makes every gap equal.
+        inline_above: Per line, an inline <toolpath> slot's ink above its
+            baseline, `inline_below` its ink below (see
+            :func:`toolpath_pitch_charges`); empty = no slot on the label.
 
     Returns:
         `(interline_spacing, v_margin)` in inches. Single-line content
@@ -3503,6 +3598,8 @@ def solve_baseline_spacing_to_ratio(
             gaps,
             charge_descenders=charge_descenders,
             toolpath_lines=toolpath_lines,
+            inline_above=inline_above,
+            inline_below=inline_below,
         )
 
     gap = _solve_monotone_root(lambda g: total_at(g) - label_height, 0.0, label_height)
@@ -4068,6 +4165,15 @@ def _resolve_auto_line_spacing(
         baseline_extents = ([a for a, _d in measured], [d for _a, d in measured])
         baseline_heights = [line.toolpath_text_height for line in content]
         baseline_toolpaths = [line.toolpath is not None for line in content]
+    inline_above: list[float] = []
+    inline_below: list[float] = []
+    if any(line.has_inline_toolpath for line in content):
+        # An inline slot is ink at its own baseline: its ink is charged to
+        # the gaps it borders (see `inline_pitch_charges`). A slot-free
+        # label keeps the empty sequences, which the pitch model reads as
+        # 'nothing to charge' -- the identity, so every existing label
+        # resolves bit-identically.
+        inline_above, inline_below = inline_pitch_charges(content)
 
     calculated_v_margin: Optional[float] = None
 
@@ -4104,6 +4210,8 @@ def _resolve_auto_line_spacing(
                 available_height,
                 toolpath_lines=baseline_toolpaths,
                 charge_descenders=charge_descenders,
+                inline_above=inline_above,
+                inline_below=inline_below,
             )
         elif num_lines > 1:
             calculated_spacing = max(0.0, (available_height - total_line_height) / (num_lines - 1))
@@ -4145,6 +4253,8 @@ def _resolve_auto_line_spacing(
                     interline_to_top_bottom_ratio,
                     charge_descenders=charge_descenders,
                     toolpath_lines=baseline_toolpaths,
+                    inline_above=inline_above,
+                    inline_below=inline_below,
                 )
             if num_lines > 1:
                 # Multiple lines: account for (num_lines - 1) inter-line gaps
@@ -4257,6 +4367,15 @@ def _fit_content_to_margins(
     spacings = [line.line_spacing for line in content[:-1]]
 
     extents = _measure_extents(content, use_baseline_spacing, extents_probe)
+    inline_above: list[float] = []
+    inline_below: list[float] = []
+    if any(line.has_inline_toolpath for line in content):
+        # An inline slot is ink at its own baseline: its ink is charged to
+        # the gaps it borders (see `inline_pitch_charges`). A slot-free
+        # label keeps the empty sequences, which the pitch model reads as
+        # 'nothing to charge' -- the identity, so every existing label
+        # resolves bit-identically.
+        inline_above, inline_below = inline_pitch_charges(content)
     if extents is not None:
         ascenders, descenders = extents
         # The pitch basis is the cap height, matching the renderer's stacking
@@ -4270,6 +4389,8 @@ def _fit_content_to_margins(
             available_height,
             charge_descenders=charge_descenders,
             toolpath_lines=[line.toolpath is not None for line in content],
+            inline_above=inline_above,
+            inline_below=inline_below,
         )
     else:
         adjusted = fit_line_spacing_to_margins(heights, spacings, available_height)
@@ -6332,6 +6453,212 @@ def _toolpath_content_area(
     return width - 2.0 * h_margin, height - 2.0 * v_margin
 
 
+#: How a caller measures the natural width of a line carrying an inline slot,
+#: for the fit gate (see :data:`InlineWidthMeasurer`). Set once by the renderer
+#: at import time -- resolution must not import it (the renderer imports
+#: resolution), and a caller that never imports the renderer has no measurement
+#: to offer. ``None`` (the default) makes the gate fall back to the sum of the
+#: slot widths, which over-charges a line whose text is short: the safe
+#: direction for a fit check, and never a silent pass.
+inline_line_width_hook: Optional[InlineWidthMeasurer] = None
+
+
+class InlineBand(NamedTuple):
+    """One inline slot measured where the text line can place it.
+
+    Attributes:
+        source: The artwork path as the ref carries it (the resolver
+            canonicalized it), used in messages.
+        width_inches: Rotated slot width -- the advance it takes at the cursor.
+        height_inches: Rotated slot height.
+        rise_inches: Ink above the line's baseline (``height - translate_y``).
+        hang_inches: Ink below the line's baseline (``height + translate_y``).
+        translate_y: The authored vertical offset (``+`` = down the label).
+    """
+
+    source: str
+    width_inches: float
+    height_inches: float
+    rise_inches: float
+    hang_inches: float
+    translate_y: float
+
+
+def inline_slot_bands(line: ResolvedTextLine, context: str = "") -> List[InlineBand]:
+    """Return one :class:`InlineBand` per inline slot of a line, in text order.
+
+    Geometry is loaded through the module cache with the slot's own pose, so a
+    line (or a job) that repeats a file and a pose parses it once. A slot whose
+    file vanished between resolve and render raises
+    :class:`~plt_optimizer.generate.toolpath.ToolpathFitError` naming the slot
+    position -- the same fail-loud contract a whole-line item has at the gate.
+
+    Args:
+        line: The resolved line (its :attr:`ResolvedTextLine.per_char_toolpaths`
+            carries the slots; a line with none costs nothing here).
+        context: Where the line sits, for the error message -- a renderer passes
+            ``"{label.id} line {index}"``; a bare caller leaves it empty.
+
+    Returns:
+        One band per slot, in text order; empty for a line without slots.
+
+    Raises:
+        ToolpathFitError: A slot's file cannot be loaded.
+    """
+
+    where = f"Label {context}: " if context else ""
+    bands: List[InlineBand] = []
+    for index, ref in enumerate(line.per_char_toolpaths):
+        if ref is None:
+            continue
+        try:
+            # An inline slot's x is owned by the text cursor: translate_x=0.0,
+            # and the ref carries no such key at all.
+            geometry = load_toolpath_geometry(
+                ref.path,
+                scale=ref.scale,
+                rotation_degrees=ref.rotation_degrees,
+                translate_x=0.0,
+                translate_y=ref.translate_y,
+                base_dir=(
+                    Path(line.toolpath_base_dir) if line.toolpath_base_dir is not None else None
+                ),
+                label_id=context,
+                index=index,
+            )
+        except ToolpathError as exc:
+            raise ToolpathFitError(
+                f"{where}inline toolpath slot {index} ({ref.path!r}) cannot be loaded: {exc}"
+            ) from exc
+        bands.append(
+            InlineBand(
+                source=geometry.source,
+                width_inches=geometry.width_inches,
+                height_inches=geometry.height_inches,
+                rise_inches=max(0.0, geometry.height_inches - geometry.translate_y),
+                hang_inches=max(0.0, geometry.height_inches + geometry.translate_y),
+                translate_y=geometry.translate_y,
+            )
+        )
+    return bands
+
+
+def inline_ink_deltas(line: ResolvedTextLine, context: str = "") -> tuple[float, float]:
+    """Return the inline slots' (ink above baseline, ink below baseline) inches.
+
+    The baseline pitch model charges a gap from the band that borders it: a
+    text line's band is its cap height above the baseline and (when descenders
+    are charged) its descender below. An inline slot is ink at that same
+    baseline, so a caller measures the line as::
+
+        pitch_basis = max(pitch_basis, rise)   # the gap ABOVE the line
+        descender   = max(descender, hang)     # the gap BELOW the line
+
+    Both folds only ever GROW a text line's band, so a line without a slot --
+    every line of every existing job -- is the identity.
+
+    Args:
+        line: The resolved line.
+        context: Where the line sits, for a load error's message (see
+            :func:`inline_slot_bands`).
+
+    Returns:
+        ``(rise, hang)`` in inches: the tallest slot ink above the baseline and
+        the deepest below it (both ``0.0`` for a line with no slots).
+    """
+
+    bands = inline_slot_bands(line, context)
+    if not bands:
+        return 0.0, 0.0
+    return (
+        max(band.rise_inches for band in bands),
+        max(band.hang_inches for band in bands),
+    )
+
+
+def inline_pitch_charges(content: Sequence[ResolvedTextLine]) -> tuple[List[float], List[float]]:
+    """Return the label's ``(inline_above, inline_below)`` pitch charges, per line.
+
+    The pitch-model entry point for inline ``<toolpath>`` slots: a caller that
+    stacks lines by baseline passes the pair straight into the pitch chain
+    (:func:`baseline_pitch` and the consumers built on it), where a slot's ink
+    is charged to the two gaps it borders -- ink above a baseline joins the
+    charge of the gap ABOVE that line (the way a cap band carries its gap) and
+    ink below joins the gap BELOW (the way a descender does). A label without a
+    slot returns two lists of zeros, which the pitch model reads as "nothing to
+    charge", so every existing label is untouched.
+
+    Args:
+        content: The label's resolved lines, in layout order.
+
+    Returns:
+        ``(inline_above, inline_below)``, one entry per line, inches (see
+        :func:`inline_ink_deltas`).
+    """
+
+    deltas = [inline_ink_deltas(line) for line in content]
+    return [rise for rise, _hang in deltas], [hang for _rise, hang in deltas]
+
+
+def _inline_content_reach(
+    bands: Sequence[InlineBand],
+    width: float,
+    content_width: float,
+    content_height: float,
+    *,
+    elliptical: bool,
+    corner_radius: float,
+) -> float:
+    """Return the inline slots' farthest ink, in units of a boundary box.
+
+    The band is the box the slots' ink can occupy, and it is deliberately the
+    band a line's ink occupies rather than a guessed placement: horizontally it
+    spans ``[0, width]`` -- ``width`` is the line's NATURAL width, the same
+    measurement the text overflow/compression model uses, so a slot is charged
+    for the width it adds to the line and never for a placement the alignment
+    has not chosen -- and vertically it spans the line's baseline ink,
+    ``[-max(hang), +max(rise)]`` (the content box is centered on the block's ink
+    mid-height, which is where a text line's band is centered too).
+
+    Args:
+        bands: The line's slot bands (see :func:`inline_slot_bands`).
+        width: The band's horizontal span in inches (the line's natural width,
+            or the sum of slot widths when no measurer is available).
+        content_width: Boundary width in inches.
+        content_height: Boundary height in inches.
+        elliptical: Measure against the inscribed ellipse (a ``round`` label).
+        corner_radius: Rounded-rectangle corner radius of the boundary.
+
+    Returns:
+        The normalized reach (``1.0`` is exactly on the boundary), using the
+        same shape metrics as :func:`ink_reach_ratio`.
+    """
+
+    if content_width <= 0.0 or content_height <= 0.0:
+        return 0.0
+    rise = max(band.rise_inches for band in bands)
+    hang = max(band.hang_inches for band in bands)
+    span = max(float(width), max((band.width_inches for band in bands), default=0.0))
+    half_w = content_width / 2.0
+    half_h = content_height / 2.0
+    # Half-extents of the ink band measured from the boundary's centre: the
+    # band's TOP sits `rise` below the content box's top edge, its BOTTOM
+    # `hang` above the box's bottom edge (a slot inked past an edge is a
+    # negative margin, which the reach below reports as > 1.0).
+    x_extent = span / 2.0
+    y_top = half_h - rise
+    y_bottom = half_h - hang
+    y_abs = max(abs(y_top), abs(y_bottom))
+    radius = max(0.0, min(corner_radius, half_w, half_h))
+    if elliptical:
+        return math.hypot(x_extent / half_w, y_abs / half_h)
+    straight_x = half_w - radius
+    straight_y = half_h - radius
+    if radius > 0.0 and x_extent > straight_x and y_abs > straight_y:
+        return math.hypot((x_extent - straight_x) / radius, (y_abs - straight_y) / radius)
+    return max(x_extent / half_w, y_abs / half_h)
+
+
 def _verify_toolpath_items(
     resolved_content: Sequence[ResolvedTextLine],
     *,
@@ -6344,8 +6671,15 @@ def _verify_toolpath_items(
     rounded_proportional: bool,
     label_id: str,
     policy: str,
+    inline_widths: Optional[Sequence[Optional[float]]] = None,
 ) -> None:
     """Gate every imported item against the label, by `toolpath_overflow_policy`.
+
+    An inline ``<toolpath>`` slot is gated too (``inline_widths`` carries each
+    line's natural width, the band the slot's ink sweeps across; see
+    :func:`_inline_content_reach`): a slot is imported artwork exactly like a
+    whole-line item -- never scaled to fit, never compressed by the text
+    fitter -- so the same policy decides what an overflow means.
 
     An imported path is never scaled to fit (unlike text, which compresses), so
     the check happens at resolve time. It measures the item's ENGRAVED points
@@ -6378,7 +6712,8 @@ def _verify_toolpath_items(
         ToolpathFitError: An item's ink crosses the label's outline, or it
             crosses the content area under the `error` policy.
     """
-    if not any(line.toolpath is not None for line in resolved_content):
+    has_inline = any(line.has_inline_toolpath for line in resolved_content)
+    if not any(line.toolpath is not None for line in resolved_content) and not has_inline:
         return
     content_width, content_height = _toolpath_content_area(
         width, height, h_margin, v_margin, shape_type, rounded_fraction, rounded_proportional
@@ -6395,39 +6730,91 @@ def _verify_toolpath_items(
         )
     for index, line in enumerate(resolved_content):
         geometry = line.toolpath
-        if geometry is None:
+        bands = (
+            inline_slot_bands(line, f"{label_id} line {index}") if line.has_inline_toolpath else []
+        )
+        if geometry is not None:
+            content_reach = ink_reach_ratio(
+                geometry,
+                content_width / 2.0,
+                content_height / 2.0,
+                elliptical=elliptical,
+                corner_radius=corner_radius,
+            )
+            outline_reach = ink_reach_ratio(
+                geometry, width / 2.0, height / 2.0, elliptical=elliptical, corner_radius=0.0
+            )
+            shift = geometry.translate_y
+            offset_note = (
+                abs(geometry.translate_x) > FIT_TOLERANCE_INCHES
+                or abs(shift) > FIT_TOLERANCE_INCHES
+            )
+            offsets_note = (
+                f"Its authored offset (translate_x {geometry.translate_x:+.3f} in, "
+                f"translate_y {shift:+.3f} in) is included in that "
+                "measurement; reduce it along with the size. "
+            )
+            message = (
+                f"Label {label_id!r}: content item {index}: toolpath {geometry.source!r} "
+                f"engraves {geometry.width_inches:.3f} x {geometry.height_inches:.3f} in "
+                "(after scale/rotation) and its ink reaches "
+                f"{content_reach:.3f}x the label's content area "
+                f"({content_width:.3f} x {content_height:.3f} in), overflowing it by "
+            )
+        elif bands:
+            # An inline slot: measured as the ink band of the line that carries
+            # it (see _inline_content_reach). Its x is owned by the text cursor,
+            # so there is no translate_x to report -- only the authored
+            # translate_y, which moves the band's ink toward one edge.
+            span: Optional[float] = None
+            if inline_widths is not None and index < len(inline_widths):
+                span = inline_widths[index]
+            if span is None:
+                span = sum(band.width_inches for band in bands)
+            content_reach = _inline_content_reach(
+                bands,
+                float(span),
+                content_width,
+                content_height,
+                elliptical=elliptical,
+                corner_radius=corner_radius,
+            )
+            outline_reach = _inline_content_reach(
+                bands,
+                float(span),
+                width,
+                height,
+                elliptical=elliptical,
+                corner_radius=0.0,
+            )
+            shift = max(abs(band.translate_y) for band in bands)
+            offset_note = shift > FIT_TOLERANCE_INCHES
+            offsets_note = (
+                f"Its authored offset (translate_y {shift:+.3f} in) is included in that "
+                "measurement; reduce it along with the size. "
+            )
+            names = ", ".join(repr(band.source) for band in bands)
+            sizes = ", ".join(
+                f"{band.width_inches:.3f} x {band.height_inches:.3f} in" for band in bands
+            )
+            message = (
+                f"Label {label_id!r}: line {index}: inline toolpath {names} engraves {sizes} "
+                "(after scale/rotation) on the text line and its ink reaches "
+                f"{content_reach:.3f}x the label's content area "
+                f"({content_width:.3f} x {content_height:.3f} in), overflowing it by "
+            )
+        else:
             continue
-        content_reach = ink_reach_ratio(
-            geometry,
-            content_width / 2.0,
-            content_height / 2.0,
-            elliptical=elliptical,
-            corner_radius=corner_radius,
-        )
-        outline_reach = ink_reach_ratio(
-            geometry, width / 2.0, height / 2.0, elliptical=elliptical, corner_radius=0.0
-        )
         tolerance = FIT_TOLERANCE_INCHES / min(content_width, content_height)
         if content_reach <= 1.0 + tolerance:
             continue
         over_inches = (content_reach - 1.0) * min(content_width, content_height)
-        message = (
-            f"Label {label_id!r}: content item {index}: toolpath {geometry.source!r} engraves "
-            f"{geometry.width_inches:.3f} x {geometry.height_inches:.3f} in (after scale/rotation) "
-            f"and its ink reaches {content_reach:.3f}x the label's content area "
-            f"({content_width:.3f} x {content_height:.3f} in), overflowing it by "
-            f"{over_inches:.3f} in. "
-        )
-        shift = geometry.translate_y
-        if abs(geometry.translate_x) > FIT_TOLERANCE_INCHES or abs(shift) > FIT_TOLERANCE_INCHES:
+        message += f"{over_inches:.3f} in. "
+        if offset_note:
             # The ink is measured where the authored offset puts it, so a nudge
             # that runs off the label is reported (and an outline crossing is a
             # hard error) under every policy.
-            message += (
-                f"Its authored offset (translate_x {geometry.translate_x:+.3f} in, "
-                f"translate_y {geometry.translate_y:+.3f} in) is included in that "
-                "measurement; reduce it along with the size. "
-            )
+            message += offsets_note
         if outline_reach > 1.0 + FIT_TOLERANCE_INCHES / min(width, height):
             raise ToolpathFitError(
                 message
@@ -7193,14 +7580,21 @@ def _resolve_label(
     toolpath_items = [
         (index, line.toolpath) for index, line in enumerate(resolved_content) if line.toolpath
     ]
-    if label_relief_engraving and toolpath_items:
-        paths = ", ".join(repr(geometry.source) for _, geometry in toolpath_items)
+    inline_paths = [
+        f"line {index} (" + ", ".join(repr(ref.path) for ref in line.inline_toolpath_refs) + ")"
+        for index, line in enumerate(resolved_content)
+        if line.has_inline_toolpath
+    ]
+    if label_relief_engraving and (toolpath_items or inline_paths):
+        paths = ", ".join([repr(geometry.source) for _, geometry in toolpath_items] + inline_paths)
+        count = len(toolpath_items) + len(inline_paths)
         raise ToolpathError(
-            f"Label {label_id!r}: relief engraving cannot render a 'toolpath' "
-            f"content item ({len(toolpath_items)} item(s): {paths}). Relief fills "
+            f"Label {label_id!r}: relief engraving cannot render imported toolpath geometry "
+            f"({count} item(s): {paths}). Relief fills "
             "the whole label with a raster of the rendered ink and has no "
             "defined interaction with imported geometry; disable "
-            "relief_engraving for this label or remove the toolpath item."
+            "relief_engraving for this label or remove the toolpath content "
+            "item(s)/inline <toolpath> tag(s)."
         )
     _verify_toolpath_items(
         resolved_content,
@@ -7213,6 +7607,15 @@ def _resolve_label(
         rounded_proportional=label_rounded_proportional,
         label_id=label_id,
         policy=label_toolpath_overflow_policy.value,
+        # The band an inline slot's ink sweeps is its line's NATURAL width,
+        # measured through the renderer-registered hook (see
+        # :data:`inline_line_width_hook`); a line with no slot reports None.
+        inline_widths=[
+            inline_line_width_hook(line)
+            if (line.has_inline_toolpath and inline_line_width_hook is not None)
+            else None
+            for line in resolved_content
+        ],
     )
 
     # Construct the resolved label (before computing hole-aware shifts)
@@ -7265,7 +7668,7 @@ def _resolve_label(
         relief_engraving_cutters=label_relief_cutters,
         relief_engraving_preserve_border=label_relief_preserve_border,
         relief_engraving_stroke_overlap_percent=label_relief_overlap,
-        has_toolpath_item=bool(toolpath_items),
+        has_toolpath_item=bool(toolpath_items) or bool(inline_paths),
         borders_holes_output=label_borders_holes_output,
     )
 
