@@ -35,7 +35,13 @@ from plt_optimizer.generate.line_content import (
     _word_tokens,
     apply_line_content_reflow,
 )
-from plt_optimizer.generate.markup import PLAIN, Style, serialize_runs
+from plt_optimizer.generate.markup import (
+    PLAIN,
+    TOOLPATH_MARKER,
+    Style,
+    ToolpathRef,
+    serialize_runs,
+)
 from plt_optimizer.generate.resolution import (
     DEFAULT_OPTIMIZE_LINE_CONTENT,
     ResolvedLabel,
@@ -58,8 +64,19 @@ def _line(
     v_center_chars: str = "",
 ) -> ResolvedTextLine:
     """Build a resolved line with the reflow permission defaulting to enabled."""
+    parsed: Dict[str, object] = {}
+    if "<toolpath" in text:
+        # A slot line carries the PARSED view (marker characters in
+        # plain_text, the runs behind them) exactly as resolution does -- the
+        # reflow measures plain_text, so the slot's ink must be visible to it.
+        from plt_optimizer.generate.markup import parse_markup
+
+        styled = parse_markup(text, "<", ">")
+        parsed["plain_text"] = styled.plain_text
+        parsed["styled_runs"] = styled.runs
     return ResolvedTextLine(
         text=text,
+        **parsed,
         nominal_text_height=nominal,
         toolpath_text_height=nominal - cutter,
         cutter_diameter=cutter,
@@ -1794,3 +1811,123 @@ class TestSpaceAwareReflow:
         assert fraction_at_one("AA<space:2.5>BB") == 2.5
         assert round_trip("AA<space:0>BB") == "AA<space>BB"
         assert round_trip("AA<space:2.5>BB") == "AA<space>BB"
+
+
+#: The attribute-form inline slot, as authored (quotes are the YAML-safe kind).
+SLOT = '<toolpath="art/rect.plt">'
+
+
+def _slot_round_trip(text: str) -> str:
+    """Canonical serialization of ``text`` (the reflow rebuild's re-parse)."""
+    from plt_optimizer.generate.markup import parse_markup as _parse
+
+    return serialize_runs(_parse(text, "<", ">").runs, "<", ">")
+
+
+def _slot_refs_of(text: str) -> List[ToolpathRef]:
+    """The slot references carried by ``text``'s runs, in order."""
+    from plt_optimizer.generate.markup import parse_markup as _parse
+
+    runs = _parse(text, "<", ">").runs
+    return [run.style.toolpath for run in runs if run.style.toolpath is not None]
+
+
+class TestInlineToolpathTokens:
+    """The inline ``<toolpath>`` slot is ONE reflow token.
+
+    A path is a filename: a break inside ``<toolpath="art/my rect.plt">``
+    would silently destroy the reference, and the marker character is
+    deliberately non-whitespace so a slot glued between glyphs is not a break
+    opportunity either.
+    """
+
+    def test_a_standalone_slot_is_one_token(self) -> None:
+        assert _word_tokens(_line(SLOT)) == [(SLOT, PLAIN)]
+
+    def test_a_slot_glued_between_glyphs_stays_one_token(self) -> None:
+        """The marker is not whitespace, so it is not a break point."""
+        assert [token for token, _style in _word_tokens(_line(f"LOGO{SLOT}TAIL"))] == [
+            f"LOGO{SLOT}TAIL"
+        ]
+
+    def test_a_path_with_a_space_never_splits(self) -> None:
+        """The quote keeps the path in one attribute, so one token."""
+        text = 'a <toolpath="art/my rect.plt"> b'
+        assert [token for token, _style in _word_tokens(_line(text))] == [
+            "a",
+            '<toolpath="art/my rect.plt">',
+            "b",
+        ]
+
+    def test_every_optional_survives_the_token_round_trip(self) -> None:
+        text = 'X <toolpath="art/rect.plt" scale=2 rotation=90 translate_y=0.25> Y'
+        tokens = [token for token, _style in _word_tokens(_line(text))]
+        refs = _slot_refs_of(tokens[1])
+        assert len(refs) == 1
+        assert refs[0].scale == pytest.approx(2.0)
+        assert refs[0].rotation_degrees == pytest.approx(90.0)
+        assert refs[0].translate_y == pytest.approx(0.25)
+
+    def test_a_slot_inside_a_span_travels_with_its_style(self) -> None:
+        """``<b>`` wraps each word of the span; the slot's own style rides along."""
+        serialized = [token for token, _style in _word_tokens(_line(f"<b>bold {SLOT} end</b>"))]
+        assert len(serialized) == 3
+        refs = _slot_refs_of(serialized[1])
+        assert len(refs) == 1, f"the slot payload was lost: {serialized[1]!r}"
+        assert refs[0].path.endswith("art/rect.plt")
+
+    def test_no_token_carries_the_marker_character(self) -> None:
+        """The control character is a parse product, never token text."""
+        for text in (SLOT, f"A {SLOT} B", f"LOGO{SLOT}TAIL", f"<b>x {SLOT}</b>"):
+            for token, _style in _word_tokens(_line(text)):
+                assert TOOLPATH_MARKER not in token, token
+
+
+class TestInlineToolpathReflow:
+    """Reflowing a slot-bearing line keeps the reference and the true width."""
+
+    def test_slots_survive_a_real_reflow(self) -> None:
+        label = _label("lbl", _line(f"AAA BBB {SLOT} CCC"), _line("DDD EEE"))
+        result = apply_line_content_reflow([label], probe=_char_probe())
+        assert result is not None
+        content = result[0].content
+        rebuilt = " ".join(line.text for line in content)
+        assert _slot_round_trip(rebuilt) == _slot_round_trip(f"AAA BBB {SLOT} CCC DDD EEE")
+        # The marker is a parse product: it lives in plain_text (the layout
+        # view), and exactly one line still owns the slot.
+        assert sum(line.plain_text.count(TOOLPATH_MARKER) for line in content) == 1
+
+    def test_a_moved_slot_still_names_its_file(self) -> None:
+        label = _label("lbl", _line(f"AAA BBB {SLOT} CCC"), _line("DDD EEE"))
+        result = apply_line_content_reflow([label], probe=_char_probe())
+        assert result is not None
+        carriers = [line for line in result[0].content if line.has_inline_toolpath]
+        assert len(carriers) == 1
+        refs = carriers[0].inline_toolpath_refs
+        assert len(refs) == 1
+        assert refs[0].path.endswith("art/rect.plt")
+
+    def test_a_slot_width_is_charged_to_the_layout(self) -> None:
+        """The slot is wide ink: the reflow partitions around its true width."""
+
+        def probe(line: ResolvedTextLine) -> float:
+            plain = line.plain_text
+            # One slot = 1.0in of art, replacing the 0.1in of a plain character.
+            return 0.1 * len(plain) + 0.2 * plain.count(" ") + 0.9 * plain.count(TOOLPATH_MARKER)
+
+        label = _label("lbl", _line(f"{SLOT} AAAA BBBB"), _line("CCCC"), width=1.6)
+        source_widest = max(probe(line) for line in label.content)
+        result = apply_line_content_reflow([label], probe=probe)
+        assert result is not None
+        result_widest = max(probe(line) for line in result[0].content)
+        # The source shape charges the slot's whole inch to the first line; a
+        # plain glyph of the same character count would not have forced a move.
+        assert source_widest == pytest.approx(2.4)
+        assert result_widest < source_widest
+        assert any(line.has_inline_toolpath for line in result[0].content)
+
+    def test_a_slot_line_keeps_the_plain_line_shape_when_untouched(self) -> None:
+        """One short slot line is returned untouched (no clone churn)."""
+        label = _label("lbl", _line(SLOT))
+        result = apply_line_content_reflow([label], probe=_char_probe())
+        assert result is None or result[0].content[0].text == SLOT
