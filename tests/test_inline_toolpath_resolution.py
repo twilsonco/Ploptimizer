@@ -23,6 +23,7 @@ Run: pytest tests/test_inline_toolpath_resolution.py -v
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import List, Optional
 
@@ -236,3 +237,132 @@ class TestHandRolledLines:
         refs: List[Optional[ToolpathRef]] = list(updated.per_char_toolpaths)
         authored = [ref for ref in refs if ref is not None]
         assert authored == [ToolpathRef(path="art/rect.plt")]
+
+
+class TestRendererEmitsInlineSlots:
+    """A slot is LINE INK: the renderer draws its art into the line's block.
+
+    The composed walker splits the marker out of its neighbours' segments
+    (:func:`~plt_optimizer.generate.label_renderer._font_segments`) and places
+    the loaded geometry at the running cursor, so the art takes part in the
+    kerning chain, joins the line's stroke list (which the descender relief,
+    the collision probe, the holes and the packing all read) and consumes its
+    own width as the advance.
+    """
+
+    def test_a_slot_only_line_is_its_art(self, tmp_path: Path) -> None:
+        """The line's block IS the artwork: 1 rect, centred on the baseline."""
+        from plt_optimizer.generate.label_renderer import TextChunkMode, _render_line_block
+
+        line = _first_line(tmp_path, "        - text: \"<toolpath='art/rect.plt' scale=2>\"\n")
+        block, _words, glyphs = _render_line_block(line, TextChunkMode.LINE)
+        assert not block.is_empty()
+        bounds = block.bounds()
+        assert bounds is not None
+        _x_min, y_min, x_max, y_max = bounds
+        # The fixture is 1.0 x 0.5in; scale=2 makes it 2.0 x 1.0in.
+        assert x_max - bounds[0] == pytest.approx(2.0, abs=1e-6)
+        assert y_max - y_min == pytest.approx(1.0, abs=1e-6)
+        # Centred on the baseline (y=0), not sat on it like a glyph.
+        assert y_min == pytest.approx(-0.5, abs=1e-6)
+        assert y_max == pytest.approx(0.5, abs=1e-6)
+        # Artwork is not a character: it claims no glyph group.
+        assert glyphs == ()
+
+    def test_a_slot_lands_between_its_neighbouring_words(self, tmp_path: Path) -> None:
+        """The art sits in the flow: after "A " and before " B", no overlap."""
+        from plt_optimizer.generate.label_renderer import (
+            TextChunkMode,
+            _render_line_block,
+            measure_line_natural_width,
+        )
+
+        slot = _first_line(tmp_path, "        - text: \"A <toolpath='art/rect.plt' scale=2> B\"\n")
+        text_only = _first_line(tmp_path, '        - text: "A  B"\n')
+        block, _words, _glyphs = _render_line_block(slot, TextChunkMode.LINE)
+        bounds = block.bounds()
+        assert bounds is not None
+        # The art is 2.0in wide; the words are ordinary glyphs.
+        assert bounds[2] - bounds[0] > measure_line_natural_width(text_only) + 1.5
+
+    def test_translate_y_shifts_the_art_down_the_label(self, tmp_path: Path) -> None:
+        """``translate_y`` keeps the item content's sign: positive = down."""
+        from plt_optimizer.generate.label_renderer import TextChunkMode, _render_line_block
+
+        lifted = _first_line(
+            tmp_path, "        - text: \"<toolpath='art/rect.plt' translate_y=-0.25>\"\n"
+        )
+        block, _words, _glyphs = _render_line_block(lifted, TextChunkMode.LINE)
+        bounds = block.bounds()
+        assert bounds is not None
+        assert bounds[1] == pytest.approx(0.25 - 0.25, abs=1e-6)  # -0.25 + 0.5
+        assert bounds[3] == pytest.approx(0.25 + 0.25, abs=1e-6)
+
+    def test_rotation_turns_the_art(self, tmp_path: Path) -> None:
+        """A 90-degree slot swaps the art's extents (and its advance)."""
+        from plt_optimizer.generate.label_renderer import (
+            TextChunkMode,
+            _render_line_block,
+            measure_line_natural_width,
+        )
+
+        # scale=1.5 keeps the 1.0 x 0.5in fixture (0.75 x 1.5in turned
+        # upright) inside the 3 x 1.5in label's content area.
+        line = _first_line(
+            tmp_path, "        - text: \"<toolpath='art/rect.plt' scale=1.5 rotation=90>\"\n"
+        )
+        block, _words, _glyphs = _render_line_block(line, TextChunkMode.LINE)
+        bounds = block.bounds()
+        assert bounds is not None
+        assert bounds[2] - bounds[0] == pytest.approx(0.75, abs=1e-6)
+        assert bounds[3] - bounds[1] == pytest.approx(1.5, abs=1e-6)
+        assert measure_line_natural_width(line) == pytest.approx(0.75, abs=1e-6)
+
+    def test_a_slot_line_owns_its_ink_in_the_extents_probe(self, tmp_path: Path) -> None:
+        """Packing sees a slot line's ink, not its text bands."""
+        from plt_optimizer.generate.label_renderer import measure_line_vertical_extents
+
+        line = _first_line(tmp_path, "        - text: \"<toolpath='art/rect.plt' scale=2>\"\n")
+        ascender, descender = measure_line_vertical_extents(line)
+        # The probe reports NON-NEGATIVE distances from the baseline (see its
+        # contract): the 1.0 x 0.5in art at scale 2 is centred on the baseline,
+        # so it rises 0.5in above it AND hangs 0.5in below it -- past every text
+        # band, which is exactly what baseline spacing must now charge for.
+        assert ascender == pytest.approx(0.5, abs=1e-6)
+        assert descender == pytest.approx(0.5, abs=1e-6)
+
+    def test_the_label_renders_the_slot_into_its_plt(self, tmp_path: Path) -> None:
+        """End to end: a slot-only label's HPGL carries the art's coordinates."""
+        from plt_optimizer.generate.label_renderer import render_label_to_plt
+        from plt_optimizer.generate.resolution import resolve_job_spec
+        from plt_optimizer.generate.schema import parse_yaml
+
+        (tmp_path / "art").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "art" / "rect.plt").write_text(RECT_PLT, encoding="ascii")
+        spec_file = tmp_path / "spec.yaml"
+        spec_file.write_text(
+            "job:\n"
+            '  name: "Inline slot render"\n'
+            "  width: 3.0\n"
+            "  height: 1.5\n"
+            "  margin: 0.15\n"
+            "  text_height: 0.375\n"
+            "  plates:\n"
+            "    - id: p1\n"
+            "      width: 24.0\n"
+            "      height: 16.0\n"
+            "  labels:\n"
+            "    - id: L1\n"
+            "      content:\n"
+            "        - text: \"<toolpath='art/rect.plt' scale=2>\"\n",
+            encoding="utf-8",
+        )
+        clear_toolpath_cache()
+        label = resolve_job_spec(parse_yaml(spec_file), spec_dir=tmp_path)[0]
+        rendered = render_label_to_plt(label)
+        plt = rendered.plt_content
+        # The rect is 2.0 x 1.0in at scale 2: 2032 x 1016 device units. The
+        # emitted plot must span the art's width, not a glyph's few hundred.
+        assert "PD" in plt
+        numbers = [int(n) for n in re.findall(r"-?\d+", plt)]
+        assert max(numbers) - min(numbers) >= 2000

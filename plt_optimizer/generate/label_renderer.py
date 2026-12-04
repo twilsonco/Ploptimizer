@@ -112,6 +112,7 @@ from plt_optimizer.generate.geometry import (
     ink_grid_for,
 )
 from plt_optimizer.generate.markup import (
+    TOOLPATH_MARKER,
     UNSET_SPACE_FRACTION,
     Run,
     serialize_runs,
@@ -3416,6 +3417,14 @@ def _font_segments(line: ResolvedTextLine) -> List[Tuple[Optional[str], int, int
     kerning (the walk's rule), and advances by the space width, so the
     composer never renders a space-only segment.
 
+    An inline ``<toolpath>`` marker
+    (:data:`~plt_optimizer.generate.markup.TOOLPATH_MARKER`) is split out the
+    same way. It is NOT whitespace -- the parser chose a non-blank sentinel so
+    ``strip`` and the space test cannot turn a slot into a gap -- so without
+    this split it would ride inside a text segment, where no font can render
+    it; split out, the composer places the referenced artwork at the cursor
+    (see :func:`_inline_slot_segment_block`).
+
     Args:
         line: The resolved line carrying ``<f:...>`` runs.
 
@@ -3430,7 +3439,8 @@ def _font_segments(line: ResolvedTextLine) -> List[Tuple[Optional[str], int, int
     for index in range(1, len(text) + 1):
         if index < len(text) and fonts[index] == fonts[start]:
             if (text[index] == " ") == (text[start] == " "):
-                continue
+                if (text[index] == TOOLPATH_MARKER) == (text[start] == TOOLPATH_MARKER):
+                    continue
         segments.append((fonts[start], start, index))
         start = index
     return segments
@@ -3513,6 +3523,79 @@ def _segment_cutter(cutters: Tuple[float, ...], index: int, fallback: float) -> 
     return cutters[index]
 
 
+def _inline_slot_segment_block(
+    line: ResolvedTextLine,
+    start: int,
+    end: int,
+) -> TextBlock:
+    """Render one marker segment: every inline slot's art, side by side.
+
+    The slot's art is the loaded geometry's own block (inches, ``+y`` up,
+    scale and rotation already baked by
+    :func:`~plt_optimizer.generate.toolpath.load_toolpath_geometry`), placed
+    with its **bounding box centred on the baseline** and then shifted by
+    ``translate_y`` (``+`` = down the label, the same sign convention as a
+    toolpath content item). Its own width is its advance, so the art starts at
+    ``x = 0`` and ends at ``x = width_inches`` -- the composer kerns the
+    segment like any ink and advances the cursor by exactly the returned
+    block's width.
+
+    Args:
+        line: The resolved line carrying the slots.
+        start: First marker index of the segment (inclusive).
+        end: Last marker index of the segment (exclusive).
+
+    Returns:
+        The composed art block (empty when every slot carries no ink).
+
+    Raises:
+        LabelRenderError: If a slot's file cannot be loaded.
+    """
+    strokes: List[Stroke] = []
+    cursor = 0.0
+    refs = line.per_char_toolpaths
+    for index in range(start, end):
+        ref = refs[index] if index < len(refs) else None
+        if ref is None:  # pragma: no cover - marker segments carry refs
+            continue
+        try:
+            # Imported inside the branch: importing `toolpath` at module scope
+            # closes an import cycle through this module (the toolpath
+            # content-item render below does the same).
+            from plt_optimizer.generate.toolpath import (
+                ToolpathError,
+                load_toolpath_geometry,
+            )
+
+            geometry = load_toolpath_geometry(
+                ref.path,
+                scale=ref.scale,
+                rotation_degrees=ref.rotation_degrees,
+                translate_x=0.0,
+                translate_y=ref.translate_y,
+                base_dir=(
+                    Path(line.toolpath_base_dir) if line.toolpath_base_dir is not None else None
+                ),
+                label_id=line.plain_text,
+                index=index,
+            )
+        except ToolpathError as exc:
+            raise LabelRenderError(
+                f"text line ({line.text!r}) inline toolpath slot {index} "
+                f"({ref.path!r}) cannot be rendered: {exc}"
+            ) from exc
+        block = geometry.block
+        if block.is_empty():
+            continue
+        # Centred on the baseline: the block's bbox min sits at the origin, so
+        # its centre is half its height; `translate_y` is a POSITIVE shift DOWN
+        # the label, i.e. -y in this +y-up frame.
+        dy = -(geometry.height_inches / 2.0) - geometry.translate_y
+        strokes.extend(block.translate(cursor, dy).strokes)
+        cursor += geometry.width_inches
+    return TextBlock(strokes=tuple(strokes))
+
+
 def _render_line_block_composed(
     line: ResolvedTextLine,
     chunk_mode: TextChunkMode,
@@ -3576,6 +3659,36 @@ def _render_line_block_composed(
     previous_cutter = line.effective_cutter_diameter
     for font, start, end in _font_segments(line):
         segment_text = line.plain_text[start:end]
+        if segment_text and set(segment_text) == {TOOLPATH_MARKER}:
+            # An inline <toolpath> slot: ink, not a gap. It kerns like the
+            # neighbouring glyphs and advances by its own width, and its
+            # strokes join the line's block, so the descender relief, the
+            # collision probe, the holes and the packing all see it as this
+            # line's ink. It carries no glyph group: artwork is not a glyph
+            # (no relief candidate, no per-character cutter), and every stroke
+            # takes the line's own cutter and colour.
+            block = _inline_slot_segment_block(line, start, end)
+            bounds = block.bounds()
+            if bounds is None:
+                continue
+            slot_cutter = _segment_cutter(cutters, start, line.effective_cutter_diameter)
+            if previous_right is not None:
+                cursor = (
+                    previous_right
+                    + 0.5 * (previous_cutter + slot_cutter)
+                    + line.character_spacing
+                    + line.kerning_min_gap_inches
+                )
+            offset = len(strokes)
+            strokes.extend(block.translate(cursor, 0.0).strokes)
+            # No GLYPH group: artwork is not a character, so it is not a relief
+            # candidate and must not consume a per-character cutter/colour
+            # slot. It IS a word group, so word spacing treats the slot as the
+            # unbreakable token it is.
+            word_groups.append((segment_text, list(range(offset, len(strokes)))))
+            previous_right = cursor + bounds[2]
+            previous_cutter = slot_cutter
+            continue
         if segment_text.strip() == "":
             cursor = (
                 previous_right if previous_right is not None else cursor
@@ -3669,7 +3782,14 @@ def _render_line_block(
         PltFontRenderError: If a PLT font lacks a glyph.
         FtextRenderError: If a TrueType font lacks a glyph.
     """
-    if line.has_font_runs and "font_names" not in _font_names_kwargs(line):
+    # A slot line takes the composed walk: the marker has no glyph in any font,
+    # so only the segment walker can place its artwork (see
+    # :func:`_inline_slot_segment_block`). The composite path is the general one
+    # -- the core is the single-family fast path -- so this only widens the
+    # family of lines that take it, and only when a slot is present.
+    if (line.has_font_runs or line.has_inline_toolpath) and "font_names" not in _font_names_kwargs(
+        line
+    ):
         block, words, glyphs = _render_line_block_composed(
             line, chunk_mode, check_glyph_coverage=check_glyph_coverage
         )
