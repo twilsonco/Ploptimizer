@@ -124,11 +124,13 @@ __all__ = [
     "MAX_CUTTER_ARG",
     "MAX_SCALE_ARG",
     "MAX_SHIFT_ARG",
+    "MAX_TOOLPATH_SCALE",
     "MIN_BUFFER_ARG",
     "MIN_SPACE_ARG",
     "MIN_CUTTER_ARG",
     "MIN_SCALE_ARG",
     "MIN_SHIFT_ARG",
+    "MIN_TOOLPATH_SCALE",
     "MarkupError",
     "PLAIN",
     "Piece",
@@ -143,6 +145,10 @@ __all__ = [
     "SupSub",
     "TAG_REGISTRY",
     "TagSpec",
+    "TOOLPATH_MARKER",
+    "TOOLPATH_TAG",
+    "TOOLPATH_TRANSLATE_LIMIT",
+    "ToolpathRef",
     "UNSET_SCALE",
     "UNSET_SPACE_FRACTION",
     "dynamic_space_fraction",
@@ -201,6 +207,240 @@ class SupSub:
 
     direction: int
     shift: Optional[float] = None
+
+    def __eq__(self, other: object) -> bool:
+        """Value equality (the default dataclass comparison compares identity).
+
+        Args:
+            other: The object to compare with.
+
+        Returns:
+            True for the same ``direction`` and ``shift``; ``NotImplemented``
+            for a non-:class:`SupSub` so Python falls back to the normal rules.
+        """
+
+        if not isinstance(other, SupSub):
+            return NotImplemented
+        return self.direction == other.direction and self.shift == other.shift
+
+    def __hash__(self) -> int:
+        """Hash consistent with :meth:`__eq__`."""
+
+        return hash((self.direction, self.shift))
+
+
+#: The imported-toolpath tag name (``<toolpath="file.plt">``); :func:`parse_markup`
+#: canonicalizes its path through the injected ``toolpath_resolver``.
+TOOLPATH_TAG: str = "toolpath"
+
+#: Lower bound of the ``scale`` attribute (matches the schema's
+#: ``toolpath_scale`` floor -- a zero/negative import engraves nothing).
+MIN_TOOLPATH_SCALE: float = 0.01
+
+#: Upper bound of the ``scale`` attribute. Generous: 100x a logo is a
+#: legitimate full-plate graphic; this only catches a typo'd exponent.
+MAX_TOOLPATH_SCALE: float = 100.0
+
+#: Absolute ceiling of the ``translate_y`` attribute in inches. Generous --
+#: every real label is smaller -- and only catches a typo; the physical gate
+#: is the fit check the pipeline runs against the label's margin box.
+TOOLPATH_TRANSLATE_LIMIT: float = 100.0
+
+#: The unit the ``scale``/``rotation``/``translate_y`` values are written in.
+#: Documented here because the tag's numbers are ABSOLUTE device measurements
+#: (1016 plotter units per inch -- :mod:`plt_optimizer.core.units`), NOT
+#: text-height-relative like ``<scale:N>``: an imported drawing keeps the size
+#: it was authored at, exactly like a ``toolpath`` content item's ``scale``.
+
+#: The attribute names of the toolpath tag, in the order the canonical
+#: serializer emits them (the path first, then the pose in reading order).
+#: ``translate_x`` is deliberately ABSENT: an inline slot's horizontal position
+#: is owned by the text cursor (where the tag sits in the line), so an authored
+#: x offset is a contradiction, not a knob. ``optimize`` is absent too -- an
+#: inline slot always takes the stroke-routing pre-pass, like every content
+#: item that does not opt out.
+_TOOLPATH_ATTRS: Tuple[str, ...] = (TOOLPATH_TAG, "scale", "rotation", "translate_y")
+
+#: Defaults of the toolpath tag's optional attributes. Local literals that
+#: mirror ``DEFAULT_TOOLPATH_SCALE`` / ``DEFAULT_TOOLPATH_ROTATION`` /
+#: ``DEFAULT_TOOLPATH_TRANSLATE`` in
+#: :mod:`plt_optimizer.generate.toolpath` -- this package imports no pipeline
+#: module (the Windows 7 / Python 3.8 import-safe contract), so the
+#: correspondence is documented, not imported, and pinned by
+#: ``tests/test_markup_toolpath.py``.
+_TOOLPATH_DEFAULT_SCALE: float = 1.0
+_TOOLPATH_DEFAULT_ROTATION: float = 0.0
+_TOOLPATH_DEFAULT_TRANSLATE_Y: float = 0.0
+
+
+def _format_toolpath_number(value: float) -> str:
+    """Return the canonical spelling of a toolpath tag number.
+
+    ``repr`` of a float round-trips and is deterministic for a given value, so
+    the canonical tag text a :class:`ToolpathRef` serializes to is stable --
+    what the resolution digest and the reflow round-trip both need.
+
+    Args:
+        value: The number to spell.
+
+    Returns:
+        The canonical string (``1.0``, ``0.5``, ``-0.25``).
+    """
+
+    return repr(float(value))
+
+
+def _parse_toolpath_number(raw: str, attribute: str) -> float:
+    """Parse one numeric toolpath attribute.
+
+    Args:
+        raw: The attribute value as written (quotes already stripped).
+        attribute: The attribute name, for the error message.
+
+    Returns:
+        The parsed number.
+
+    Raises:
+        MarkupError: If the value is not a finite decimal number.
+    """
+
+    try:
+        value = float(raw)
+    except ValueError:
+        raise MarkupError(f"toolpath {attribute}={raw!r} is not a number") from None
+    if value != value or value in (float("inf"), float("-inf")):
+        raise MarkupError(f"toolpath {attribute}={raw!r} is not a finite number")
+    return value
+
+
+@dataclass(frozen=True)
+class ToolpathRef:
+    """One imported PLT toolpath referenced by the inline ``<toolpath>`` tag.
+
+    Frozen and hashable (the ``SupSub`` contract) so :func:`serialize_runs`
+    recovers the tag from a style and a resolved line carrying refs stays a
+    render-cache key.
+
+    The geometry itself is NOT carried here: this package imports no pipeline
+    module, so the ref is pure data and
+    :func:`plt_optimizer.generate.toolpath.load_toolpath_geometry` reads it
+    (path + ``scale`` + ``rotation``) at resolution time. The ``path`` rides
+    the parser's open-tag stack exactly like a canonical ``<f:...>`` font name
+    -- canonicalized ONCE by the injected ``toolpath_resolver``, so every
+    close-replay reuses the resolved value and the canonical serializer re-
+    emits it for the line-content reflow.
+
+    Attributes:
+        path: The toolpath file, as resolved (an absolute path when a
+            ``toolpath_resolver`` was injected; the authored string otherwise).
+        scale: Uniform multiplier of the file's natural size, in ABSOLUTE
+            device inches (1016 units/inch) -- not text-height relative.
+        rotation_degrees: Degrees, clockwise positive as viewed, about the
+            geometry's bounding-box center (a 90-degree rotation of a wide
+            logo is a tall item).
+        translate_y: Vertical offset in inches, ``+`` = DOWN on the engraved
+            label, applied to the block whose bottom edge sits on the text
+            baseline. There is no ``translate_x``: an inline slot's horizontal
+            position is the text cursor's business, not the tag's.
+    """
+
+    path: str
+    scale: float = _TOOLPATH_DEFAULT_SCALE
+    rotation_degrees: float = _TOOLPATH_DEFAULT_ROTATION
+    translate_y: float = _TOOLPATH_DEFAULT_TRANSLATE_Y
+
+    @staticmethod
+    def from_arg(arg: str) -> ToolpathRef:
+        """Parse the tag's canonical attribute payload.
+
+        Args:
+            arg: ``path[ scale=N][ rotation=N][ translate_y=N]`` -- the bare
+                first token is the path (the tag's namesake attribute), the
+                rest are ``key=value`` pairs. A quoted value may contain
+                spaces; an unquoted value may not.
+
+        Returns:
+            The parsed reference (defaults filled in).
+
+        Raises:
+            MarkupError: If the path is missing, a key repeats, a key is
+                unknown (``translate_x`` among them -- by design), or a number
+                is malformed or out of range.
+        """
+
+        payload = arg.strip()
+        if not _ATTR_LIST_RE.fullmatch(payload):
+            raise MarkupError(f"malformed toolpath attributes {arg!r}")
+        matches = list(_TOOLPATH_ATTR_RE.finditer(payload))
+        values: Dict[str, str] = {}
+        path = ""
+        for match in matches:
+            key = match.group("key")
+            value = match.group("dq")
+            if value is None:
+                value = match.group("sq")
+            if value is None:
+                value = match.group("bare") or ""
+            if key in values:
+                raise MarkupError(f"toolpath attribute {key!r} appears twice")
+            values[key] = value
+        for key in sorted(values):
+            if key not in _TOOLPATH_ATTRS:
+                supported = ", ".join(_TOOLPATH_ATTRS)
+                raise MarkupError(
+                    f"unknown toolpath attribute {key!r} "
+                    f"(supported: {supported}; values: {values[key]!r})"
+                )
+        path = values.get(TOOLPATH_TAG, "")
+        if not path.strip():
+            # A whitespace-only path is a typo, not a file name (a quoted value
+            # CAN hold spaces, so ``not path`` alone would accept ``" "``).
+            raise MarkupError(f"toolpath tag needs a file path ({TOOLPATH_TAG}=...)")
+        scale = _TOOLPATH_DEFAULT_SCALE
+        if "scale" in values:
+            scale = _parse_toolpath_number(values["scale"], "scale")
+            if not MIN_TOOLPATH_SCALE <= scale <= MAX_TOOLPATH_SCALE:
+                raise MarkupError(
+                    f"toolpath scale {scale!r} outside [{MIN_TOOLPATH_SCALE}, {MAX_TOOLPATH_SCALE}]"
+                )
+        rotation = _TOOLPATH_DEFAULT_ROTATION
+        if "rotation" in values:
+            rotation = _parse_toolpath_number(values["rotation"], "rotation")
+        translate_y = _TOOLPATH_DEFAULT_TRANSLATE_Y
+        if "translate_y" in values:
+            translate_y = _parse_toolpath_number(values["translate_y"], "translate_y")
+            if abs(translate_y) > TOOLPATH_TRANSLATE_LIMIT:
+                raise MarkupError(
+                    f"toolpath translate_y {translate_y!r} exceeds {TOOLPATH_TRANSLATE_LIMIT}in"
+                )
+        return ToolpathRef(
+            path=path, scale=scale, rotation_degrees=rotation, translate_y=translate_y
+        )
+
+    def to_arg(self) -> str:
+        """Return the canonical attribute payload (deterministic, digest-stable).
+
+        The path always emits first, unquoted when it needs no quoting; the
+        optional attributes emit ONLY when they differ from their default, so
+        ``<toolpath="art/logo.plt">`` round-trips to itself and an
+        all-defaults ref never spells numbers the author never wrote.
+
+        Returns:
+            The canonical payload string.
+        """
+
+        # The path ALWAYS quotes: an unquoted value cannot survive a canonical
+        # round-trip once a later attribute follows it (``toolpath=a.plt scale=2``
+        # is unambiguous, ``toolpath=my logo.plt scale=2`` is not), and a stable
+        # spelling is what the resolution digest pins.
+        parts = [f'{TOOLPATH_TAG}="{self.path}"']
+        if self.scale != _TOOLPATH_DEFAULT_SCALE:
+            parts.append(f"scale={_format_toolpath_number(self.scale)}")
+        if self.rotation_degrees != _TOOLPATH_DEFAULT_ROTATION:
+            parts.append(f"rotation={_format_toolpath_number(self.rotation_degrees)}")
+        if self.translate_y != _TOOLPATH_DEFAULT_TRANSLATE_Y:
+            parts.append(f"translate_y={_format_toolpath_number(self.translate_y)}")
+        return " ".join(parts)
 
 
 @dataclass(frozen=True)
@@ -346,6 +586,17 @@ class Style:
             mapping would silently change the engraved line). Read the flag with
             :attr:`has_dynamic_space` and the width with
             :func:`dynamic_space_fraction`, not by comparing to ``0.0``.
+        toolpath: The imported-toolpath reference carried by a ``<toolpath>``
+            marker character (``None`` on every other run). Like
+            :attr:`dynamic_space` this is a MARKER field, not a span: the tag is
+            self-closing, so it scopes nothing -- the single character the
+            parser emits in its place IS the slot, and the pipeline loads the
+            geometry, kerns it as a wide glyph at the text cursor and draws it
+            with its bottom edge on the baseline (shifted by
+            :attr:`ToolpathRef.translate_y`). It composes with every span tag
+            (a slot inside ``<b>``/``<tc:red>`` joins that run's cutter and pen
+            layer), and nesting one slot inside another is the identity -- one
+            marker, one slot.
     """
 
     italic: bool = False
@@ -363,6 +614,7 @@ class Style:
     text_color: Optional[str] = None
     cutter_buffer: Optional[float] = None
     dynamic_space: float = UNSET_SPACE_FRACTION
+    toolpath: Optional[ToolpathRef] = None
 
     @property
     def has_dynamic_space(self) -> bool:
@@ -804,6 +1056,19 @@ class TagSpec:
             marker character immediately before its own text, suppressing the
             marker text itself. ``</name>`` stays literal, like an
             unregistered close.
+        accepts_attributes: True when the tag's markup shape is the HTML-style
+            ATTRIBUTE LIST ``<name="value" key=value ...>`` (see ``toolpath``).
+            The character the parser emits in place of the tag's own text
+            (:attr:`TagSpec.slot_marker`): ``<space>`` marks a real space (a gap
+            and a legal soft break point), an inline ``<toolpath>`` marks
+            :data:`TOOLPATH_MARKER`, a NON-whitespace sentinel the composed line
+            walker kerns as ink instead of treating as a space advance.
+
+            Such a tag is self-closing and takes NO ``name:args`` form -- the
+            bare ``<name>`` and ``<name:args>`` stay literal text -- and the
+            payload reaches :attr:`apply` as the canonical ``key=value`` string
+            the tag's own ``arg`` serializer reads (so
+            :func:`serialize_runs` round-trips it).
     """
 
     name: str
@@ -813,6 +1078,11 @@ class TagSpec:
     args_optional: bool = False
     arg: Optional[Callable[[Style], str]] = None
     self_closing: bool = False
+    accepts_attributes: bool = False
+    # The literal is the space character, i.e. ``SELF_CLOSING_MARKER`` (defined
+    # below with the other tag constants -- the module keeps its constants after
+    # the dataclasses, so the default cannot name it).
+    slot_marker: str = " "
 
 
 #: Registered markup tags, keyed by tag name (insertion order = the order
@@ -822,6 +1092,35 @@ TAG_REGISTRY: Dict[str, TagSpec] = {}
 _TAG_NAME_RE: Pattern[str] = re.compile(r"[A-Za-z]+")
 _OPEN_RE: Pattern[str] = re.compile(r"([A-Za-z]+)(?::(\S*))?")
 _CLOSE_RE: Pattern[str] = re.compile(r"/([A-Za-z]+)")
+
+#: One ``key=value`` pair of an attribute-form tag (``<name="a" key=b>``): a
+#: double-quoted value (spaces allowed), a single-quoted value, or a bare token
+#: with no space, quote, ``<`` or ````>``. No whitespace is allowed around the
+#: ``=`` (``<toolpath = "a">`` is a non-tag body and engraves literally).
+_TOOLPATH_ATTR_RE: Pattern[str] = re.compile(
+    r"""(?P<key>[A-Za-z_][A-Za-z0-9_-]*)="""
+    r"""(?:"(?P<dq>[^"]*)"|'(?P<sq>[^']*)'|(?P<bare>[^\s"'<>]+))"""
+)
+
+#: A WHOLE attribute list: the pair grammar, repeated on whitespace.
+#: :func:`parse_markup` fullmatches a tag body against this, which is what makes
+#: the attribute form unambiguous -- ``<toolpath=a b>`` / ``<toolpath=a, b>``
+#: match neither the ``name:args`` grammar nor this one, so they engrave as
+#: literal text, while a well-formed list with a bad VALUE (``scale=abc``,
+#: ``translate_x=1``) is a tag whose payload raises :class:`MarkupError`
+#: (fail-loud: a line that clearly meant a slot never silently engraves text).
+_ATTR_LIST_RE: Pattern[str] = re.compile(
+    r"""(?P<first>""" + _TOOLPATH_ATTR_RE.pattern + r""")"""
+    r"""(?:\s+"""
+    # The repeat must NOT re-declare the pair's named groups (``re`` rejects a
+    # redefinition), and the FIRST pair's groups are the ones read -- group(1)
+    # is the namesake key, so ``attr_match.group("key")`` is the tag name.
+    + _TOOLPATH_ATTR_RE.pattern.replace("(?P<key>", "(?:")
+    .replace("(?P<dq>", "(?:")
+    .replace("(?P<sq>", "(?:")
+    .replace("(?P<bare>", "(?:")
+    + r""")*"""
+)
 
 #: The font-selection tag name (``<f:font name>``); :func:`parse_markup`
 #: canonicalizes its argument through the injected ``font_resolver``.
@@ -837,6 +1136,33 @@ _TEXT_COLOR_TAG = "tc"
 #: point for the line-content reflow (which joins words on one space).
 SELF_CLOSING_MARKER: str = " "
 
+#: The character a ``<toolpath>`` tag marks in place of its own text. NOT
+#: whitespace, and that is the whole point: the composed line walker treats a
+#: segment whose ``strip()`` is empty as a SPACE ADVANCE that breaks kerning, so
+#: a whitespace sentinel (``\x1f`` and friends ARE whitespace to ``str.isspace``
+#: / ``str.strip``) would silently turn a slot into a gap. ``\x00`` is a
+#: non-printing control character that is not whitespace, cannot occur in a job
+#: spec's text, and survives ``strip()`` -- an unambiguous sentinel. Every
+#: consumer that reads a line's ``plain_text`` must treat it as a slot, never as
+#: a glyph (the audit pinned by ``tests/test_inline_toolpath_render.py``).
+TOOLPATH_MARKER: str = "\x00"
+
+
+def is_toolpath_marker(text: str) -> bool:
+    """Return True when ``text`` is one or more inline-toolpath slot characters.
+
+    Args:
+        text: One character of a line's ``plain_text``, or a whole segment (the
+            segment test the renderer's walker wants: True only when EVERY
+            character is a slot marker).
+
+    Returns:
+        True for the slot character / a run of slot characters; False for the
+        empty string, so a plain-text segment is never a slot.
+    """
+
+    return bool(text) and all(character == TOOLPATH_MARKER for character in text)
+
 
 def register_tag(
     name: str,
@@ -846,6 +1172,8 @@ def register_tag(
     is_active: Optional[Callable[[Style], bool]] = None,
     args_optional: bool = False,
     self_closing: bool = False,
+    accepts_attributes: bool = False,
+    slot_marker: str = " ",
 ) -> None:
     """Register an inline markup tag (idempotent overwrite by name).
 
@@ -865,15 +1193,29 @@ def register_tag(
             :attr:`TagSpec.self_closing`). Such a tag applies to the single
             marker character the parser emits in its place, so an argument is
             always optional (``accepts_args`` requires ``args_optional``).
+        accepts_attributes: Whether the tag's markup shape is the HTML-style
+            attribute list (see :attr:`TagSpec.accepts_attributes`). Such a tag
+            must be self-closing and must not accept the ``name:args`` form.
+        arg: Style -> canonical argument serializer (required with
+            ``accepts_args`` and with ``accepts_attributes``).
 
     Raises:
         ValueError: If ``name`` is not one or more ASCII letters, an args tag
-            is registered without an ``arg`` serializer, or a self-closing tag
+            is registered without an ``arg`` serializer, a self-closing tag
             is registered with a MANDATORY argument (a self-closing tag has no
-            span, so its bare form must always be the markup).
+            span, so its bare form must always be the markup), or an
+            attribute-form tag is registered as a span tag, with ``accepts_args``
+            (it has exactly ONE markup shape) or without an ``arg`` serializer.
     """
     if not _TAG_NAME_RE.fullmatch(name):
         raise ValueError(f"tag name {name!r} must be ASCII letters only")
+    if accepts_attributes and (not self_closing or accepts_args):
+        raise ValueError(
+            f"tag {name!r} accepts_attributes: the attribute list is its ONLY "
+            "markup shape, so it must be self_closing=True and accepts_args=False"
+        )
+    if accepts_attributes and arg is None:
+        raise ValueError(f"tag {name!r} accepts_attributes and needs an arg serializer")
     if self_closing and accepts_args and not args_optional:
         raise ValueError(
             f"tag {name!r} is self_closing: its bare form is the markup, so "
@@ -895,6 +1237,8 @@ def register_tag(
         args_optional=args_optional,
         arg=arg,
         self_closing=self_closing,
+        accepts_attributes=accepts_attributes,
+        slot_marker=slot_marker,
     )
 
 
@@ -1063,6 +1407,46 @@ register_tag(
 )
 
 
+# Registered LAST so every existing tag's serialization order stays
+# bit-identical. The inline-toolpath tag: the ONLY attribute-form tag, and a
+# self-closing one (one attribute list = one slot, ``self_closing`` semantics).
+# The payload is the canonical ``key=value`` string :meth:`ToolpathRef.to_arg`
+# writes, so ``apply``/``arg`` are exact inverses and the tag is idempotent --
+# re-applying the slot a style already carries is the identity (the
+# ``serialize_runs`` recovery contract), and nesting slots never compounds.
+def _apply_toolpath_tag(style: Style, arg: str) -> Style:
+    """Apply the ``<toolpath>`` tag: attach the parsed ref to the style.
+
+    Args:
+        style: The enclosing style (span tags ride it).
+        arg: The canonical attribute payload (see :meth:`ToolpathRef.from_arg`).
+
+    Returns:
+        ``style`` with :attr:`Style.toolpath` set -- unchanged when the style
+        already carries exactly this slot (idempotency).
+
+    Raises:
+        MarkupError: If the payload is malformed (see
+            :meth:`ToolpathRef.from_arg`).
+    """
+
+    ref = ToolpathRef.from_arg(arg)
+    if style.toolpath == ref:
+        return style
+    return replace(style, toolpath=ref)
+
+
+register_tag(
+    TOOLPATH_TAG,
+    _apply_toolpath_tag,
+    arg=lambda style: style.toolpath.to_arg() if style.toolpath is not None else "",
+    is_active=lambda style: style.toolpath is not None,
+    self_closing=True,
+    accepts_attributes=True,
+    slot_marker=TOOLPATH_MARKER,
+)
+
+
 @dataclass(frozen=True)
 class Run:
     """A contiguous span of plain text sharing one :class:`Style`.
@@ -1208,6 +1592,20 @@ class StyledText:
         the line-content reflow) keeps every run on its own layer.
         """
         return tuple(style.text_color for style in _per_char_styles(self))
+
+    @property
+    def toolpath_refs(self) -> Tuple[Optional[ToolpathRef], ...]:
+        """Per-character ``<toolpath>`` refs, aligned with :attr:`plain_text`.
+
+        ``None`` at every ordinary character; the slot's
+        :class:`ToolpathRef` at the marker character
+        (:data:`TOOLPATH_MARKER`) the tag emitted in its place. The
+        per-character sibling of :attr:`font_values` / :attr:`cutter_values`:
+        DERIVED from the runs, so a pre-pass that rewrites the line's text
+        (``with_markup``, the line-content reflow) keeps every slot on its own
+        ref -- never a stored positional array that goes stale when words move.
+        """
+        return tuple(style.toolpath for style in _per_char_styles(self))
 
     @property
     def cutter_buffer_values(self) -> Tuple[Optional[float], ...]:
@@ -1426,6 +1824,7 @@ def parse_markup(
     kern_pos: Optional[str] = None,
     kern_neg: Optional[str] = None,
     color_resolver: Optional[Callable[[str], str]] = None,
+    toolpath_resolver: Optional[Callable[[str], str]] = None,
 ) -> StyledText:
     """Parse one text line's raw text into styled runs.
 
@@ -1434,6 +1833,19 @@ def parse_markup(
     first right delimiter is a tag only when it matches a registered tag
     name (open) or ``/name`` (close); any other body -- and any left
     delimiter with no right delimiter after it -- is literal text.
+
+    One tag shape has no ``:args`` form: the **attribute list**
+    ``<toolpath="art/logo.plt" scale=0.5 rotation=90 translate_y=0.1>``
+    (``TagSpec.accepts_attributes``). Its body is a tag only when the name is a
+    registered attribute tag AND the whole body fullmatches the ``key=value``
+    grammar (pairs separated by whitespace; a value is double-quoted -- spaces
+    allowed -- single-quoted, or a bare token with no space, quote, ``<`` or
+    ``>``). The bare ``<toolpath>`` and the ``name:args`` form are literal text:
+    the attribute list is that tag's ONLY markup shape, so a malformed payload
+    can never silently engrave as literal text on a line that clearly meant a
+    slot -- it raises :class:`MarkupError` at parse time (fail-loud, like a bad
+    ``<scale:abc>``). Like the other value tags it is self-closing: the tag
+    marks ONE slot character (see :data:`TOOLPATH_MARKER`), never a span.
 
     After the tag scan, the manual-kern marker strings (``kern_pos`` /
     ``kern_neg``, the cascading ``kern_pos_string`` / ``kern_neg_string``
@@ -1471,7 +1883,19 @@ def parse_markup(
             the implicit ``none`` -- raises :class:`MarkupError` here
             (fail-loud, like an unclosed tag). A resolver's own
             :class:`ValueError` is wrapped. ``None`` (direct API / test
-            callers) keeps the raw argument verbatim.
+            ``None`` (direct API / test callers) keeps the raw argument verbatim.
+        toolpath_resolver: Optional ``(raw path -> canonical path)`` mapping
+            applied to every ``<toolpath>`` payload's path at parse time (the
+            ``<f:...>``/``<tc:...>`` resolver mirror). The pipeline injects the
+            job-spec-relative lookup
+            (:func:`plt_optimizer.generate.toolpath.resolve_toolpath_path`), so
+            the ref carries the file the pipeline will actually read, a missing
+            file is a :class:`MarkupError` naming the tag position (fail-loud),
+            and :func:`serialize_runs` re-emits the canonical path (the reflow
+            round-trip resolves a canonical path to identity). ``None`` (direct
+            API, the digest canonicalizer, the line-content reflow) keeps the
+            authored path verbatim -- the markup package stays free of pipeline
+            imports and of file-system access.
 
     Returns:
         The parsed :class:`StyledText`. A text with no parsed tag returns a
@@ -1523,6 +1947,10 @@ def parse_markup(
 
         close_match = _CLOSE_RE.fullmatch(body)
         open_match = _OPEN_RE.fullmatch(body)
+        # The attribute-form match (``name="value" key=value``); stays None for
+        # every ``name``/``name:args``/``/name`` body, so existing tags scan
+        # exactly as before.
+        attr_match: Optional[re.Match[str]] = None
         is_close = close_match is not None
         spec: Optional[TagSpec] = None
         if not is_close and open_match is not None:
@@ -1537,6 +1965,27 @@ def parse_markup(
                 # An ``args_optional`` tag (``<sup>``) keeps the bare form:
                 # ``apply`` receives ``""`` and derives its value.
                 spec = None
+            elif (
+                spec is not None
+                and spec.accepts_attributes
+                and (open_match.group(2) is None or not spec.args_optional)
+            ):
+                # An attribute-form tag (``toolpath``) is markup ONLY as an
+                # attribute list: the bare ``<toolpath>`` and ``<toolpath:x>``
+                # are not markup (``args_optional`` is False by registration,
+                # so both shapes land here). A body that merely starts with the
+                # name -- ``<toolpath=>``, ``<toolpath = "a">`` -- matches
+                # neither grammar and engraves literally like any non-tag body.
+                spec = None
+        if spec is None and not is_close and open_match is None:
+            # The attribute list: ``name="value" key=value ...``. Legal only for
+            # a registered attribute tag, so every existing tag's scanning is
+            # untouched (their bodies never reach this branch as a match).
+            attr_match = _ATTR_LIST_RE.fullmatch(body)
+            if attr_match is not None:
+                candidate = TAG_REGISTRY.get(attr_match.group("key"))
+                if candidate is not None and candidate.accepts_attributes:
+                    spec = candidate
 
         if spec is None and not is_close:
             # Not markup at all (unregistered name, non-tag body): the left
@@ -1603,8 +2052,17 @@ def parse_markup(
                 current = TAG_REGISTRY[open_name].apply(current, open_arg)
         else:
             assert spec is not None
-            assert open_match is not None
-            open_arg = open_match.group(2) or ""
+            # The argument is the ``name:args`` payload, or -- for an
+            # attribute-form tag -- the whole body (the attribute list, which
+            # fullmatched before this branch was reached).
+            if spec.accepts_attributes:
+                # An attribute spec is ONLY ever set from the fullmatch above, so
+                # the payload is the whole body (the attribute list). The
+                # assertion states that invariant for the type checker.
+                assert attr_match is not None
+                open_arg = body
+            else:
+                open_arg = open_match.group(2) if open_match is not None else ""
             if spec.name == _FONT_TAG and font_resolver is not None:
                 # Canonicalize at open time; the stack carries the canonical
                 # name, so every replay (crossing closes) reproduces it
@@ -1631,6 +2089,20 @@ def parse_markup(
                         f"Invalid tag {left}{body}{right} at position "
                         f"{open_at} in text {text!r}: {exc}"
                     ) from None
+            if spec.name == TOOLPATH_TAG and toolpath_resolver is not None:
+                # The <toolpath> mirror of the font/color resolvers: canonicalize
+                # the payload's PATH at parse time (validating the whole payload
+                # on the way) so the ref carries the file the pipeline will read,
+                # a missing file fails loud with the tag position, and
+                # serialize_runs re-emits the canonical path for the reflow.
+                try:
+                    ref = ToolpathRef.from_arg(open_arg)
+                    open_arg = replace(ref, path=toolpath_resolver(ref.path)).to_arg()
+                except (MarkupError, ValueError) as exc:
+                    raise MarkupError(
+                        f"Invalid tag {left}{body}{right} at position "
+                        f"{open_at} in text {text!r}: {exc}"
+                    ) from None
             if spec.self_closing:
                 # A self-closing tag has no span: it marks ONE character in
                 # place of its own text and never touches the stack (nothing
@@ -1641,12 +2113,17 @@ def parse_markup(
                 # the bare form passes "" and derives its default).
                 try:
                     marker_style = spec.apply(current, open_arg)
-                except MarkupError as exc:
+                except (MarkupError, ValueError) as exc:
                     raise MarkupError(
                         f"Invalid tag {left}{body}{right} at position "
                         f"{open_at} in text {text!r}: {exc}"
                     ) from None
-                runs.append(Run(SELF_CLOSING_MARKER, marker_style))
+                # A self-closing tag marks ONE character in place of its text.
+                # <space> marks a real space (a gap, a legal soft break); an
+                # inline <toolpath> marks TOOLPATH_MARKER, a NON-whitespace
+                # sentinel, so the composed walker kerns the slot as ink
+                # instead of treating it as a space advance.
+                runs.append(Run(spec.slot_marker, marker_style))
                 has_markup = True
                 cursor = close_at + len(right)
                 continue
@@ -1731,6 +2208,10 @@ def serialize_runs(
     for run in runs:
         if not run.text:
             continue
+        # Non-empty when a self-closing tag emitted this run's marker text
+        # itself (see the self-closing branch below) -- the run's own text is
+        # then suppressed.
+        slot_text = ""
         # Close tags (LIFO) whose style is not the target style. A
         # self-closing entry is NOT popped here: it has no close form, and the
         # marker run it was pushed for is always the run right below it on the
@@ -1754,16 +2235,30 @@ def serialize_runs(
             if spec.is_active(current):
                 continue  # Already active on the current stack.
             if spec.self_closing:
-                # A self-closing tag has no span to open: emit ONE bare
-                # ``<name>`` per marker character of this run, and suppress the
-                # marker text itself (``hello<space>world``, never
-                # ``hello<space> world``). Pushing the run's style on the stack
+                # A self-closing tag has no span to open: emit ONE tag per
+                # marker character of this run and suppress the marker text
+                # itself (``hello<space>world``, never ``hello<space> world``) --
+                # the tag IS the marker. An attribute-form tag (``toolpath``)
+                # emits its canonical payload and drops the slot character,
+                # which re-parses 1:1 from the tag (the parser re-inserts it), so
+                # the slot's position -- the 1:1 glyph-group mapping and every
+                # per-character array -- survives the round trip. Pushing the run's style on the stack
                 # keeps a later run of the same style from re-emitting the tag
                 # (the stack is emptied at the end of every call, so the
                 # per-call marker count is exact -- and a self-closing tag can
                 # only ever be active on a marker run: the parser emits the
-                # flag on nothing else).
-                out.append(f"{left}{spec.name}{right}" * len(run.text))
+                # flag on nothing else). An attribute-form tag spells its
+                # canonical payload (``<toolpath="a.plt" scale=0.5>``) so the
+                # slot's whole pose round-trips through the raw text.
+                if spec.accepts_attributes and spec.arg is not None:
+                    # The canonical payload already spells ``name=value`` pairs
+                    # (the tag's namesake attribute IS the path), so it emits
+                    # directly between the delimiters, followed by the slot
+                    # character: ``<toolpath="a.plt" scale=0.5>\x00``.
+                    out.append(f"{left}{spec.arg(run.style)}{right}" * len(run.text))
+                    slot_text = spec.slot_marker * len(run.text)
+                else:
+                    out.append(f"{left}{spec.name}{right}" * len(run.text))
                 open_tags.append(spec.name)
                 open_styles.append(run.style)
                 # The stack style is NOT mutated: a self-closing tag has no
@@ -1783,8 +2278,12 @@ def serialize_runs(
             marker = kern_pos if run.style.kern > 0 else kern_neg
             if marker:
                 out.append(marker * abs(run.style.kern))
-        if run.style.has_dynamic_space:
-            continue  # The marker space is spelled by <space> above.
+        if run.style.has_dynamic_space or slot_text:
+            continue  # The marker text was spelled by the self-closing tag above.
+        # A <toolpath> marker is NOT suppressed the way the <space> marker is:
+        # the slot character is what every per-character array (cutters, colors,
+        # the 1:1 glyph-group mapping) is aligned to, so it stays in the
+        # round-tripped text and re-parses to exactly one slot.
         out.append(run.text)
     while open_tags:
         top = open_tags.pop()

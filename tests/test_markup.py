@@ -672,6 +672,7 @@ class TestUnderlineRegistry:
             "tc",
             "cb",
             "space",
+            "toolpath",
         ]
 
 
@@ -777,6 +778,7 @@ class TestScaleRegistry:
             "tc",
             "cb",
             "space",
+            "toolpath",
         ]
         assert spec.apply(PLAIN, "0.5") == SCALED_HALF
         # Set-to-value: re-applying with the same argument is idempotent.
@@ -937,6 +939,7 @@ class TestSupSubRegistry:
             "tc",
             "cb",
             "space",
+            "toolpath",
         ]
         for name in ("sup", "sub"):
             spec = TAG_REGISTRY[name]
@@ -1246,6 +1249,7 @@ class TestStrikethroughRegistry:
             "tc",
             "cb",
             "space",
+            "toolpath",
         ]
 
     def test_nested_strike_serializes_flat(self) -> None:
@@ -1365,6 +1369,7 @@ class TestSmallCapsRegistry:
             "tc",
             "cb",
             "space",
+            "toolpath",
         ]
 
     def test_small_caps_and_scale_are_distinct_tags(self) -> None:
@@ -1562,7 +1567,7 @@ class TestCutterRegistry:
         assert spec.args_optional is False
         # The <oc> flag tag was registered after <c>, so <c> is no longer last.
         assert list(TAG_REGISTRY).index("c") == list(TAG_REGISTRY).index("f") + 1
-        assert list(TAG_REGISTRY)[-2] == "cb"
+        assert list(TAG_REGISTRY)[-3] == "cb"
         assert spec.apply(PLAIN, "0.06") == CUTTER
         # Set-to-value: re-applying with the same argument is idempotent.
         assert spec.apply(CUTTER, "0.06") == CUTTER
@@ -1602,6 +1607,7 @@ class TestCutterRegistry:
             "tc",
             "cb",
             "space",
+            "toolpath",
         ]
 
 
@@ -1711,7 +1717,7 @@ class TestOriginalCutterRegistry:
         assert spec.accepts_args is False
         assert spec.args_optional is False
         assert spec.arg is None
-        assert list(TAG_REGISTRY)[-5] == "oc"
+        assert list(TAG_REGISTRY)[-6] == "oc"
         assert list(TAG_REGISTRY).index("vc") == list(TAG_REGISTRY).index("oc") + 1
         assert spec.apply(PLAIN, "") == Style(original_cutter=True)
         # Set-to-True: re-applying is idempotent (nesting <oc> in <oc> is a no-op).
@@ -1822,7 +1828,7 @@ class TestVCenterRegistry:
         assert spec.accepts_args is False
         assert spec.args_optional is False
         assert spec.arg is None
-        assert list(TAG_REGISTRY)[-1] == "space"
+        assert list(TAG_REGISTRY)[-1] == "toolpath"
         assert list(TAG_REGISTRY).index("vc") == list(TAG_REGISTRY).index("oc") + 1
         assert spec.apply(PLAIN, "") == Style(v_center=True)
         # Set-to-True: re-applying is idempotent (nesting <vc> in <vc> is a no-op).
@@ -2069,7 +2075,7 @@ class TestTextColorRegistry:
         assert spec.args_optional is False
         assert spec.arg is not None
         assert list(TAG_REGISTRY).index("tc") == list(TAG_REGISTRY).index("vc") + 1
-        assert list(TAG_REGISTRY)[-1] == "space"
+        assert list(TAG_REGISTRY)[-1] == "toolpath"
 
     def test_apply_is_set_to_value_and_idempotent(self) -> None:
         """Applying the same color twice is the identity (the <f:...> rule)."""
@@ -2206,7 +2212,7 @@ class TestCutterBufferRegistry:
         assert spec.accepts_args is True
         assert spec.args_optional is False
         assert list(TAG_REGISTRY).index("cb") == list(TAG_REGISTRY).index("tc") + 1
-        assert list(TAG_REGISTRY)[-2] == "cb"
+        assert list(TAG_REGISTRY)[-3] == "cb"
         assert spec.apply(PLAIN, "0.015") == CUTTER_BUFFER
         # Set-to-value: re-applying with the same argument is idempotent.
         assert spec.apply(CUTTER_BUFFER, "0.015") == CUTTER_BUFFER
@@ -2358,8 +2364,8 @@ class TestSpaceRegistry:
 
     def test_space_is_registered_last(self) -> None:
         """The tag is registered after every shipped tag (serialization order)."""
-        assert list(TAG_REGISTRY)[-1] == "space"
-        assert list(TAG_REGISTRY)[-2] == "cb"
+        assert list(TAG_REGISTRY)[-1] == "toolpath"
+        assert list(TAG_REGISTRY)[-3] == "cb"
 
     def test_space_spec_is_self_closing_with_an_optional_argument(self) -> None:
         """`<space>` is the framework's first (and only) self-closing tag."""
