@@ -73,6 +73,17 @@
 
 ### Fixed
 
+* **generate / scripts:** `--jobset` is no longer required. A positional YAML whose
+  top-most key is `jobset` is auto-detected and batched, so
+  `plt-optimizer generate batch.yaml` is byte-identical to
+  `generate --jobset batch.yaml`, and `run_integration_test.py batch.yaml` - single
+  file, directory, or the default sweep - detects the batch the same way. Detection
+  is a read-only root-key probe (`generate/jobset.py::is_jobset_file`: YAML mapping,
+  first key), so a job spec takes exactly the path it took before and a malformed
+  YAML stays invisible to classification (listing and the `"jobset:"` remediation
+  hint are unchanged - the loaders own those errors). `--jobset` stays as the
+  explicit alias - now hidden from `--help` - and still takes a directory of sets.
+
 * **generate:** the travel-split suite is green, and `measure_label_travel`'s `per_design` rows are
   the DESIGN grain they were documented as. `per_design` returned the per-placed-copy rows, so a
   consumer that keyed them by `spec_id` - three copies of one design share a content-addressed id -

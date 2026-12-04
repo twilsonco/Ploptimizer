@@ -171,8 +171,9 @@ Cutter sizes come from `tools.json` (`--tools` to point elsewhere) and job-spec 
 ### `generate --jobset` — batch several job specs onto shared plates
 
 ```bash
-plt-optimizer generate --jobset batch.yaml              # no positional spec
-plt-optimizer generate --jobset batch.yaml -o out/ --no-plots
+plt-optimizer generate batch.yaml               # jobset: root auto-detected
+plt-optimizer generate --jobset batch.yaml      # identical, explicit alias
+plt-optimizer generate batch.yaml -o out/ --no-plots
 ```
 
 Jobs arrive in batches, and packing each job on its own wastes the gaps between

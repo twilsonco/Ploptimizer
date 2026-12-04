@@ -61,18 +61,19 @@ python scripts/run_integration_test.py tests_deps
 ### Jobset Mode (`--jobset`)
 
 A `jobset:` YAML (a batch of job files packed onto shared plates) runs the same
-harness in batch mode:
+harness in batch mode - the `jobset:` root element is auto-detected, so no flag
+is required (`--jobset` remains the explicit batch-mode alias):
 
 ```bash
-python scripts/run_integration_test.py --jobset "examples/job_specs/job_sets/jobset example.yaml"
-python scripts/run_integration_test.py --jobset examples/job_specs/job_sets  # every set in the directory
-python scripts/run_integration_test.py --jobset                              # defaults to that directory
+python scripts/run_integration_test.py "examples/job_specs/job_sets/jobset example.yaml"
+python scripts/run_integration_test.py examples/job_specs/job_sets  # a mixed directory of specs and sets
+python scripts/run_integration_test.py --jobset                     # sets only, defaults to that directory
 ```
 
-Directory mode recognises a set by its `jobset:` root, so `--jobset <dir>`
-sweeps the sets in a folder and skips the plain job specs beside it. A set
-passed **without** the flag is refused with the exact command to run - the
-single-job path cannot resolve a `jobset:` root. Batch mode adds three phases
+Directory mode recognises a set by its `jobset:` root: a plain directory sweep
+classifies every YAML (sets batch, job specs run one at a time), and
+`--jobset <dir>` sweeps only the sets in a folder, skipping the plain job specs
+beside them. Batch mode adds three phases
 around the ones documented below
 (see [Jobset Phase Sequence](#jobset-phase-sequence--2j--2j-b--5j)): the
 cross-job gate with per-member preparation, the pool packing that names which

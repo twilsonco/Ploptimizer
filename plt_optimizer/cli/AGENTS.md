@@ -141,8 +141,11 @@ Implementation: [`../generate/generation_report.py`](../generate/generation_repo
 retuning), and the CLI's own `run()`.
 
 ### `generate --jobset <batch.yaml>`
-The batch form of the same command: `--jobset` is a mutually exclusive
-alternative to the positional spec (one of the two is required), so
+The batch form of the same command. A positional YAML whose root element is
+`jobset` is auto-detected (the `generate/jobset.py::is_jobset_file` root-key
+probe) and batched - `generate batch.yaml` is byte-identical to
+`generate --jobset batch.yaml`, the flag staying as the explicit alias
+(mutually exclusive with a positional spec, one of the two required) - so
 `plt-optimizer generate --jobset batch.yaml [-o OUT] [--no-plots] …` takes every
 other `generate` flag. All members are prepared through the single-job path
 (`generate/job_prep.py`), packed as one pool, and exported as one run; the
