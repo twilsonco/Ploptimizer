@@ -28,6 +28,8 @@ keep:
 | `plt_font_demo_job.yaml` | `test_plt_font_renderer.py` (font cascade + arc-native AA regression) |
 | `1-inch-square.plt` | `test_identity.py`, `test_benchmark.py` |
 | `toolpath_logo.plt` | `test_toolpath.py`, `test_toolpath_resolution.py`, `test_toolpath_render.py` (imported `toolpath` item: device scale, Y-mirror, scale/rotation, arc preservation) |
+| `5-sided-star.plt` | `test_toolpath.py`, `test_inline_toolpath_*.py`, `test_phase3_export.py` (inline `<toolpath=...>` slot: 0.26622 x 0.25319 in at scale 1.0, 1 stroke, no `AA` arcs). ADDITIVE copy of `examples/5-sided-star.plt`, byte-identical (`cmp` clean) — the frozen rule applies to it exactly as to every file here |
+| `inline_toolpath_job.yaml` (+ `inline_toolpath_outline_job.yaml`, `inline_toolpath_overflow_job.yaml`) | `test_phase3_export.py::TestInlineToolpathDemoExample`, `test_inline_toolpath_fit.py` (inline slot between words at scale 1.0, a `translate_y`-shifted slot, `rotation=90` footprint swap, a scaled slot, a `<b>`/`<scale>`/`<tc:b>` line, arc survival on `toolpath_logo.plt`, the no-slot CONTROL twin, and the outline/overflow policy cases) |
 | `test_rect_grid13sheet0.plt` | `test_identity.py` |
 | `1x3 half inch letters holes1.plt` | `test_identity.py` |
 | `SFA3X611sheet1.plt` | `test_profiler.py` (best-fit-arc circle classification) |
