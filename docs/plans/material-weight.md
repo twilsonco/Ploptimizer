@@ -18,6 +18,19 @@ way it does:
   label number — what a run's engraving weighs in material. Sheet weight is one
   multiplication from the `usage.material` rows (which carry the sheet area),
   so the plate number is not reported.
+  - **SUPERSEDED 2026-12-04 by `docs/plans/usage-material-multiplate.md` §4.3.**
+    "One multiplication from the `usage.material` rows" was true of a
+    single-plate job: those rows summed UNIQUE sheet sizes, so for a multi-plate
+    job the rows do not carry the sheet area the job consumes (four 12×12
+    plates with 1.52 in clearance = 4 × 182.79 sq in of stock, not 182.79), and
+    a job-level sheet number formed from them is the negative-`waste`
+    arithmetic this plan exists to kill. `usage.weight` now reports the sheets
+    too — `sheet_lb` / `sheet_oz` per plate and in `total`, each plate's sheet
+    area (clearance included) × that plate's density — and `summary.txt` prints
+    "Label weight: ... (sheets cut: ...)". The label number is unchanged and
+    still the cost-of-goods figure; the sheet number is the stock figure. The
+    opt-in rules are unchanged: a plate whose material has no density reports
+    `sheet_lb: null` (never a guess) and the job stays `available: false`.
 - **Four grains** — job total, per label spec, per plate, per material —
   because that is exactly what `usage.distance` and `usage.time` already
   provide, and a new block that breaks at a lower grain than its neighbours is

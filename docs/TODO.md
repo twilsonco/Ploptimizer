@@ -1,10 +1,10 @@
 # TODO List
 
-- [ ] Fix `usage.material`: `waste_sq_in` is negative on every multi-plate job
-  - Found while measuring the `usage.layout` fingerprints on `examples/job_specs/2026-09-28 adk.yaml` (4 plates, 12x12): `sheet_sq_in` = **182.86**, `used_sq_in` = **572.57**, `waste_sq_in` = **−389.71**, `utilization_pct` = 313.22%.
-  - Cause: `sheet_sq_in` is summed over UNIQUE sheet sizes (one 12×12 entry) while `used_sq_in` is summed PER PLATE (4 plates' ink). The two sides of a subtraction are counted on different denominators, so `waste` and `utilization` are meaningless as soon as a job packs more than one plate of a size.
-  - Fix: `sheet_sq_in` must multiply each sheet size by the number of plates cut from it. Audit `material.by_material` for the same asymmetry, and check what `usage.material` prints in `summary.txt` for a multi-plate job (the shop reads utilization as a stock-usage number).
-  - Not touched by the 2026-12-02 fingerprint work, which reads none of these fields.
+- [x] Fix `usage.material`: `waste_sq_in` is negative on every multi-plate job → DONE (2026-12-04; see `docs/DONE.md` "The multi-plate stock numbers cannot be misread any more" and `docs/plans/usage-material-multiplate.md`)
+  - The diagnosis was right; the field names were not. `waste_sq_in` / `utilization_pct` are the design doc's names (`docs/generate-command-master-spec.md:2024-2026`, `usage_report.material.*`) and were never implemented - the live report carries plate-scoped `coverage_pct` / `empty_sq_in`, which are clamped and never negative.
+  - Measured on this job: one 12x12 plate with the shop's 1.52 in left/top clearance spans **182.79** sq in (`(12+1.52)²` - the item's 182.86 is a 12.11 in sheet) while the job's labels ink **572.57** sq in over 4 plates, so `182.86 - 572.57 = -389.71` / `313.22 %` is exactly a unique-size sheet total minus a per-plate ink sum.
+  - The live defect is worse than a negative number: it is **silent**. `coverage_pct` is `min(1.0, used/sheet)`, so a plate tiled 3.13x fuller than its sheet reads "100.0 % used, 0 empty" with no warning - for a shop that reads that line as stock usage, a plate whose art runs off the stock looks like a perfect plate.
+  - Shipped: `usage.material.total` / `by_material` report the stock additively (`sq_in` = every sheet the scope cuts, `sheet_sq_in` = ONE sheet beside `sheet_dims` / `plates`, `usable_sq_in`, `clearance_sq_in`, `coverage_pct`, `usable_coverage_pct`), `usage.layout.by_plate` labels each row's sheet (`sheet_span`, `sheet_usable`, `clearance_in`, `sheet_source`) and reports `overflow_sq_in` with one WARNING per over-full plate, `usage.weight` weighs the sheets (`sheet_lb` / `sheet_oz`), and `summary.txt` says "sheets cut / inked / bought around". Pinned by `tests/test_usage_stats.py::TestMultiplateStockRegression`.
 
 - [ ] Add relief engraving support
   - A ground truth example has been created with EngraveLab and provided:
