@@ -126,6 +126,13 @@ _ALLOWLIST: tuple[Allowed, ...] = (
         "examples engrave tags literally",
         'English prose ("shop examples engrave tags literally"), not a path.',
     ),
+    Allowed(
+        "tests/test_usage_stats.py",
+        "Measured on ``examples/job_specs/2026-09-28",
+        "Docstring prose naming the production sample a regression was measured "
+        "on before it was pinned; the test builds every input in code and reads "
+        "no file under examples/.",
+    ),
     # --- The rule and its gate. ---
     Allowed(
         "tests/test_no_examples_fixtures.py",
