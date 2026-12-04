@@ -6499,14 +6499,65 @@ class InlineBand(NamedTuple):
     translate_y: float
 
 
+def inline_slot_geometries(line: ResolvedTextLine, context: str = "") -> List[ToolpathGeometry]:
+    """Return one :class:`ToolpathGeometry` per inline slot of a line, in text order.
+
+    This is the loading entry point for an inline ``<toolpath>`` slot: geometry
+    comes from the module cache with the slot's own pose, so a line (or a job)
+    that repeats a file and a pose parses it once. A slot whose file vanished
+    between resolve and render raises
+    :class:`~plt_optimizer.generate.toolpath.ToolpathFitError` naming the slot
+    position -- the same fail-loud contract a whole-line item has at the gate.
+
+    Args:
+        line: The resolved line (its :attr:`ResolvedTextLine.per_char_toolpaths`
+            carries the slots; a line with none costs nothing here).
+        context: Where the line sits, for the error message -- a renderer passes
+            ``"{label.id} line {index}"``; a bare caller leaves it empty.
+
+    Returns:
+        One geometry per slot, in text order; empty for a line without slots.
+        Each carries its file's rapid-travel ``optimization`` stats.
+
+    Raises:
+        ToolpathFitError: A slot's file cannot be loaded.
+    """
+
+    where = f"Label {context}: " if context else ""
+    geometries: List[ToolpathGeometry] = []
+    for index, ref in enumerate(line.per_char_toolpaths):
+        if ref is None:
+            continue
+        try:
+            # An inline slot's x is owned by the text cursor: translate_x=0.0,
+            # and the ref carries no such key at all.
+            geometries.append(
+                load_toolpath_geometry(
+                    ref.path,
+                    scale=ref.scale,
+                    rotation_degrees=ref.rotation_degrees,
+                    translate_x=0.0,
+                    translate_y=ref.translate_y,
+                    base_dir=(
+                        Path(line.toolpath_base_dir) if line.toolpath_base_dir is not None else None
+                    ),
+                    label_id=context,
+                    index=index,
+                )
+            )
+        except ToolpathError as exc:
+            raise ToolpathFitError(
+                f"{where}inline toolpath slot {index} ({ref.path!r}) cannot be loaded: {exc}"
+            ) from exc
+    return geometries
+
+
 def inline_slot_bands(line: ResolvedTextLine, context: str = "") -> List[InlineBand]:
     """Return one :class:`InlineBand` per inline slot of a line, in text order.
 
-    Geometry is loaded through the module cache with the slot's own pose, so a
-    line (or a job) that repeats a file and a pose parses it once. A slot whose
-    file vanished between resolve and render raises
-    :class:`~plt_optimizer.generate.toolpath.ToolpathFitError` naming the slot
-    position -- the same fail-loud contract a whole-line item has at the gate.
+    The bands come from :func:`inline_slot_geometries`, so a caller that wants a
+    slot's optimization stats and a caller that wants its ink box load the same
+    cached geometry.
 
     Args:
         line: The resolved line (its :attr:`ResolvedTextLine.per_char_toolpaths`
@@ -6521,41 +6572,17 @@ def inline_slot_bands(line: ResolvedTextLine, context: str = "") -> List[InlineB
         ToolpathFitError: A slot's file cannot be loaded.
     """
 
-    where = f"Label {context}: " if context else ""
-    bands: List[InlineBand] = []
-    for index, ref in enumerate(line.per_char_toolpaths):
-        if ref is None:
-            continue
-        try:
-            # An inline slot's x is owned by the text cursor: translate_x=0.0,
-            # and the ref carries no such key at all.
-            geometry = load_toolpath_geometry(
-                ref.path,
-                scale=ref.scale,
-                rotation_degrees=ref.rotation_degrees,
-                translate_x=0.0,
-                translate_y=ref.translate_y,
-                base_dir=(
-                    Path(line.toolpath_base_dir) if line.toolpath_base_dir is not None else None
-                ),
-                label_id=context,
-                index=index,
-            )
-        except ToolpathError as exc:
-            raise ToolpathFitError(
-                f"{where}inline toolpath slot {index} ({ref.path!r}) cannot be loaded: {exc}"
-            ) from exc
-        bands.append(
-            InlineBand(
-                source=geometry.source,
-                width_inches=geometry.width_inches,
-                height_inches=geometry.height_inches,
-                rise_inches=max(0.0, geometry.height_inches - geometry.translate_y),
-                hang_inches=max(0.0, geometry.height_inches + geometry.translate_y),
-                translate_y=geometry.translate_y,
-            )
+    return [
+        InlineBand(
+            source=geometry.source,
+            width_inches=geometry.width_inches,
+            height_inches=geometry.height_inches,
+            rise_inches=max(0.0, geometry.height_inches - geometry.translate_y),
+            hang_inches=max(0.0, geometry.height_inches + geometry.translate_y),
+            translate_y=geometry.translate_y,
         )
-    return bands
+        for geometry in inline_slot_geometries(line, context)
+    ]
 
 
 def inline_ink_deltas(line: ResolvedTextLine, context: str = "") -> tuple[float, float]:
@@ -7646,10 +7673,22 @@ def _resolve_label(
         hole_margin=label_hole_margin,
         holes=resolved_holes,
         content=resolved_content,
-        toolpath_optimizations=tuple(
-            geometry.optimization
-            for _, geometry in toolpath_items
-            if geometry.optimization is not None
+        toolpath_optimizations=(
+            # Content items first (line order), then every inline slot (line
+            # order, then text order): each engraving pays its own rapid travel,
+            # so two slots of one file and pose report twice.
+            *(
+                geometry.optimization
+                for _, geometry in toolpath_items
+                if geometry.optimization is not None
+            ),
+            *(
+                geometry.optimization
+                for index, line in enumerate(resolved_content)
+                if line.has_inline_toolpath
+                for geometry in inline_slot_geometries(line, f"{label_id} line {index}")
+                if geometry.optimization is not None
+            ),
         ),
         min_hole_margin=label_min_hole_margin,
         min_line_spacing=label_min_line_spacing,

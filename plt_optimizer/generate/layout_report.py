@@ -73,6 +73,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from pathlib import PurePath
 from typing import TYPE_CHECKING, Mapping, Optional, Sequence
 
 from plt_optimizer.generate.resolution import hole_engraved_radius
@@ -168,6 +169,11 @@ class LineFinding:
             [minimum, maximum] and normalised across the line's marked gaps),
             invisible in the YAML exactly like the list marker. ``None`` when
             the line has no ``<space>`` marker.
+        inline_slots: The per-slot ``(file, width_in, height_in, scale,
+            rotation_deg, translate_y_in)`` tuples for a line carrying inline
+            ``<toolpath>`` slots -- the engraved footprint after scale/rotation
+            in inches and the pose that produced it, one entry per slot in text
+            order. The tag itself never appears as text.
         edge_margin: The ``(anchored side, inches)`` pair for a line whose
             anchored margin collision avoidance increased to slide it off a
             drill hole (``("left", 0.35)`` = the line's left edge moved
@@ -195,6 +201,7 @@ class LineFinding:
     text_color_runs: Optional[tuple[int, tuple[str, ...]]] = None
     list_marker: Optional[tuple[str, float]] = None
     dynamic_space: Optional[tuple[int, float, float]] = None
+    inline_slots: Optional[tuple[tuple[str, float, float, float, float, float], ...]] = None
     edge_margin: Optional[tuple[str, float]] = None
     align_switched: bool = False
 
@@ -226,11 +233,48 @@ class LineFinding:
                     self.text_color_runs,
                     self.list_marker,
                     self.dynamic_space,
+                    self.inline_slots,
                     self.edge_margin,
                 )
             )
             or self.align_switched
         )
+
+
+def _inline_slot_info(
+    line: ResolvedTextLine,
+) -> tuple[tuple[str, float, float, float, float, float], ...]:
+    """Return the ``(file, width, height, scale, rotation, translate_y)`` a line's slots engrave.
+
+    An inline ``<toolpath>`` slot is invisible in the YAML's rendered view (it
+    rides the markup, and the text flow shows a friendly name), so the report
+    names the art, its rotated footprint in inches, and the pose that produced
+    it -- the numbers an operator proofs a plate with.
+
+    Args:
+        line: The resolved line.
+
+    Returns:
+        One tuple per slot in text order; empty for a line without slots.
+    """
+
+    from plt_optimizer.generate.resolution import inline_slot_bands
+
+    refs = line.inline_toolpath_refs
+    info: list[tuple[str, float, float, float, float, float]] = []
+    for index, band in enumerate(inline_slot_bands(line)):
+        ref = refs[index] if index < len(refs) else None
+        info.append(
+            (
+                PurePath(band.source).name,
+                band.width_inches,
+                band.height_inches,
+                float(getattr(ref, "scale", 1.0)),
+                float(getattr(ref, "rotation_degrees", 0.0)),
+                band.translate_y,
+            )
+        )
+    return tuple(info)
 
 
 def _dynamic_space_info(
@@ -497,6 +541,7 @@ def collect_line_findings(
         | {index for index, line in enumerate(content) if line.has_v_center}
         | {index for index, line in enumerate(content) if line.has_color_runs}
         | {index for index, line in enumerate(content) if line.marker_text}
+        | {index for index, line in enumerate(content) if line.has_inline_toolpath}
         | {index for index, line in enumerate(content) if _dynamic_space_info(line, 0.0, 0.0)}
     ):
         if line_index >= len(content):  # pragma: no cover - defensive
@@ -547,6 +592,9 @@ def collect_line_findings(
                 rendered.space_slack_by_line.get(line_index, 0.0),
                 rendered.space_gap_by_line.get(line_index, 0.0),
             )
+        inline_slots: tuple[tuple[str, float, float, float, float, float], ...] | None = None
+        if line.has_inline_toolpath:
+            inline_slots = _inline_slot_info(line)
         edge_shift = edge_margins.get(line_index)
         edge_margin = (line.text_h_alignment, edge_shift) if edge_shift else None
         finding = LineFinding(
@@ -568,6 +616,7 @@ def collect_line_findings(
             text_color_runs=text_color_runs,
             list_marker=list_marker,
             dynamic_space=dynamic_space,
+            inline_slots=inline_slots,
             edge_margin=edge_margin,
             align_switched=line_index in switched,
         )
@@ -799,6 +848,18 @@ def _label_lines(
                     f"dynamic space {slots} slot(s) x {width:.3f}in "
                     f"(gap {gap:.3f}in)"
                 )
+            inline_slots = entry.inline_slots
+            if inline_slots:
+                # The art a slot engraves is invisible in the YAML text (the
+                # flow shows a friendly name), so name each file with its
+                # rotated footprint and the pose that produced it.
+                for slot_file, slot_w, slot_h, slot_scale, slot_rot, slot_dy in inline_slots:
+                    lines.append(
+                        f"    Line {line_index}: {line_display_text(line)!r} inline toolpath "
+                        f"{slot_file} {slot_w:.3f} x {slot_h:.3f}in "
+                        f"(scale {slot_scale:g}, rotation {slot_rot:g}deg, "
+                        f"translate_y {slot_dy:+.3f}in)"
+                    )
             edge_margin = entry.edge_margin
             if edge_margin is not None:
                 side, shift = edge_margin
