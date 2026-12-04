@@ -1,10 +1,12 @@
 {
   "autoSelectSingleGoal": true,
   "oracle": {
-    "provider": "localllm-omlx-alchemy-studio",
-    "model": "GLM-5.3-Flash-oQ8e-mtp",
+    "provider": "localllm-omlx-512",
+    "model": "GLM-5.3-Flash-oQ4h-mtp",
     "enabled": true,
     "projectResources": true
   },
-  "auditorProjectResources": true
+  "auditorProjectResources": true,
+  "provider": "localllm-omlx-512",
+  "model": "GLM-5.3-Flash-oQ4h-mtp"
 }
