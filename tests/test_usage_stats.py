@@ -779,6 +779,13 @@ class TestMaterialUsage:
                 "plates": 1,
                 "sq_in": pytest.approx(96.0),
                 "sq_ft": pytest.approx(96.0 / 144.0),
+                "sheet_sq_in": pytest.approx(96.0),
+                "sheet_dims": "1x 12x8 in",
+                "usable_sq_in": pytest.approx(96.0),
+                "clearance_sq_in": pytest.approx(0.0),
+                "clearance_pct": pytest.approx(0.0),
+                "coverage_pct": pytest.approx(0.0),
+                "usable_coverage_pct": pytest.approx(0.0),
             },
             "by_material": [
                 {
@@ -787,6 +794,13 @@ class TestMaterialUsage:
                     "plates": 1,
                     "sq_in": pytest.approx(96.0),
                     "sq_ft": pytest.approx(96.0 / 144.0),
+                    "sheet_sq_in": pytest.approx(96.0),
+                    "sheet_dims": "1x 12x8 in",
+                    "usable_sq_in": pytest.approx(96.0),
+                    "clearance_sq_in": pytest.approx(0.0),
+                    "clearance_pct": pytest.approx(0.0),
+                    "coverage_pct": pytest.approx(0.0),
+                    "usable_coverage_pct": pytest.approx(0.0),
                     "label_instances": 0,
                     "label_bbox_sq_in": pytest.approx(0.0),
                     "label_bbox_sq_ft": pytest.approx(0.0),
@@ -797,7 +811,143 @@ class TestMaterialUsage:
         }
 
     def test_empty_job_is_all_zero(self) -> None:
-        assert stats_for()["material"]["total"] == {"plates": 0, "sq_in": 0.0, "sq_ft": 0.0}
+        assert stats_for()["material"]["total"] == {
+            "plates": 0,
+            "sq_in": 0.0,
+            "sq_ft": 0.0,
+            # No plates, so no sheet size to name (null, not 0 - a zero-size
+            # sheet would read as a real 0x0 stock).
+            "sheet_sq_in": None,
+            "sheet_dims": None,
+            "usable_sq_in": 0.0,
+            "clearance_sq_in": 0.0,
+            "clearance_pct": 0.0,
+            "coverage_pct": 0.0,
+            "usable_coverage_pct": None,
+        }
+
+    def test_sheet_terms_decompose_a_multiplate_job(self) -> None:
+        """Four 12x12 plates + 1.52 clearance: per-sheet area next to the plate count.
+
+        The misreading `docs/TODO.md` recorded: one sheet (13.52 x 13.52 =
+        182.7904 in2) subtracted from a JOB's ink (572.57 in2) gives -389.71 in2
+        of "waste" and 313.22 % "utilization". With the terms below the reader
+        never has to guess a grain: total.sq_in is exactly 4 x sheet_sq_in.
+        """
+        spec = label("a", width=6.0, height=4.0)
+        plates = [
+            plate(
+                plate_id=f"p{number}",
+                width=12.0,
+                height=12.0,
+                left_clearance=1.52,
+                top_clearance=1.52,
+                material="kw",
+                labels=[placement(spec, x=0.0, y=4.0), placement(spec, x=6.0, y=4.0)],
+            )
+            for number in range(1, 5)
+        ]
+        material = stats_for(
+            resolved_labels=[spec],
+            packed_plates=plates,
+            material_by_plate=dict.fromkeys(range(1, 5), "kw"),
+        )["material"]
+
+        sheet = 13.52 * 13.52
+        total = material["total"]
+        assert total["plates"] == 4
+        assert total["sheet_sq_in"] == pytest.approx(sheet)
+        assert total["sheet_dims"] == "4x 13.52x13.52 in"
+        assert total["sq_in"] == pytest.approx(4 * sheet)
+        assert total["sq_in"] == pytest.approx(total["plates"] * total["sheet_sq_in"])
+        assert total["usable_sq_in"] == pytest.approx(4 * 144.0)
+        assert total["clearance_sq_in"] == pytest.approx(4 * (sheet - 144.0))
+        # Additive: the three terms add back up to the sheet total exactly.
+        assert total["sq_in"] == pytest.approx(total["usable_sq_in"] + total["clearance_sq_in"])
+        # 8 reserved boxes of 24 in2 over 4 sheets.
+        assert total["coverage_pct"] == pytest.approx(8 * 24.0 / (4 * sheet) * 100.0, abs=1e-4)
+        assert total["usable_coverage_pct"] == pytest.approx(8 * 24.0 / (4 * 144.0) * 100.0)
+        assert total["clearance_pct"] == pytest.approx((sheet - 144.0) / sheet * 100.0, abs=1e-4)
+
+        row = material["by_material"][0]
+        assert row["plates"] == 4
+        assert row["sheet_sq_in"] == pytest.approx(sheet)
+        assert row["sheet_dims"] == "4x 13.52x13.52 in"
+        assert row["usable_sq_in"] == pytest.approx(576.0)
+
+    def test_material_coverage_is_the_layout_coverage(self) -> None:
+        """One coverage number in the report: material.total == layout.total."""
+        spec = label("a", width=6.0, height=4.0)
+        plates = [
+            plate(
+                plate_id=f"p{number}",
+                width=12.0,
+                height=12.0,
+                left_clearance=1.52,
+                top_clearance=1.52,
+                material="kw",
+                labels=[placement(spec, x=0.0, y=4.0), placement(spec, x=6.0, y=4.0)],
+            )
+            for number in range(1, 5)
+        ]
+        usage = stats_for(
+            resolved_labels=[spec],
+            packed_plates=plates,
+            material_by_plate=dict.fromkeys(range(1, 5), "kw"),
+        )
+        assert (
+            usage["material"]["total"]["coverage_pct"] == usage["layout"]["total"]["coverage_pct"]
+        )
+
+    def test_mixed_sheet_sizes_report_no_single_sheet(self) -> None:
+        """A job cut from two sizes names no sheet: null, never an average."""
+        material = stats_for(
+            packed_plates=[
+                plate(width=12.0, height=12.0, material="kw"),
+                plate(plate_id="p2", width=24.0, height=16.0, material="kw"),
+            ],
+            material_by_plate={1: "kw", 2: "kw"},
+        )["material"]
+        total = material["total"]
+        assert total["plates"] == 2
+        assert total["sheet_sq_in"] is None
+        assert total["sheet_dims"] is None
+        assert total["sq_in"] == pytest.approx(144.0 + 384.0)
+        assert total["usable_sq_in"] == pytest.approx(144.0 + 384.0)
+
+    def test_zero_clearance_leaves_no_clearance_term(self) -> None:
+        """No clearance: the sheet IS the usable box, and the coverage terms agree."""
+        spec = label("a", width=6.0, height=4.0)
+        material = stats_for(
+            resolved_labels=[spec],
+            packed_plates=[
+                plate(width=12.0, height=8.0, material="uv", labels=[placement(spec, x=0.0, y=4.0)])
+            ],
+        )["material"]
+        total = material["total"]
+        assert total["sheet_sq_in"] == pytest.approx(96.0)
+        assert total["clearance_sq_in"] == pytest.approx(0.0)
+        assert total["clearance_pct"] == pytest.approx(0.0)
+        assert total["coverage_pct"] == pytest.approx(total["usable_coverage_pct"])
+
+    def test_zero_size_plate_reports_no_usable_coverage(self) -> None:
+        """A zero-size plate has no usable box: null coverage, never a division."""
+        material = stats_for(packed_plates=[plate(width=0.0, height=0.0, material="uv")])[
+            "material"
+        ]
+        assert material["total"]["usable_sq_in"] == pytest.approx(0.0)
+        assert material["total"]["usable_coverage_pct"] is None
+        assert material["total"]["coverage_pct"] == pytest.approx(0.0)
+
+    def test_overfull_plate_caps_sheet_coverage_at_100(self) -> None:
+        """An over-full plate caps the sheet coverage; the usable ratio stays honest."""
+        spec = label("big", width=10.0, height=10.0)
+        packed = plate(
+            width=4.0, height=4.0, material="uv", labels=[placement(spec, x=0.0, y=10.0)]
+        )
+        total = stats_for(resolved_labels=[spec], packed_plates=[packed])["material"]["total"]
+        assert total["coverage_pct"] == pytest.approx(100.0)
+        assert total["usable_coverage_pct"] == pytest.approx(100.0 / 16.0 * 100.0)
 
 
 # ==============================================================================

@@ -21,7 +21,13 @@ Metric sources
   clearances, i.e. the sheet the shop cuts, grouped by the plate's stock
   material. The labels' nominal (spec ``width x height``) area is reported
   alongside; the gap between the two is the packer's waste, and for round
-  labels the corners the packer cannot use.
+  labels the corners the packer cannot use. Every ``total`` / ``by_material``
+  row also carries the **sheet decomposition** (:func:`_sheet_terms`:
+  ``sheet_sq_in`` / ``sheet_dims`` for the one sheet size, ``usable_sq_in``,
+  ``clearance_sq_in`` / ``clearance_pct``, ``coverage_pct``,
+  ``usable_coverage_pct``) next to its ``plates`` count, so a per-sheet area can
+  never be read as a job total (see the multi-plate note on
+  :func:`_material_usage`).
 * **Weight is estimated, not measured**: each label instance's nominal area
   times the ``material_weight_per_square_inch`` (lb/in\u00b2) of the plate it sits
   on, so it answers "what do the labels I just engraved weigh". The density is
@@ -1390,6 +1396,102 @@ def _holes_usage(resolved_labels: Sequence[ResolvedLabel]) -> Dict[str, Any]:
     }
 
 
+# --------------------------------------------------------------------------
+# Sheet geometry - ONE definition of "the sheet the shop buys"
+# --------------------------------------------------------------------------
+
+
+def _plate_sheet_size(plate: Any) -> Tuple[float, float, float, float]:
+    """Return one packed plate's sheet span and usable box, in inches.
+
+    The **sheet** is the material the shop cuts and pays for: the usable plate
+    plus its left/top clearance strips,
+    ``(left_clearance + width) x (top_clearance + height)``. The **usable box**
+    is ``width x height``, the area the packer may place labels on -
+    ``right_clearance`` / ``bottom_clearance`` are already part of it (see
+    :class:`plt_optimizer.generate.packing.layout.PackedPlate`).
+    :func:`_material_usage`, :func:`_layout_usage` and
+    ``scripts/packing_benchmark.measure_plate`` all charge this one span, so the
+    report, the layout block and the harness can never disagree about what a
+    sheet is.
+
+    Args:
+        plate: The packed plate.
+
+    Returns:
+        ``(span_w, span_h, usable_w, usable_h)`` in inches.
+    """
+    usable_w = float(plate.width)
+    usable_h = float(plate.height)
+    return (
+        float(plate.left_clearance) + usable_w,
+        float(plate.top_clearance) + usable_h,
+        usable_w,
+        usable_h,
+    )
+
+
+def _sheet_terms(
+    plates: int,
+    sizes: Sequence[Tuple[float, float]],
+    sheet_sq_in: float,
+    usable_sq_in: float,
+    clearance_sq_in: float,
+    label_bbox_sq_in: float,
+) -> Dict[str, Any]:
+    """Decompose a sheet-area total into the terms a shop can read safely.
+
+    Every sheet figure in the report is a SUM OVER PLATES, which is exactly the
+    grain that gets misread as "one sheet" (a 4-plate job's 4 x 182.79 in2 read
+    as a single 12 x 12 sheet makes "waste" negative and "utilization" 300 %).
+    These terms are the additive decomposition of ``sq_in``, sitting next to the
+    ``plates`` count they belong to:
+
+    ``sheet_sq_in`` / ``sheet_dims``
+        One sheet's area and its dimensions ``"<plates>x <w>x<h> in"``, reported
+        only when every plate in the bucket is cut from one size (else ``null``:
+        a mixed job has no single sheet to name).
+    ``usable_sq_in`` / ``clearance_sq_in`` / ``clearance_pct``
+        The engraveable box and the clearance strips the sheet is bought with.
+    ``coverage_pct``
+        Engraved box area over the sheet, the same ratio (and the same 100 %
+        cap) as ``usage.layout``'s, so the shop sees ONE coverage number.
+    ``usable_coverage_pct``
+        The same ink over the usable box - the packing efficiency the packer
+        works against. ``null`` when the bucket has no usable area at all
+        (a zero-size plate), never a division by zero.
+
+    Args:
+        plates: How many plates this bucket covers (names the sheet count in
+            :data:`sizes`).
+        sizes: The distinct ``(span_w, span_h)`` sheet sizes in the bucket.
+        sheet_sq_in: Summed sheet area of the bucket's plates.
+        usable_sq_in: Summed usable area of the bucket's plates.
+        clearance_sq_in: Summed clearance-strip area (sheet minus usable).
+        label_bbox_sq_in: Summed box area the packer reserved for labels.
+
+    Returns:
+        The sheet-decomposition keys (floats rounded for the report).
+    """
+    single = sizes[0] if len(sizes) == 1 else None
+    sheet_coverage = (
+        min(100.0, label_bbox_sq_in / sheet_sq_in * 100.0) if sheet_sq_in > 0.0 else 0.0
+    )
+    return {
+        "sheet_sq_in": None if single is None else _round(single[0] * single[1]),
+        "sheet_dims": None if single is None else f"{plates}x {single[0]:g}x{single[1]:g} in",
+        "usable_sq_in": _round(usable_sq_in),
+        "clearance_sq_in": _round(clearance_sq_in),
+        "clearance_pct": (
+            _round(clearance_sq_in / sheet_sq_in * 100.0) if sheet_sq_in > 0.0 else 0.0
+        ),
+        "coverage_pct": _round(sheet_coverage),
+        "usable_coverage_pct": (
+            _round(label_bbox_sq_in / usable_sq_in * 100.0) if usable_sq_in > 0.0 else None
+        ),
+    }
+
+
 def _material_usage(
     packed_plates: Sequence[Any],
     material_by_plate: Mapping[int, Optional[str]],
@@ -1397,33 +1499,63 @@ def _material_usage(
 ) -> Dict[str, Any]:
     """Aggregate the material the job consumes.
 
+    Every area here - ``total.sq_in`` included - is summed OVER PLATES: a job
+    that cuts four sheets reports four sheets' area. That grain is the one the
+    shop must not lose, so ``total`` and each ``by_material`` row carry the
+    :func:`_sheet_terms` decomposition (single-sheet area and dimensions, usable
+    box, clearance strips, and the sheet / usable coverages) beside its ``plates``
+    count - see the plan ``docs/plans/usage-material-multiplate.md`` for the
+    misreading this closes out.
+
     Args:
         packed_plates: The packed plates, in packing order.
         material_by_plate: Stock material name per 1-based plate number.
         resolved_labels: The job's resolved labels (for the nominal area).
 
     Returns:
-        The ``usage.material`` block.
+        The ``usage.material`` block: ``total`` (plate count and the sheet,
+        usable, clearance and coverage terms), one row per stock material
+        (same terms plus the label counts and box areas), the labels' nominal
+        area, and the boxes the packer reserved.
     """
     plates_by_material: Counter[Any] = Counter()
     labels_by_material: Counter[Any] = Counter()
     area_by_material: Dict[Any, float] = {}
+    usable_by_material: Dict[Any, float] = {}
+    clearance_by_material: Dict[Any, float] = {}
     bbox_by_material: Dict[Any, float] = {}
+    sizes_by_material: Dict[Any, List[Tuple[float, float]]] = {}
+    all_sizes: List[Tuple[float, float]] = []
     total_area = 0.0
+    total_usable = 0.0
+    total_clearance = 0.0
     total_bbox = 0.0
     for number, plate in enumerate(packed_plates, start=1):
         material = material_by_plate.get(number, getattr(plate, "material", None))
-        span_x = float(plate.left_clearance) + float(plate.width)
-        span_y = float(plate.top_clearance) + float(plate.height)
+        span_x, span_y, usable_w, usable_h = _plate_sheet_size(plate)
         area = span_x * span_y
+        usable = usable_w * usable_h
+        # The corner strip (left x top) belongs to the clearance, so the three
+        # terms add back up to the sheet exactly.
+        clearance = area - usable
         # The boxes the packer reserved, summed: wider than the nominal
         # label area (clearances + rotation) and narrower than the plate
         # when a sheet is only partly filled.
         bbox = sum(float(item.width) * float(item.height) for item in plate.labels)
+        size = (round(span_x, 9), round(span_y, 9))
+        if size not in all_sizes:
+            all_sizes.append(size)
+        sizes = sizes_by_material.setdefault(material, [])
+        if size not in sizes:
+            sizes.append(size)
         total_area += area
+        total_usable += usable
+        total_clearance += clearance
         total_bbox += bbox
         plates_by_material[material] += 1
         area_by_material[material] = area_by_material.get(material, 0.0) + area
+        usable_by_material[material] = usable_by_material.get(material, 0.0) + usable
+        clearance_by_material[material] = clearance_by_material.get(material, 0.0) + clearance
         bbox_by_material[material] = bbox_by_material.get(material, 0.0) + bbox
         labels_by_material[material] += sum(
             int(placement.source_label.count) for placement in plate.labels
@@ -1439,6 +1571,14 @@ def _material_usage(
             "plates": len(packed_plates),
             "sq_in": _round(total_area),
             "sq_ft": _round(total_area / SQ_IN_PER_SQ_FT),
+            **_sheet_terms(
+                len(packed_plates),
+                all_sizes,
+                total_area,
+                total_usable,
+                total_clearance,
+                total_bbox,
+            ),
         },
         "by_material": [
             {
@@ -1447,6 +1587,14 @@ def _material_usage(
                 "plates": int(plates_by_material[key]),
                 "sq_in": _round(float(area_by_material[key])),
                 "sq_ft": _round(float(area_by_material[key]) / SQ_IN_PER_SQ_FT),
+                **_sheet_terms(
+                    int(plates_by_material[key]),
+                    sizes_by_material[key],
+                    float(area_by_material[key]),
+                    float(usable_by_material[key]),
+                    float(clearance_by_material[key]),
+                    float(bbox_by_material[key]),
+                ),
                 "label_instances": int(labels_by_material[key]),
                 "label_bbox_sq_in": _round(float(bbox_by_material[key])),
                 "label_bbox_sq_ft": _round(float(bbox_by_material[key]) / SQ_IN_PER_SQ_FT),
