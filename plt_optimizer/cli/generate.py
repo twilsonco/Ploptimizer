@@ -106,7 +106,11 @@ def setup_parser(parser: argparse.ArgumentParser) -> None:
         type=Path,
         nargs="?",
         default=None,
-        help="Path to the job specification YAML file (omit with --jobset).",
+        help=(
+            "Path to the job specification YAML file, or to a jobset YAML "
+            "(auto-detected by its ``jobset`` root element and run as a "
+            "batch, exactly like --jobset)."
+        ),
     )
     parser.add_argument(
         "--jobset",
@@ -114,10 +118,12 @@ def setup_parser(parser: argparse.ArgumentParser) -> None:
         default=None,
         metavar="JOBSET.yaml",
         help=(
-            "Path to a jobset YAML file listing several job specs to pack, "
-            "export and report as one run (per-job reports are written under "
-            "<output>/<job_id>/generation_report/ beside the batch report). "
-            "Mutually exclusive with the positional spec argument."
+            "Explicit jobset mode: path to a jobset YAML file listing "
+            "several job specs to pack, export and report as one run "
+            "(per-job reports are written under <output>/<job_id>/"
+            "generation_report/ beside the batch report). Optional - passing "
+            "the jobset as the positional spec is auto-detected. Mutually "
+            "exclusive with a positional spec argument."
         ),
     )
     parser.add_argument(
@@ -487,8 +493,9 @@ def run(args: argparse.Namespace) -> int:
 def _run_generate(args: argparse.Namespace) -> int:
     """Execute the generate command (the body of :func:`run`).
 
-    Dispatches on the input: a positional spec runs one job, ``--jobset``
-    runs a set of jobs as one packing/export/report unit.
+    Dispatches on the input: a positional job spec runs one job, a
+    positional jobset (root element ``jobset``) and ``--jobset`` both run
+    a set of jobs as one packing/export/report unit.
 
     Args:
         args: Parsed command-line arguments namespace.
@@ -521,6 +528,22 @@ def _run_generate(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 1
+
+    # Jobset auto-detection: a positional YAML whose root element is
+    # ``jobset`` runs the batch pipeline, so ``--jobset`` is no longer
+    # required. Routing through ``args.jobset`` with the positional
+    # cleared makes the flagless invocation byte-identical to
+    # ``--jobset`` (same path in the reports, same output-dir default,
+    # and the explicit ``--jobset <path> <positional>`` pair still hits
+    # the mutual-exclusion check inside the jobset runner). The probe
+    # is a raw root-key read that tolerates any file, and the module is
+    # imported lazily to keep CLI startup light (Win7 constraint).
+    from plt_optimizer.generate.jobset import is_jobset_file
+
+    if is_jobset_file(spec_path):
+        args.jobset = spec_path
+        args.spec = None
+        return _run_generate_jobset(args)
 
     # Determine output directory (default: the spec file's parent).
     output_dir = args.output if args.output is not None else spec_path.parent

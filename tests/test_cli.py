@@ -245,6 +245,115 @@ class TestGenerateSubcommand:
             member_rows = job_report["usage"]["distance"].get("by_job") or []
             assert [row["job"] for row in member_rows] == [entry["job_key"]]
 
+    def test_generate_detects_a_positional_jobset(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A positional YAML with a ``jobset`` root routes to the batch runner.
+
+        ``--jobset`` is no longer required: the dispatcher probes the root
+        element (``plt_optimizer.generate.jobset.is_jobset_file``) and hands
+        the path to the jobset runner with the positional cleared, so the
+        flagless invocation is byte-identical to the flagged one.
+        """
+        from main import main
+        from plt_optimizer.cli import generate as generate_cli
+
+        seen: list[argparse.Namespace] = []
+
+        def _record(args: argparse.Namespace) -> int:
+            seen.append(args)
+            return 0
+
+        monkeypatch.setattr(generate_cli, "_run_generate_jobset", _record)
+        jobset = REPO_ROOT / FIXTURES / "jobset_export_batch.yaml"
+        monkeypatch.setattr(sys, "argv", ["plt-optimizer", "generate", str(jobset)])
+        assert main() == 0
+        assert len(seen) == 1
+        assert seen[0].jobset == jobset
+        assert seen[0].spec is None
+
+    def test_generate_positional_job_spec_is_not_jobset_routed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A positional job spec (no ``jobset`` root) never enters the batch runner."""
+        from main import main
+        from plt_optimizer.cli import generate as generate_cli
+
+        calls: list[argparse.Namespace] = []
+
+        def _record(args: argparse.Namespace) -> int:
+            calls.append(args)
+            return 0
+
+        monkeypatch.setattr(generate_cli, "_run_generate_jobset", _record)
+        work = tmp_path / "cwd"
+        work.mkdir()
+        monkeypatch.chdir(work)
+        spec = work / "a.yaml"
+        spec.write_text("name: A\n", encoding="utf-8")
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "plt-optimizer",
+                "generate",
+                str(spec),
+                "--job-config",
+                str(REPO_ROOT / REPO_CONFIG),
+                "--tools",
+                str(REPO_ROOT / "tools.json"),
+            ],
+        )
+        # The spec is intentionally minimal (fails schema validation); the
+        # point is the routing: it reached the single-job path, not batch.
+        assert main() != 0
+        assert calls == []
+
+    def test_generate_positional_jobset_runs_the_batch_pipeline(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+    ) -> None:
+        """End to end: ``generate batch.yaml`` (no flag) == ``generate --jobset batch.yaml``.
+
+        Mirrors :meth:`test_generate_jobset_runs_the_jobset_pipeline` with the
+        jobset passed as the positional spec: same batch manifest, batch
+        report (whose ``spec_path`` is the jobset file), per-member reports
+        and shared per-cutter PLTs.
+        """
+        from main import main
+
+        work = tmp_path / "cwd"
+        work.mkdir()
+        monkeypatch.chdir(work)
+        out_dir = tmp_path / "out"
+
+        argv = [
+            "plt-optimizer",
+            "generate",
+            str(REPO_ROOT / FIXTURES / "jobset_export_batch.yaml"),
+            "--job-config",
+            str(REPO_ROOT / REPO_CONFIG),
+            "--tools",
+            str(REPO_ROOT / "tools.json"),
+            "-o",
+            str(out_dir),
+        ]
+        monkeypatch.setattr(sys, "argv", argv)
+        assert main() == 0
+        assert "Generated jobset" in capsys.readouterr().out
+
+        report_dir = out_dir / "generation_report"
+        manifest = _read_json(report_dir / "jobset.json")
+        batch_report = _read_json(report_dir / "report.json")
+        assert batch_report["job"]["status"] == "success"
+        assert batch_report["job"]["job_id"] == "Export_Batch"
+        assert batch_report["job"]["spec_path"].endswith("jobset_export_batch.yaml")
+        assert [row["job_key"] for row in batch_report["jobset"]["jobs"]] == [
+            "Export_Alpha",
+            "Export_Beta",
+        ]
+        for entry in manifest["jobs"]:
+            job_report = _read_json(out_dir / entry["report"])
+            assert job_report["job"]["status"] == "success"
+        assert sorted((out_dir / "plt").glob("*.plt"))
+
     def test_generate_jobset_rejects_a_job_spec_too(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
     ) -> None:
