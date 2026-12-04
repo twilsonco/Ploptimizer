@@ -366,3 +366,62 @@ class TestRendererEmitsInlineSlots:
         assert "PD" in plt
         numbers = [int(n) for n in re.findall(r"-?\d+", plt)]
         assert max(numbers) - min(numbers) >= 2000
+
+
+class TestSlotPensAndLayers:
+    """The slot engraves on the line's pen and follows its colour layer.
+
+    Pens and layers are a DERIVED view of the line (``per_char_cutters`` /
+    ``used_layers`` keyed by :func:`build_cutter_pen_map`), so the marker
+    character only has to participate in those arrays - there is no slot-specific
+    pen plumbing to keep in sync. The end-to-end half of this contract (the
+    slot's ink landing in the coloured cutter's ``_txt_`` file on the colour's
+    pen, arcs surviving as ``AA``) is pinned by
+    :class:`tests.test_phase3_export.TestInlineToolpathDemoExample`.
+    """
+
+    def test_a_plain_slot_engraves_on_the_line_own_layer(self, tmp_path: Path) -> None:
+        line = _first_line(tmp_path, "        - text: \"A <toolpath='art/rect.plt'> B\"")
+        assert line.used_layers == ((line.cutter_diameter, line.text_color),)
+
+    def test_a_slot_inside_a_coloured_run_joins_that_colour_layer(self, tmp_path: Path) -> None:
+        line = _first_line(
+            tmp_path, "        - text: \"A <tc:red><toolpath='art/rect.plt'></tc> B\""
+        )
+        assert line.text_color not in {"red"}
+        layers = line.used_layers
+        assert (line.cutter_diameter, "red") in layers, layers
+        assert layers.index((line.cutter_diameter, "red")) == len(layers) - 1
+
+    def test_per_char_cutters_stay_aligned_with_the_marker(self, tmp_path: Path) -> None:
+        line = _first_line(
+            tmp_path, "        - text: \"A <c:0.0625><toolpath='art/rect.plt'></c> B\""
+        )
+        cutters = line.per_char_cutters
+        assert len(cutters) == len(line.plain_text)
+        marker_at = line.plain_text.index(TOOLPATH_MARKER)
+        # The slot takes the run's EXPLICIT tool - an engraved art slot is cut
+        # with the tool its run declares, exactly like a glyph in that run.
+        assert cutters[marker_at] == pytest.approx(0.0625)
+
+    def test_the_marker_never_adds_a_pen_of_its_own(self, tmp_path: Path) -> None:
+        with_slot = _first_line(tmp_path, "        - text: \"A <toolpath='art/rect.plt'> B\"")
+        without = _first_line(tmp_path, '        - text: "A B"')
+        assert with_slot.used_cutters == without.used_cutters
+        assert with_slot.used_layers == without.used_layers
+
+    def test_the_slot_advances_by_its_art_width_with_no_compensation(self, tmp_path: Path) -> None:
+        """Imported geometry engraves AS AUTHORED: no cutter-compensation inflate.
+
+        The rect is authored 1.0 x 0.5in. Compensation would widen the ink by
+        the tool radius on both sides (0.375in text -> 1.045in here); a slot on
+        its own reports its authored width, which is what the advance is built
+        from. Neighbour kerning is a separate, already-pinned rule (see
+        ``TestRendererEmitsInlineSlots``).
+        """
+        from plt_optimizer.generate.label_renderer import measure_line_natural_width
+
+        slot = _first_line(tmp_path, "        - text: \"<toolpath='art/rect.plt'>\"")
+        width = measure_line_natural_width(slot)
+        assert width == pytest.approx(1.0, abs=0.01)
+        assert width < 1.0 + slot.cutter_diameter
