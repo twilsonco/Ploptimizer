@@ -1,0 +1,30 @@
+# Fixture for the inline `<toolpath>` OVERFLOW POLICY: the same oversized slot
+# as `tests_deps/inline_toolpath_job.yaml` (label `star_big`), declared under
+# `toolpath_overflow_policy: error`.
+#
+# The art is 2.316 x 2.203in on a 3.0in label with 0.5in margins: it reaches
+# 1.159x of the 2.0 x 2.0in content area and 0.772x of the label's outline.
+# Crossing the CONTENT AREA alone is a policy question -- `warn` (see the other
+# fixture) logs it and engraves, `error` fails the job. Crossing the OUTLINE is
+# never a policy question (see `star_off_label` there).
+#
+# Kept in its own file because the knob cascades job -> label -> row: a
+# job-wide `error` would also fail every other label in the demo fixture.
+job:
+  name: Inline Toolpath Overflow Job
+
+  width: 3.0
+  height: 3.0
+  margin: 0.5
+  text_height: 0.5
+  toolpath_overflow_policy: error
+
+  plates:
+    - id: plate_1
+      width: 24.0
+      height: 16.0
+
+  labels:
+    - id: star_big
+      content:
+        - text: '<toolpath="5-sided-star.plt" scale=8.7>'

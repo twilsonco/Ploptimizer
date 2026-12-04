@@ -1,0 +1,37 @@
+# Fixture for the two inline `<toolpath>` failures that are NOT policy
+# questions, so they live in a job of their own: a job containing one is
+# EXPECTED to fail, and that must not poison the demo fixture's happy path.
+#
+# 1. `star_off_label` - ink past the label's OUTLINE. 12 x the star engraves
+#    3.195 x 3.038in on a 3.0in label: it reaches 2.038x of the 2.0 x 2.0in
+#    content area AND 1.065x of the label itself. Ink that leaves the label
+#    engraves off the label, so it is a hard error under EVERY policy - the
+#    label spells `toolpath_overflow_policy: warn` to pin that.
+#
+# 2. `relief_slot` - relief engraving + an inline slot. Relief rasterizes the
+#    label's rendered ink and has no defined interaction with imported
+#    geometry, so the slot is rejected at resolve time (it would engrave with
+#    no pocket around it).
+job:
+  name: Inline Toolpath Outline Job
+
+  width: 3.0
+  height: 3.0
+  margin: 0.5
+  text_height: 0.5
+  toolpath_overflow_policy: warn
+
+  plates:
+    - id: plate_1
+      width: 24.0
+      height: 16.0
+
+  labels:
+    - id: star_off_label
+      content:
+        - text: '<toolpath="5-sided-star.plt" scale=12.0>'
+
+    - id: relief_slot
+      relief_engraving: true
+      content:
+        - text: '<toolpath="5-sided-star.plt"> RELIEF'

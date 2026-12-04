@@ -1,0 +1,120 @@
+# Fixture for the inline `<toolpath>` markup: imported PLT artwork embedded as a
+# glyph-width slot INSIDE a text line, flowing and kerning with the glyphs.
+#
+# Art lives beside this file: `5-sided-star.plt` (one closed 11-vertex stroke,
+# 270.48 x 257.24 device units = 0.26622 x 0.25319in at scale 1.0, no arcs) and
+# `toolpath_logo.plt` (3.0 x 2.0in, 3 strokes, round capitals whose AA arcs must
+# survive the slot's scale/rotation).
+#
+# Slot contract (see plt_optimizer/generate/markup/AGENTS.md): the path is the
+# only required attribute; `scale` / `rotation` / `translate_y` are optional
+# (`translate_x` is NOT accepted - inline x placement belongs to the text
+# cursor); the art is CENTRED on the line's baseline; `translate_y` positive
+# moves the ink DOWN the engraved label; the advance is the rotated box width.
+#
+# Every label declares its own 3.0in square: the slots are measured against the
+# LABEL rect, and a job-wide width of 6.0 x height 2.0 would make even a
+# 1.0-scale star overflow the content area and drown the run in warnings.
+#
+# Overflow is pinned in its own fixtures, because one deliberately-bad label
+# makes the whole job fail to resolve: `inline_toolpath_overflow_job.yaml`
+# (content-area overflow + `toolpath_overflow_policy: error`) and
+# `inline_toolpath_outline_job.yaml` (outline crossing, relief rejection).
+#
+# No plate declares a material and the job packs onto one sheet, so emitted
+# names carry no plate prefix: [<cutter>]_txt_<job>.plt plus one bh file.
+job:
+  name: Inline Toolpath Demo
+
+  margin: 0.15
+  text_height: 0.5
+
+  plates:
+    - id: plate_1
+      width: 24.0
+      height: 16.0
+
+  labels:
+    # 1. The base case: a slot between words kerns like a wide glyph, and the
+    #    line's advance grows by the art's own width (0.26622in).
+    - id: star_between_words
+      width: 3.0
+      height: 3.0
+      content:
+        - text: 'START <toolpath="5-sided-star.plt"> END'
+
+    # 2. translate_y shifts the art along the label's Y axis: negative lifts it
+    #    ABOVE the baseline, positive drops it below (the PLT y-axis flip).
+    - id: star_shifted
+      width: 3.0
+      height: 3.0
+      content:
+        - text: 'RAISED <toolpath="5-sided-star.plt" translate_y=-0.2> LOWERED'
+
+    # 3. rotation turns the art about its centre and swaps its footprint
+    #    (0.26622 x 0.25319in becomes 0.25319 x 0.26622in), so the ADVANCE and
+    #    the fit gate both follow the rotated box.
+    - id: star_rotated
+      width: 3.0
+      height: 3.0
+      content:
+        - text: '<toolpath="5-sided-star.plt" rotation=90>'
+
+    # 4. scale is absolute device inches, NOT text-height relative: 2.0 engraves
+    #    a 0.532 x 0.506in star on a 0.5in text line.
+    - id: star_scaled
+      width: 3.0
+      height: 3.0
+      content:
+        - text: '<toolpath="5-sided-star.plt" scale=2.0>'
+
+    # 5. The slot composes with the inline markup: a bold run, a scaled run and
+    #    a colour run share the line, and the art keeps its own pose.
+    - id: star_styled
+      width: 3.0
+      height: 3.0
+      content:
+        - text: '<b>BOLD</b> <toolpath="5-sided-star.plt"> <scale:1.5>BIG</scale> <tc:b>BLUE</tc>'
+
+    # 6. Arcs survive: the logo's round capitals are native AA chains, and the
+    #    slot's uniform scale keeps them arcs in the emitted file.
+    - id: arcs
+      width: 3.0
+      height: 3.0
+      content:
+        - text: '<toolpath="toolpath_logo.plt" scale=0.5>'
+
+    # 7. Content-area overflow at the job's DEFAULT policy (`warn`): the art
+    #    engraves 2.316 x 2.203in on a 2.5in label with 0.15in margins, so it
+    #    reaches 1.025x of the 2.2in content area and 0.926x of the label's
+    #    outline - past the margin, inside the label. That logs a warning and
+    #    engraves as authored; the `error` policy is pinned by
+    #    `inline_toolpath_overflow_job.yaml`.
+    - id: star_big
+      width: 2.5
+      height: 2.5
+      content:
+        - text: '<toolpath="5-sided-star.plt" scale=8.7>'
+
+    # 8. Control: a slot-free label in the same job, pinned byte-identical.
+    - id: control
+      width: 3.0
+      height: 3.0
+      content:
+        - text: "CONTROL TEXT"
+
+    # 9. Slot-only labels on a tight box: with no glyph ink on the line, the
+    # label's engraved box IS the art's rotated footprint - what the
+    # rotation-swap test measures (a text line's band is the glyphs' cap
+    # height, which hides the star's own aspect ratio).
+    - id: star_only
+      width: 1.0
+      height: 3.0
+      content:
+        - text: '<toolpath="5-sided-star.plt">'
+
+    - id: star_only_rotated
+      width: 1.0
+      height: 3.0
+      content:
+        - text: '<toolpath="5-sided-star.plt" rotation=90>'

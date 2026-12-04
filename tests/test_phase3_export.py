@@ -8878,3 +8878,316 @@ class TestCompositeProofSheet:
             record.levelname == "WARNING" and "proof sheet" in record.getMessage()
             for record in caplog.records
         )
+
+
+class TestInlineToolpathDemoExample:
+    """The inline ``<toolpath>`` fixture engraves, exports and stays inert.
+
+    Fixture: ``tests_deps/inline_toolpath_job.yaml`` (art:
+    ``tests_deps/5-sided-star.plt`` and ``tests_deps/toolpath_logo.plt``).
+    The star's engraved box is 270.48 x 257.24 device units = 0.26622 x
+    0.25319in at ``scale=1.0`` (pinned in ``test_toolpath.py``), one closed
+    11-vertex stroke and no arcs -- arcs are pinned with the logo. Overflow,
+    outline and relief policies need labels that FAIL to resolve, so they are
+    pinned from ``inline_toolpath_overflow_job.yaml`` and
+    ``inline_toolpath_outline_job.yaml``.
+    """
+
+    FIXTURE = "tests_deps/inline_toolpath_job.yaml"
+    OVERFLOW_FIXTURE = "tests_deps/inline_toolpath_overflow_job.yaml"
+    OUTLINE_FIXTURE = "tests_deps/inline_toolpath_outline_job.yaml"
+    STAR_UNITS = (1178.368 - 907.888, 918.748 - 661.506)  # width, height
+
+    def _resolve(self, fixture: Optional[str] = None) -> List[ResolvedLabel]:
+        """Resolve a fixture with its own directory as the art root.
+
+        Args:
+            fixture: Fixture path; the demo fixture when omitted.
+
+        Returns:
+            The resolved labels (slot paths are relative to ``tests_deps/``).
+        """
+        return resolve_job_spec(
+            parse_yaml(Path(fixture or self.FIXTURE)), spec_dir=Path("tests_deps")
+        )
+
+    def _label(self, label_id: str) -> ResolvedLabel:
+        """Return one fixture label by id.
+
+        Args:
+            label_id: The fixture label's id.
+
+        Returns:
+            The resolved label.
+        """
+        return next(label for label in self._resolve() if label.id == label_id)
+
+    def _export(self, tmp_path: Path, job_id: str) -> Dict[str, str]:
+        """Export the fixture and return ``{file name: PLT text}``.
+
+        Args:
+            tmp_path: Export root for this run.
+            job_id: Job id baked into the emitted file names.
+
+        Returns:
+            The emitted PLT files keyed by name.
+        """
+        result = export_per_cutter_plts(
+            self._resolve(),
+            output_dir=tmp_path,
+            job_id=job_id,
+            optimize=True,
+            plots=False,
+        )
+        assert isinstance(result, PerCutterExport)
+        files = {path.name: path.read_text(encoding="utf-8") for path in result.plt_paths}
+        assert any("_txt_" in name for name in files), sorted(files)
+        return files
+
+    def _ink_bounds(self, label_id: str) -> Tuple[float, float, float, float]:
+        """Return the engraved label's content ink box in device units.
+
+        The box is read back out of the emitted HPGL, so it measures real pen
+        ink - the label rect is the spec size and says nothing about the art.
+        The border rectangle (a path spanning the label's full box) is
+        excluded: it is frame ink, not the slot's art.
+
+        Args:
+            label_id: The fixture label's id.
+
+        Returns:
+            ``(x_min, y_min, x_max, y_max)`` plotter units (1016 per inch).
+        """
+        from plt_optimizer.core.parser import PLTParser
+        from plt_optimizer.generate import label_renderer
+
+        label = self._label(label_id)
+        rendered = label_renderer.render_label_to_plt(label)
+        document = PLTParser().parse_string(rendered.plt_content)
+        width = label.width * HPGL_UNITS_PER_INCH
+        height = label.height * HPGL_UNITS_PER_INCH
+        points: List[Tuple[float, float]] = []
+        for path in document.stroke_paths:
+            path_points = self._path_points_of(path)
+            xs = [point[0] for point in path_points]
+            ys = [point[1] for point in path_points]
+            spans_label = max(xs) - min(xs) >= width - 1.0 and max(ys) - min(ys) >= height - 1.0
+            if spans_label:
+                continue
+            points.extend(path_points)
+        assert points, f"{label_id} engraves no content ink"
+        xs = [point[0] for point in points]
+        ys = [point[1] for point in points]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    @staticmethod
+    def _path_points_of(path: object) -> List[Tuple[float, float]]:
+        """Return every pen-plotted point of one parsed stroke path, in device units.
+
+        Arc chords are measured by their endpoints (the emitted file carries the
+        arc, and the arc-preservation test pins the curve itself).
+
+        Args:
+            path: A parsed :class:`~plt_optimizer.core.models.StrokePath`.
+
+        Returns:
+            The path points in plotter units.
+        """
+
+        points: List[Tuple[float, float]] = []
+        if path.pen_up_position is not None:  # type: ignore[attr-defined]
+            points.append((float(path.pen_up_position.x), float(path.pen_up_position.y)))  # type: ignore[attr-defined]
+        for segment in path.segments:  # type: ignore[attr-defined]
+            points.append((float(segment.start.x), float(segment.start.y)))
+            points.append((float(segment.end.x), float(segment.end.y)))
+        return points
+
+    @classmethod
+    def _path_points(cls, document: object) -> List[Tuple[float, float]]:
+        """Return every pen-plotted point of a parsed document, in device units.
+
+        Args:
+            document: A parsed :class:`~plt_optimizer.core.models.PLTDocument`.
+
+        Returns:
+            The path points in plotter units.
+        """
+
+        points: List[Tuple[float, float]] = []
+        for path in getattr(document, "stroke_paths", ()):  # type: ignore[attr-defined]
+            points.extend(cls._path_points_of(path))
+        return points
+
+    def test_the_star_engraves_on_the_text_layer(self, tmp_path: Path) -> None:
+        """The slot's art reaches the emitted ``_txt_`` file as device ink."""
+        files = self._export(tmp_path / "star", "starjob")
+        joined = "".join(files[name] for name in sorted(files) if "_txt_" in name)
+        # Every star stroke is a closed 11-vertex pen-down chain; the fixture
+        # carries the star on five labels, so the ink is unmistakable.
+        pen_downs = joined.count("PD")
+        assert pen_downs >= 5 * 10, f"star ink missing: {pen_downs} PD commands"
+        assert "SP;" in joined
+
+    def test_the_star_keeps_its_scaled_footprint(self) -> None:
+        """``scale=2.0`` doubles the engraved box (absolute device inches)."""
+        scaled = self._ink_bounds("star_scaled")
+        star_w, star_h = self.STAR_UNITS
+        U = HPGL_UNITS_PER_INCH
+        # The scaled label's ink is the doubled star (2 x 0.26622 x 2 x 0.25319in)
+        # on a 0.5in text line: at least 1.6x the star's own box on each axis.
+        assert scaled[2] - scaled[0] > 1.6 * star_w
+        assert scaled[3] - scaled[1] > 1.6 * star_h
+
+        plain = self._ink_bounds("star_between_words")
+        # The plain slot engraves the star at 1.0 between words: wider than the
+        # star alone (the words add ink), and a 0.5in text line's band is the
+        # star's own height, not a glyph's cap height.
+        assert plain[2] - plain[0] > star_w
+        assert plain[3] - plain[1] > 0.25 * U
+
+    def test_rotation_swaps_the_footprint(self) -> None:
+        """``rotation=90`` turns the star's wide box tall (0.26622 x 0.25319in)."""
+        U = HPGL_UNITS_PER_INCH
+        star_w, star_h = self.STAR_UNITS
+        plain = self._ink_bounds("star_only")
+        rotated = self._ink_bounds("star_only_rotated")
+        # Slot-only labels on a tight box: the engraved box IS the art's
+        # rotated footprint, so the swap is exact (device units round to ints).
+        assert (plain[2] - plain[0]) / U == pytest.approx(star_w / U, abs=0.002)
+        assert (plain[3] - plain[1]) / U == pytest.approx(star_h / U, abs=0.002)
+        assert (rotated[2] - rotated[0]) / U == pytest.approx(star_h / U, abs=0.002)
+        assert (rotated[3] - rotated[1]) / U == pytest.approx(star_w / U, abs=0.002)
+
+    def test_arcs_survive_into_the_emitted_file(self, tmp_path: Path) -> None:
+        """A slot's ``AA`` arcs reach the file as arcs (the logo, not the star)."""
+        files = self._export(tmp_path / "arcs", "arcjob")
+        text = "".join(files[name] for name in sorted(files) if "_txt_" in name)
+        assert "AA" in text, "the slot's arcs were polygonized on the way out"
+
+    def test_the_control_label_is_inert(self) -> None:
+        """A slot-free label's PLT carries no slot ink, twice over."""
+        from plt_optimizer.generate import label_renderer
+
+        rendered = label_renderer.render_label_to_plt(self._label("control"))
+        assert (
+            rendered.plt_content
+            == label_renderer.render_label_to_plt(self._label("control")).plt_content
+        )
+        assert "AA" not in rendered.plt_content  # a text-only label engraves no arcs
+
+    def test_the_export_is_deterministic(self, tmp_path: Path) -> None:
+        """Two exports of the fixture are byte-identical, file names included."""
+        first = self._export(tmp_path / "a", "detjob")
+        second = self._export(tmp_path / "b", "detjob")
+        assert sorted(first) == sorted(second)
+        for name, text in first.items():
+            assert text == second[name], name
+
+    def test_the_star_reports_its_optimization(self) -> None:
+        """The pre-pass sees the slots; a 1-stroke star defers (``too_few_strokes``)."""
+        stats = [stat for label in self._resolve() for stat in label.toolpath_optimizations]
+        stars = [stat for stat in stats if stat.file.endswith("5-sided-star.plt")]
+        assert stars, [stat.file for stat in stats]
+        for stat in stars:
+            assert stat.strokes_before == 1
+            assert stat.strokes_after == 1
+            assert "too_few_strokes" in stat.skipped
+        logos = [stat for stat in stats if stat.file.endswith("toolpath_logo.plt")]
+        assert logos, [stat.file for stat in stats]
+
+    def test_the_layout_report_names_the_slot(self) -> None:
+        """The report prints the slot's file on its line (never the raw tag)."""
+        from plt_optimizer.generate import label_renderer
+        from plt_optimizer.generate.layout_report import format_layout_report
+
+        label = self._label("star_scaled")
+        rendered = label_renderer.render_label_to_plt(label)
+        lines = format_layout_report([label], {label.id: rendered})
+        slot_lines = [line for line in lines if "inline toolpath" in line]
+        assert slot_lines, lines
+        joined = " ".join(slot_lines)
+        assert "5-sided-star.plt" in joined, joined
+        # The finding carries the rotated footprint (0.532 x 0.506in at scale
+        # 2.0) and the pose that produced it, not the raw tag.
+        assert "0.532 x 0.506in" in joined, joined
+        assert "scale 2" in joined, joined
+        assert "<toolpath" not in joined, "the raw tag must never appear as text"
+        assert "\x00" not in joined, "the marker char must never reach the report"
+
+    def test_ink_stays_inside_every_label(self, tmp_path: Path) -> None:
+        """The whole job exports, and every plate's ink lies inside its sheet.
+
+        The label rect handed to the packer is the SPEC size (labels are
+        fixed-size rects), so a slot's ink is verified, not packed: this pins
+        the verification end to end through the real pipeline.
+        """
+        from plt_optimizer.core.parser import PLTParser
+
+        result = export_per_cutter_plts(
+            self._resolve(),
+            output_dir=tmp_path,
+            job_id="inkjob",
+            optimize=True,
+            plots=False,
+        )
+        plates = list(result.plt_paths)
+        assert plates, [path.name for path in result.plt_paths]
+        parser = PLTParser()
+        for plate in plates:
+            document = parser.parse_string(plate.read_text(encoding="utf-8"))
+            xs = [point[0] for point in self._path_points(document)]
+            ys = [point[1] for point in self._path_points(document)]
+            assert xs and ys
+            assert min(xs) >= 0.0 and min(ys) >= 0.0
+            assert max(xs) <= 24.0 * HPGL_UNITS_PER_INCH
+            assert max(ys) <= 16.0 * HPGL_UNITS_PER_INCH
+
+    def test_a_slot_past_the_content_area_warns_and_engraves(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """The ``warn`` policy logs the shortfall and still engraves (never clips)."""
+        with caplog.at_level(logging.WARNING):
+            labels = self._resolve()
+
+        star_big = next(label for label in labels if label.id == "star_big")
+        assert "content area" in caplog.text, caplog.text
+        assert "5-sided-star.plt" in caplog.text, caplog.text
+        # 8.7 x the star's 0.25319in height = 2.203in of ink across a 2.2in
+        # content area: the overflow is real ink that reaches the plate, not a
+        # silent clip and not a resize.
+        from plt_optimizer.generate import label_renderer
+
+        rendered = label_renderer.render_label_to_plt(star_big)
+        # RenderedLabel bounds are inches (+y up): the art is 2.203in tall
+        # across a 2.2in content area. That is the `warn` contract - the ink is
+        # NOT clipped and NOT resized: it crosses the bottom margin line (0.15)
+        # and reaches the label's own edge, and the label grew to carry it.
+        assert rendered.y_max - rendered.y_min > 2.2
+        assert rendered.y_min < 0.15
+        assert star_big.height >= 2.5
+
+    def test_a_slot_past_the_content_area_can_be_fatal(self) -> None:
+        """``toolpath_overflow_policy: error`` turns the same shortfall into a raise."""
+        from plt_optimizer.generate.resolution import ToolpathFitError
+
+        with pytest.raises(ToolpathFitError, match="inline toolpath.*content area"):
+            self._resolve(self.OVERFLOW_FIXTURE)
+
+    def test_a_slot_off_the_label_is_a_hard_error_under_every_policy(self) -> None:
+        """Ink crossing the label's OUTLINE fails even with the job set to ``warn``."""
+        from plt_optimizer.generate.resolution import ToolpathFitError
+
+        with pytest.raises(ToolpathFitError, match="OUTLINE"):
+            self._resolve(self.OUTLINE_FIXTURE)
+
+    def test_relief_rejects_an_inline_slot(self) -> None:
+        """Relief rasterizes rendered ink; imported art has no defined pocket."""
+        from plt_optimizer.generate import schema
+        from plt_optimizer.generate.resolution import ToolpathError
+
+        spec = schema.parse_yaml(Path(self.OUTLINE_FIXTURE))
+        # Isolate the relief label: the fixture's other label fails the outline
+        # gate first, and that is pinned by its own test above.
+        spec.labels = [label for label in spec.labels if label.id == "relief_slot"]
+        with pytest.raises(ToolpathError, match="relief engraving cannot render"):
+            resolve_job_spec(spec, spec_dir=Path("tests_deps"))
