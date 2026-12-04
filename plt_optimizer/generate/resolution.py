@@ -58,6 +58,7 @@ from plt_optimizer.generate.markup import (
     Run,
     SupSub,
     ToolpathRef,
+    describe_marker_text,
     parse_markup,
     serialize_runs,
     split_brackets,
@@ -1841,6 +1842,20 @@ class ResolvedTextLine:
             if run.style.toolpath is not None:
                 seen.setdefault(run.style.toolpath, None)
         return tuple(seen)
+
+    @property
+    def plain_text_display(self) -> str:
+        """The line's text for REPORTS: slots named, no control characters.
+
+        :attr:`plain_text` carries an inline slot as
+        :data:`~plt_optimizer.generate.markup.TOOLPATH_MARKER`, which is right
+        for the pipeline (the slot needs a position in the text flow) and
+        unreadable in a report. Every human-facing surface - the layout report,
+        the JSON generation report, log and error messages - renders THIS;
+        geometry and the index-aligned per-character arrays keep using
+        :attr:`plain_text` (the display form has a different length).
+        """
+        return describe_marker_text(self.plain_text, self.per_char_toolpaths)
 
     @property
     def bold_flags(self) -> Tuple[bool, ...]:

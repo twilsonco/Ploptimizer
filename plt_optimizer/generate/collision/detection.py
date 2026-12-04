@@ -920,9 +920,11 @@ def _check_shift_fits(
     line = label.content[line_index]
     budget = max(0.0, min(1.0, line.max_h_compress))
     required_scale = (width - overflow) / width
+    # A slot rides plain_text as a control character; the message names the art.
+    display = getattr(line, "plain_text_display", line.plain_text)
     if required_scale < 1.0 - budget - 1e-9:
         raise LabelRenderError(
-            f"Label {label.id}: text line {line_index} ({line.plain_text!r}) "
+            f"Label {label.id}: text line {line_index} ({display!r}) "
             f"cannot keep its alignment-locked edge margin: sliding it "
             f"{shift:.4f}in pushes its far end {overflow:.4f}in past the "
             f"content area, which needs a horizontal scale of "

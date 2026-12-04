@@ -146,6 +146,7 @@ __all__ = [
     "TAG_REGISTRY",
     "TagSpec",
     "TOOLPATH_MARKER",
+    "describe_marker_text",
     "TOOLPATH_TAG",
     "TOOLPATH_TRANSLATE_LIMIT",
     "ToolpathRef",
@@ -1162,6 +1163,47 @@ def is_toolpath_marker(text: str) -> bool:
     """
 
     return bool(text) and all(character == TOOLPATH_MARKER for character in text)
+
+
+def describe_marker_text(
+    text: str,
+    refs: Tuple[Optional[ToolpathRef], ...] = (),
+) -> str:
+    """Return ``text`` with every slot character replaced by a readable name.
+
+    The slot character is a control character: right inside the pipeline (it is
+    the slot's position in the text flow) and wrong anywhere a human reads - a
+    layout report, a JSON payload, a log or error message. Every report-facing
+    consumer renders its lines through this helper (see
+    :attr:`ResolvedTextLine.plain_text_display`), so no control character ever
+    reaches a file.
+
+    Args:
+        text: A line's ``plain_text``, slot markers included.
+        refs: Per-character refs aligned with ``text`` (``None`` at every
+            ordinary character) - the shape ``ResolvedTextLine.per_char_toolpaths``
+            returns. Missing entries fall back to the bare tag name.
+
+    Returns:
+        The same text with each slot written ``[toolpath: <file name>]`` (or
+        ``[toolpath]`` where no ref is known).
+    """
+    if TOOLPATH_MARKER not in text:
+        return text
+    parts: List[str] = []
+    for index, character in enumerate(text):
+        if character != TOOLPATH_MARKER:
+            parts.append(character)
+            continue
+        ref = refs[index] if index < len(refs) else None
+        if ref is None:
+            parts.append("[toolpath]")
+        else:
+            # markup/ does no file I/O, so the name is split textually (both
+            # separators: the shop's paths are Windows paths).
+            name = ref.path.replace("\\", "/").rsplit("/", 1)[-1]
+            parts.append(f"[toolpath: {name}]")
+    return "".join(parts)
 
 
 def register_tag(

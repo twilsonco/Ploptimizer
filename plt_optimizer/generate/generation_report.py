@@ -38,7 +38,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
-from plt_optimizer.generate.layout_report import LineFinding, collect_line_findings
+from plt_optimizer.generate.layout_report import (
+    LineFinding,
+    collect_line_findings,
+    line_display_text,
+)
 from plt_optimizer.generate.toolpath_optimize import (
     ToolpathOptimizationStats,
     summarize_toolpath_optimizations,
@@ -469,7 +473,7 @@ def _label_entries(
             {
                 "index": index,
                 "text": line.text,
-                "plain_text": line.plain_text,
+                "plain_text": line_display_text(line),
                 "marker_text": line.marker_text,
                 "indent_left": _round(line.indent_left),
                 "align_group_id": line.align_group_id,

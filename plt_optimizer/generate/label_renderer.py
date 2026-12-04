@@ -3847,6 +3847,10 @@ def _decoration_runs(
     runs = runs_from_flags(flags)
     if breaks_spaces:
         runs = _split_runs_at_spaces(line.plain_text, runs)
+    # An inline <toolpath> slot is ART, not a glyph: a decoration's endpoints
+    # are measured from glyph bboxes, which a slot does not have, so the run
+    # breaks at the slot (a slot-only run engraves no decoration at all).
+    runs = _split_runs_at_markers(line.plain_text, runs)
     cutters = line.per_char_cutters
     colors = line.per_char_colors
     buffers = line.per_char_buffers
@@ -4042,6 +4046,38 @@ def _split_runs_at_spaces(
         start: Optional[int] = None
         for index in range(first, last + 1):
             if plain_text[index] == " ":
+                if start is not None:
+                    split.append((start, index - 1))
+                    start = None
+            elif start is None:
+                start = index
+        if start is not None:
+            split.append((start, last))
+    return tuple(split)
+
+
+def _split_runs_at_markers(
+    plain_text: str,
+    runs: Tuple[Tuple[int, int], ...],
+) -> Tuple[Tuple[int, int], ...]:
+    """Split decoration runs at every inline-toolpath slot.
+
+    A slot engraves imported art and contributes no glyph bbox to the geometry
+    a decoration is measured from, so a ``<u>``/``<s>`` run stops at the slot's
+    edges - the slot itself is never underlined or struck through.
+
+    Args:
+        plain_text: The line's markup-free text, slot markers included.
+        runs: The decoration runs (inclusive ``plain_text`` indices).
+
+    Returns:
+        The runs split at slot markers, in order.
+    """
+    split: List[Tuple[int, int]] = []
+    for first, last in runs:
+        start: Optional[int] = None
+        for index in range(first, last + 1):
+            if plain_text[index] == TOOLPATH_MARKER:
                 if start is not None:
                     split.append((start, index - 1))
                     start = None

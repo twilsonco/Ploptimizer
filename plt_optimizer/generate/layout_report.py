@@ -358,6 +358,26 @@ def _v_center_info(line: ResolvedTextLine) -> tuple[int, tuple[str, ...]]:
     return sum(1 for flag in flags if flag), tuple(sorted(chars))
 
 
+def line_display_text(line: ResolvedTextLine) -> str:
+    """Return a line's text for the report: inline slots named, no control chars.
+
+    An inline ``<toolpath>`` slot rides ``plain_text`` as a control character
+    (its position in the text flow). The report names the art instead -
+    ``[toolpath: star.plt]`` - so every emitted line stays printable. Lines
+    built outside the pipeline (duck-typed doubles) fall back to ``plain_text``.
+
+    Args:
+        line: The resolved text line.
+
+    Returns:
+        The report-facing text of the line.
+    """
+    display = getattr(line, "plain_text_display", None)
+    if isinstance(display, str) and display:
+        return display
+    return str(getattr(line, "plain_text", "") or "")
+
+
 def _text_color_run_info(line: ResolvedTextLine) -> tuple[int, tuple[str, ...]]:
     """Return the ``(count, colors)`` a line's ``<tc:...>`` runs engrave.
 
@@ -531,7 +551,7 @@ def collect_line_findings(
         edge_margin = (line.text_h_alignment, edge_shift) if edge_shift else None
         finding = LineFinding(
             line_index=line_index,
-            text=line.plain_text,
+            text=line_display_text(line),
             alignment=line.text_h_alignment,
             compression=scale if compressed else None,
             requested_spacing=float(requested) if deviates else None,
@@ -628,20 +648,20 @@ def _label_lines(
             downsize = entry.downsize
             if scale is not None:
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"scale {scale:.3f} ({(1.0 - scale) * 100.0:.1f}% compressed)"
                 )
             if downsize is not None:
                 original, final = downsize
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"cutter {original:.3f}in -> {final:.3f}in (downsized for compression)"
                 )
             bold = entry.bold
             if bold is not None:
                 plain_cutter, bold_cutter = bold
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"bold cutter {bold_cutter:.3f}in (line cutter {plain_cutter:.3f}in)"
                 )
             markup_scale = entry.markup_scale
@@ -658,7 +678,7 @@ def _label_lines(
                     else "-".join(f"{cutter:.3f}" for cutter in run_cutters) + "in"
                 )
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"scaled {factor_text} (run cutter {cutter_text}, "
                     f"line cutter {line.cutter_diameter:.3f}in)"
                 )
@@ -676,7 +696,7 @@ def _label_lines(
                     else "-".join(f"{cutter:.3f}" for cutter in run_cutters) + "in"
                 )
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"sup/sub shift {shift_text} cap (run cutter {cutter_text}, "
                     f"line cutter {line.cutter_diameter:.3f}in)"
                 )
@@ -692,7 +712,7 @@ def _label_lines(
                     else "-".join(f"{cutter:.3f}" for cutter in run_cutters) + "in"
                 )
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"font {', '.join(names)} (run cutter {cutter_text}, "
                     f"line cutter {line.cutter_diameter:.3f}in)"
                 )
@@ -714,7 +734,7 @@ def _label_lines(
                     else "-".join(f"{cutter:.3f}" for cutter in engraved_cutters) + "in"
                 )
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"cutter {requested_text} (engraved cutter {engraved_text}, "
                     f"line cutter {line.cutter_diameter:.3f}in)"
                 )
@@ -730,7 +750,7 @@ def _label_lines(
                     else "-".join(f"{cutter:.3f}" for cutter in pinned_cutters) + "in"
                 )
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"original cutter {cutter_text} ({count} chars pinned)"
                 )
             v_center = entry.v_center
@@ -742,7 +762,7 @@ def _label_lines(
                 # midline.
                 char_text = ", ".join(repr(char) for char in chars)
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"v-centered {count} chars ({char_text})"
                 )
             text_color_runs = entry.text_color_runs
@@ -753,7 +773,7 @@ def _label_lines(
                 # markup introduced and how many characters ride each.
                 color_text = ", ".join(colors)
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} color {color_text} ({count} chars)"
+                    f"    Line {line_index}: {line_display_text(line)!r} color {color_text} ({count} chars)"
                 )
             list_marker = entry.list_marker
             if list_marker is not None:
@@ -761,7 +781,7 @@ def _label_lines(
                 # The marker rides the list block (invisible on the item) and
                 # the hanging indent is a measured column, so name both.
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"list marker {marker_text!r} (text column {indent_left:.3f}in)"
                 )
             dynamic_space = entry.dynamic_space
@@ -775,7 +795,7 @@ def _label_lines(
                 # spend, so both read ``x 0.000in`` while the collapsed gap is
                 # precisely why the former's text is cut less compressed.
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"dynamic space {slots} slot(s) x {width:.3f}in "
                     f"(gap {gap:.3f}in)"
                 )
@@ -785,32 +805,32 @@ def _label_lines(
                 # The slide is collision avoidance moving the anchored edge,
                 # invisible in the YAML, so name the side and the distance.
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"{side} edge margin +{shift:.3f}in (hole avoidance)"
                 )
             if entry.align_switched:
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"alignment {line.text_h_alignment} -> center (hole avoidance)"
                 )
             if entry.relief:
                 for fix in entry.relief:
                     if fix.reciprocal:
                         lines.append(
-                            f"    Line {line_index}: {line.plain_text!r} glyph {fix.char!r} "
+                            f"    Line {line_index}: {line_display_text(line)!r} glyph {fix.char!r} "
                             f"shares relief, top-down scale {fix.scale_y:.3f} "
                             f"(gap {fix.gap_before:.3f}in -> {fix.gap_after:.3f}in)"
                         )
                         continue
                     lines.append(
-                        f"    Line {line_index}: {line.plain_text!r} glyph {fix.char!r} "
+                        f"    Line {line_index}: {line_display_text(line)!r} glyph {fix.char!r} "
                         f"descender v-scale {fix.scale_y:.3f}, raised {fix.raise_amount:.3f}in "
                         f"(gap {fix.gap_before:.3f}in -> {fix.gap_after:.3f}in)"
                     )
             # In compact mode, print spacing deviations; in full mode, they're shown in the spacing section
             if not full and effective is not None:
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"spacing below {effective:.3f}in (requested {requested:.3f}in)"
                 )
         elif full:
@@ -818,7 +838,7 @@ def _label_lines(
             scale = rendered.compression_by_line.get(line_index)
             if scale is not None and scale < 1.0:
                 lines.append(
-                    f"    Line {line_index}: {line.plain_text!r} "
+                    f"    Line {line_index}: {line_display_text(line)!r} "
                     f"scale {scale:.3f} ({(1.0 - scale) * 100.0:.1f}% compressed)"
                 )
     return lines

@@ -175,6 +175,7 @@ from plt_optimizer.core.models import (
 )
 from plt_optimizer.core.parser import PLTParser
 from plt_optimizer.core.units import inches_to_units, units_to_inches
+from plt_optimizer.generate.markup import TOOLPATH_MARKER
 from plt_optimizer.generate.resolution import ResolvedLabel, hole_engraved_radius
 from plt_optimizer.generate.tool_options import (
     CUTTER_CLASSES,
@@ -1196,17 +1197,38 @@ def _labels_usage(resolved_labels: Sequence[ResolvedLabel]) -> Dict[str, Any]:
     }
 
 
-def _countable_text(line: Any) -> str:
-    """Return the characters a text line engraves, spaces excluded.
+def _countable_indices(line: Any) -> List[int]:
+    """Return the ``plain_text`` indices of the characters a line engraves.
+
+    Two kinds of character engrave no glyph and must not be counted: spaces
+    (nothing there) and an inline ``<toolpath>`` slot, which engraves IMPORTED
+    ART - counting it would bill the shop one glyph per slot and file it under
+    the line's text height.
 
     Args:
         line: The resolved text line.
 
     Returns:
-        ``plain_text`` with every whitespace character removed.
+        Index positions in ``plain_text`` (spaces and slot markers excluded).
     """
     text = str(getattr(line, "plain_text", "") or "")
-    return "".join(char for char in text if not char.isspace())
+    return [
+        index for index, char in enumerate(text) if not char.isspace() and char != TOOLPATH_MARKER
+    ]
+
+
+def _countable_text(line: Any) -> str:
+    """Return the characters a text line engraves, spaces and slots excluded.
+
+    Args:
+        line: The resolved text line.
+
+    Returns:
+        ``plain_text`` with every whitespace character and every slot marker
+        removed.
+    """
+    text = str(getattr(line, "plain_text", "") or "")
+    return "".join(text[index] for index in _countable_indices(line))
 
 
 def _countable_markers(line: Any) -> str:
@@ -1219,7 +1241,7 @@ def _countable_markers(line: Any) -> str:
         ``marker_text`` with every whitespace character removed.
     """
     text = str(getattr(line, "marker_text", "") or "")
-    return "".join(char for char in text if not char.isspace())
+    return "".join(char for char in text if not char.isspace() and char != TOOLPATH_MARKER)
 
 
 def _line_char_bands(line: Any) -> List[Tuple[Tuple[float, float], int]]:
@@ -1244,10 +1266,17 @@ def _line_char_bands(line: Any) -> List[Tuple[Tuple[float, float], int]]:
         ``((nominal_height, engraved_height), character_count)`` pairs, sorted,
         whitespace excluded.
     """
-    text = _countable_text(line)
+    indices = _countable_indices(line)
+    text = "".join(str(getattr(line, "plain_text", "") or "")[index] for index in indices)
     if not text:
         return []
-    scales: Sequence[float] = list(getattr(line, "scale_values", ()) or ())
+    all_scales: Sequence[float] = list(getattr(line, "scale_values", ()) or ())
+    # The per-character scale factors are aligned with plain_text, so the band
+    # of a counted character is the factor AT ITS OWN POSITION (a dropped space
+    # or slot must not shift every later character's band).
+    scales: Sequence[float] = [
+        float(all_scales[index]) for index in indices if index < len(all_scales)
+    ]
     # The nominal side of every band: the ordered font height. There is no
     # separate bold nominal - bold_toolpath_text_height IS
     # ``nominal_text_height - the bold cutter's compensation``.
@@ -1299,7 +1328,9 @@ def _characters_usage(resolved_labels: Sequence[ResolvedLabel]) -> Dict[str, Any
             raw = str(getattr(line, "plain_text", "") or "")
             total += len(text) * count
             markers += len(_countable_markers(line)) * count
-            spaces += len(raw) - len(text)
+            # raw - text drops both spaces and slot markers; a slot is neither a
+            # glyph nor a space, so it is subtracted back out of the space tally.
+            spaces += len(raw) - len(text) - raw.count(TOOLPATH_MARKER)
             by_label[label.id] += len(text) * count
             for band, chars in _line_char_bands(line):
                 by_height[band] += chars * count
