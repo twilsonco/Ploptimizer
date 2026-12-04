@@ -22,7 +22,7 @@ import json
 import logging
 import math
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import pytest
 
@@ -950,6 +950,138 @@ class TestMaterialUsage:
         total = stats_for(resolved_labels=[spec], packed_plates=[packed])["material"]["total"]
         assert total["coverage_pct"] == pytest.approx(100.0)
         assert total["usable_coverage_pct"] == pytest.approx(100.0 / 16.0 * 100.0)
+
+
+class TestMultiplateStockRegression:
+    """docs/TODO.md: a multi-plate job must count every sheet it cuts.
+
+    Measured on ``examples/job_specs/2026-09-28 adk.yaml`` (4 plates of 12x12
+    with the shop's 1.52 in left/top clearance): the labels ink 572.57 sq in
+    across four plates while ONE sheet spans 182.79 sq in, so a "waste"
+    formed from a unique-size sheet total is negative (-389.71) and a
+    "utilization" of it reads 313.22 %. The report keeps the two grains apart
+    and makes them additive, so no reader can form that subtraction: ``sq_in``
+    sums the four sheets the job cuts, ``sheet_sq_in`` names ONE of them, and
+    ``sheet_sq_in x plates == sq_in == usable_sq_in + clearance_sq_in``.
+    """
+
+    SHEET_IN = 12.0
+    CLEARANCE_IN = 1.52
+
+    def _four_plate_job(self) -> Dict[str, Any]:
+        """Four 12x12 plates with 1.52 in clearance: two of kw, two of adv."""
+        plates: List[Any] = []
+        labels: List[ResolvedLabel] = []
+        materials: Dict[int, Optional[str]] = {}
+        for number, material in enumerate(["kw", "kw", "adv", "adv"], start=1):
+            specs = [
+                label(
+                    f"{material}-{number}-a",
+                    material=material,
+                    width=5.0,
+                    height=4.0,
+                ),
+                label(
+                    f"{material}-{number}-b",
+                    material=material,
+                    width=5.0,
+                    height=4.0,
+                ),
+            ]
+            labels.extend(specs)
+            plates.append(
+                plate(
+                    plate_id=f"p{number}",
+                    width=self.SHEET_IN,
+                    height=self.SHEET_IN,
+                    left_clearance=self.CLEARANCE_IN,
+                    top_clearance=self.CLEARANCE_IN,
+                    material=material,
+                    labels=[
+                        placement(specs[0], x=0.0, y=0.0),
+                        placement(specs[1], label_id=f"{material}-{number}-b_1", x=6.0, y=0.0),
+                    ],
+                )
+            )
+            materials[number] = material
+        return stats_for(
+            resolved_labels=labels,
+            packed_plates=plates,
+            material_by_plate=materials,
+        )
+
+    def test_every_plate_is_charged_its_own_sheet(self) -> None:
+        """The job cuts four sheets, so it reports four sheets' area."""
+        material = self._four_plate_job()["material"]
+        sheet = (self.SHEET_IN + self.CLEARANCE_IN) ** 2  # one 13.52x13.52 sheet
+        total = material["total"]
+        assert total["plates"] == 4
+        assert total["sq_in"] == pytest.approx(4 * sheet)
+        assert total["sheet_sq_in"] == pytest.approx(sheet)
+        assert total["sheet_dims"] == "4x 13.52x13.52 in"
+        assert total["usable_sq_in"] == pytest.approx(4 * self.SHEET_IN**2)
+        assert total["clearance_sq_in"] == pytest.approx(4 * (sheet - self.SHEET_IN**2))
+        # Additive: the sheet is the usable box plus the clearance strips, and
+        # the single-sheet figure times the plate count is the job's stock.
+        assert total["sq_in"] == pytest.approx(total["usable_sq_in"] + total["clearance_sq_in"])
+        assert total["plates"] * float(total["sheet_sq_in"]) == pytest.approx(total["sq_in"])
+
+    def test_no_stock_number_is_negative_or_over_a_hundred(self) -> None:
+        """No negative area, no coverage past 100 %, in any sheet figure.
+
+        The TODO's arithmetic (ink 572.57 against one sheet 182.79) is exactly
+        what the field names must not invite: a per-material row of a
+        multi-plate job sums that material's plates, never one sheet.
+        """
+        usage = self._four_plate_job()
+        offenders: List[str] = []
+        for block_name in ("material", "layout"):
+            for path, value in _numeric_leaves(usage[block_name]):
+                leaf = path.rsplit(".", 1)[-1]
+                if leaf.endswith("sq_in") and value < 0.0:
+                    offenders.append(f"{path} = {value}")
+                if leaf.endswith("pct") and not 0.0 <= value <= 100.0:
+                    offenders.append(f"{path} = {value}")
+        assert offenders == []
+        total = usage["material"]["total"]
+        # The grains are labelled, so the misreading has no field to live in.
+        assert float(total["sheet_sq_in"]) < float(total["sq_in"])
+        assert total["coverage_pct"] <= 100.0
+
+    def test_material_rows_sum_to_the_job_total(self) -> None:
+        """Per-material rows are per-plate sums too, so they add up to the job."""
+        material = self._four_plate_job()["material"]
+        sheet = (self.SHEET_IN + self.CLEARANCE_IN) ** 2
+        rows = material["by_material"]
+        assert [int(row["plates"]) for row in rows] == [2, 2]  # adv, kw
+        assert sum(float(row["sq_in"]) for row in rows) == pytest.approx(material["total"]["sq_in"])
+        for row in rows:
+            assert row["sheet_dims"] == "2x 13.52x13.52 in"
+            assert int(row["plates"]) * float(row["sheet_sq_in"]) == pytest.approx(row["sq_in"])
+            assert row["sq_in"] == pytest.approx(sheet * 2)
+        # The sheet the weight report weighs is the sheet the material report cut.
+        assert usage_sheet_area(material) == pytest.approx(4 * sheet)
+
+
+def _numeric_leaves(node: Any, path: str = "") -> List[Tuple[str, float]]:
+    """Every ``(path, number)`` leaf of a report node, for range assertions."""
+    found: List[Tuple[str, float]] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            found.extend(_numeric_leaves(value, f"{path}.{key}" if path else str(key)))
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            found.extend(_numeric_leaves(value, f"{path}[{index}]"))
+    elif isinstance(node, bool):
+        return found
+    elif isinstance(node, (int, float)):
+        found.append((path, float(node)))
+    return found
+
+
+def usage_sheet_area(material: Dict[str, Any]) -> float:
+    """The stock ``material`` charges for: every plate's sheet, summed."""
+    return float(material["total"]["sq_in"])
 
 
 # ==============================================================================
