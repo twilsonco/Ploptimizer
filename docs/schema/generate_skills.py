@@ -750,10 +750,11 @@ THEMES: Tuple[Theme, ...] = (
     Theme(
         name="inline-markup",
         title="Inline Markup Tags",
-        core="Fifteen in-text tags: style, scale, font, cutter, color, center, kerf buffer, dynamic space.",
+        core="Sixteen in-text tags: style, scale, font, cutter, color, center, kerf buffer, dynamic space, inline toolpath.",
         use_when=(
             "styling part of a line",
             "mixing fonts or cutters inside one line",
+            "embedding imported PLT artwork between words",
             "splitting strokes by color",
             "superscripts, units, serial prefixes",
             "widening the kerf buffer on part of a line",
@@ -775,6 +776,9 @@ THEMES: Tuple[Theme, ...] = (
             "space",
             "dynamic spacing",
             "justified",
+            "toolpath",
+            "inline toolpath",
+            "logo",
         ),
         fields=(
             "html_brackets",

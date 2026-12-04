@@ -1,0 +1,100 @@
+# 2026-12-04
+# Inline toolpath showcase: `<toolpath="...">` embeds imported PLT artwork as a
+# glyph-width SLOT INSIDE a text line, so a logo kerns and reflows with the
+# glyphs around it. The whole-line form (`- toolpath: "art.plt"`, an owned
+# content line) is unchanged; this file is the inline form.
+#
+# The grammar - the only tag with an attribute list, and it is self-closing
+# (there is no `</toolpath>`; the bare `<toolpath>`, `<toolpath:...>` and
+# `</toolpath>` forms engrave literally, exactly like the `<space>` rule):
+#
+#   <toolpath="art.plt" scale=1.0 rotation=0.0 translate_y=0.0>
+#
+#   path        REQUIRED. Quotes take spaces: <toolpath="my logo.plt">.
+#               Relative paths resolve against this file's directory.
+#   scale       Multiplies the artwork's OWN authored size in device inches
+#               (1016 units/in). It is NOT text-height relative: a row's
+#               text_height and a `<scale:N>` run never touch the art.
+#   rotation    Degrees, clockwise positive as viewed, applied about the box.
+#   translate_y Inches, positive moves the ink DOWN the engraved label.
+#
+#   There is deliberately NO translate_x: an inline slot's horizontal position
+#   belongs to the text cursor, so writing it is a fail-loud unknown-key error
+#   rather than a silently dropped offset. `optimize` is not exposed either - a
+#   slot is optimized like any other imported artwork.
+#
+# Geometry rules worth knowing before you place one:
+#   * The box is CENTRED on the line's baseline (half rises, half hangs) -
+#     a whole-line item puts its BOTTOM edge on the baseline.
+#   * The advance is the ROTATED box's own width; the art is never inflated by
+#     the tool radius, and it is exempt from horizontal compression.
+#   * It kerns against its neighbours, reflows as one unbreakable token, and
+#     follows the run's pen and colour (`<tc:red>` puts it on the red layer's
+#     pen, in the red cutter's `_txt_` file).
+#   * `<u>` / `<s>` decoration runs BREAK at a slot - no underline through art.
+#   * Ink that rises above / hangs below the text bands is charged to the line
+#     pitch, so a slot cannot collide with the line above it.
+#   * A slot is gated by `toolpath_overflow_policy` (label over job, default
+#     `warn`: log and engrave the overflow as authored; `error`: abort). Ink
+#     crossing the label OUTLINE is an error under every policy.
+#   * Relief-engraved labels REJECT slots: the relief stage walks glyph lines
+#     only, so slot art would engrave with no pocket cut around it.
+#
+# Reports never show the tag as text: every text view writes
+# `[toolpath: 5-sided-star.plt]`, the layout report prints the engraved
+# footprint and pose per line, and `report.json`'s `toolpath_optimization`
+# block carries the slot's stroke-reordering record.
+job:
+  name: "Inline toolpath slots"
+  width: 6.0
+  height: 4.0
+  text_height: 0.375
+  font: helv1
+  margin: 0.2
+  layout: rows-simple
+  labels:
+    # A slot between words: the art kerns with its neighbours and the line
+    # reflows around it. The star is authored 0.26622 x 0.25319in, so this
+    # engraves at exactly that size - text_height plays no part.
+    - id: inline_star
+      content:
+        - text: "ENGRAVE <toolpath=\"../5-sided-star.plt\"> TODAY"
+
+    # The pose is the tag's own: scale=2 doubles the authored art (0.532 x
+    # 0.506in) inside a row whose text is 0.375in tall.
+    - id: inline_scaled
+      content:
+        - text: "scale 2.0 <toolpath=\"../5-sided-star.plt\" scale=2>"
+
+    # rotation=90 swaps the footprint (0.25319 x 0.26622in) - the advance
+    # follows the ROTATED box, so the line re-measures itself.
+    - id: inline_rotated
+      content:
+        - text: "rot 90 <toolpath=\"../5-sided-star.plt\" rotation=90> done"
+
+    # translate_y moves the CENTRED box down the engraved label (inches).
+    - id: inline_shifted
+      content:
+        - text: "drop <toolpath=\"../5-sided-star.plt\" translate_y=0.15> here"
+
+    # A slot rides its run's pen and colour: this one engraves on the red
+    # layer's pen and lands in the red cutter's `_txt_` file. Bold, scale and
+    # colour markup wrap it exactly like a glyph, and the underline BREAKS at
+    # the art instead of drawing through it.
+    - id: inline_colour
+      content:
+        - text: "<u>before</u> <tc:red><b><toolpath=\"../5-sided-star.plt\" scale=1.5></b></tc> <u>after</u>"
+
+    # A slot alone on its line is a full-width glyph: the line is drawn as the
+    # art, aligned by text_h_alignment like any other line.
+    - id: inline_only
+      text_h_alignment: center
+      content:
+        - text: "<toolpath=\"../5-sided-star.plt\" scale=3>"
+
+    # Control: no slot at all. Its bytes are identical to a run of this spec
+    # from before the feature, which is what the identity pins assert.
+    - id: control
+      content:
+        - text: "NO ART HERE"
+        - text: "ENGRAVE TODAY"

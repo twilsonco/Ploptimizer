@@ -782,6 +782,39 @@ align or space.
   fixture `tests_deps/toolpath_logo.plt` (3.0 x 2.0in rectangle + a top-edge mark for the frame
   orientation + a native `AA` semicircle), documented in `tests_deps/README.md`.
 
+**Inline variant - `<toolpath=...>` markup (`markup/AGENTS.md`: "Inline Toolpath
+Slot").** The same imported artwork as a glyph-width **slot inside** a text line
+(instead of owning a line), so a logo kerns and reflows between words. It is the
+pipeline's only attribute-list tag: the path is required and `scale` /
+`rotation` / `translate_y` are optional, with **no `translate_x`** - the text
+cursor owns the inline x placement, so the attribute is a fail-loud unknown key.
+What differs from a content item, and where it lives: the box is **CENTRED on the
+baseline** (`label_renderer._inline_slot_segment_block`; an item puts its bottom
+edge there) and `translate_y` shifts that centred box, positive = DOWN the
+engraved label; the advance is the rotated box's own width and the art is **never
+inflated by the tool radius** (imported geometry engraves as authored); the slot
+is an unbreakable reflow token (`line_content`), is exempt from horizontal
+compression, takes the run's pen and colour layer (it rides the derived
+`per_char_cutters` / `used_layers`, so a `<tc:red>` slot engraves on the red
+layer's pen in the red cutter's `_txt_` file), and consumes no glyph slot - usage
+statistics and relief glyph groups count it as art, not as a letter. Its ink
+leaves the text bands, so `resolution.inline_slot_bands` /
+`inline_pitch_charges` charge its rise to the gap ABOVE its line and its hang to
+the gap below, and `_verify_toolpath_items` gates it with the same
+`toolpath_overflow_policy` as an item (`warn` is the default and engraves the
+overflow; ink crossing the label OUTLINE is loud under every policy); a
+relief-engraved label **rejects** slots at resolve time because the relief stage
+walks glyph lines only and would engrave the art with no pocket. Each slot's
+stroke-reordering record rides `ResolvedLabel.toolpath_optimizations` beside the
+content items' (appended from `inline_slot_geometries` at the label's
+construction site). One control character per slot rides the line's
+`plain_text` (`TOOLPATH_MARKER = "\x00"`, deliberately NON-whitespace) and every
+text consumer prints it as `[toolpath: <file>]` via
+`markup.describe_marker_text`. Pinned by `tests/test_inline_toolpath_resolution.py`,
+`tests/test_inline_toolpath_fit.py`, `tests/test_inline_toolpath_marker_audit.py`
+and `tests/test_phase3_export.py::TestInlineToolpathDemoExample`
+(`tests_deps/inline_toolpath_job.yaml`).
+
 ### Baseline-to-Baseline Line Spacing (`use_baseline_spacing`)
 
 Docstrings: `resolution.baseline_pitch`/`baseline_offsets`/`baseline_block_height`. Baseline

@@ -779,3 +779,49 @@
     - Decreasing line spacing would be the first line of defense for avoiding text-hole collisions in this scenario. Once exhausted, then we resort to the existing collision avoidance strategies.
     - Importantly, if decreasing line spacing alone cannot resolve text h compression *due to hole avoidance*, then we'll revert to the original line spacing and proceed with the existing collision avoidance strategies. That is, there's no reason to decrease the line spacing if it's not going to help avoid the hole collisions.
     - In implementing this, note that we now have different behavior for text/hole collision avoidance depending on hole location and/or number of text lines. This seems like something that should be abstracted into a dedicated function or module that handles text/hole collision avoidance logic, making it easier to extend and maintain. Please research how it's implemented currently and whether such a refactoring/abstraction will be helpful for future enhancements and code readability/maintenance.
+
+- [x] Add new standalone html markdown support for including a toolpath, standalone like the `<space>` tag, defining all the toolpath properties inside the tag, e.g. `<toolpath="path/to/file.plt" scale=1.0 rotation=0.0>` — inline toolpaths. → DONE (2026-12-04)
+  - Implemented as `<toolpath="path/to/file.plt" scale=1.0 rotation=0.0 translate_y=0.0>`: the
+    pipeline's only **attribute-list** tag, self-closing (no `</toolpath>`; the bare, colon and
+    closing forms engrave literally, exactly like the `<space>` rule). The path is required
+    (quotes take spaces) and resolves against the job spec's directory; `scale` multiplies the
+    artwork's OWN authored size in device inches (1016/in) and is never text-height relative;
+    `rotation` is clockwise positive as viewed; `translate_y` is inches, positive = DOWN the
+    engraved label. **`translate_x` is deliberately not exposed** — an inline slot's horizontal
+    position belongs to the text cursor, so authoring it is a fail-loud unknown-key
+    `MarkupError` rather than a silently dropped offset — and `optimize` is not exposed either (a
+    slot is optimized like any other imported artwork).
+  - Geometry contract: the rotated box is **centred on the line's baseline** (a whole-line item
+    puts its bottom edge there), the advance is the rotated box's own width, the ink is never
+    inflated by the tool radius, and the slot is exempt from horizontal compression. It kerns
+    against its neighbours, reflows as one unbreakable token, rides its run's pen and colour
+    (`<tc:red>` → the red layer's pen, in the red cutter's `_txt_` file), and `<u>`/`<s>`
+    decoration runs **break** at it. Ink rising above / hanging below the text bands is charged
+    to the line pitch. `toolpath_overflow_policy` gates the footprint (default `warn`; ink
+    crossing the label outline is an error under every policy) and relief-engraved labels reject
+    slots at resolve time (the relief stage walks glyph lines only, so art would engrave with no
+    pocket).
+  - Implementation slices (each committed green): `markup/__init__.py` (attribute tokenizer,
+    frozen `ToolpathRef`, `TOOLPATH_MARKER`, canonical serializer, injected `toolpath_resolver`
+    so markup stays pipeline-free and does no file I/O); `resolution.py` (derived
+    `per_char_toolpaths` / `has_inline_toolpath`, geometry materialization through the shared
+    loader cache, fit gate, pitch charges, relief rejection, stats records);
+    `label_renderer.py` (slot segments kerned inside the composed walk, alignment + extents
+    probes, marker-aware decorations); marker-character audit across every `plain_text` consumer
+    (reports print `[toolpath: 5-sided-star.plt]`; `usage_stats` counts a slot as art, not a
+    glyph).
+  - Reporting: a per-line layout-report finding naming the file(s) with the engraved footprint
+    and pose, the slot in the job `summary.txt` glyph tally line, and the slot's stroke-reordering
+    record in `report.json`'s `toolpath_optimization` block.
+  - Pinned by `tests/test_markup_toolpath.py`, `tests/test_inline_toolpath_resolution.py`,
+    `tests/test_inline_toolpath_fit.py`, `tests/test_inline_toolpath_marker_audit.py`,
+    `tests/test_line_content.py` and `tests/test_phase3_export.py::TestInlineToolpathDemoExample`
+    on the additive fixture `tests_deps/5-sided-star.plt` (copied from
+    `examples/5-sided-star.plt`, 0.26622 x 0.25319in) + `tests_deps/inline_toolpath_job.yaml`.
+    Every markup-free line and every existing tag stays bit-identical
+    (`test_identity.py` / `test_label_identity.py` / `test_generate_determinism.py`).
+  - Documented in `plt_optimizer/generate/markup/AGENTS.md` ("Inline Toolpath Slot"),
+    `plt_optimizer/generate/AGENTS.md` ("Imported Toolpath Items" → inline variant),
+    `docs/skills/engraving-jobs/imported-toolpaths/references/semantics.md` ("Inline slots") and
+    `docs/skills/engraving-jobs/inline-markup/`; user-facing sample
+    `examples/job_specs/2026-12-04 inline toolpath.yaml`.

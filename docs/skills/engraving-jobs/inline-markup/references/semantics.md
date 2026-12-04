@@ -26,9 +26,9 @@ cross a content-line boundary, and nest.
 - Parsing runs at resolution time, so markup errors surface with the other
   spec-level validation errors.
 
-## The fifteen tags
+## The sixteen tags
 
-Registry order: `i, u, b, scale, sup, sub, s, sc, f, c, oc, vc, tc, cb, space`.
+Registry order: `i, u, b, scale, sup, sub, s, sc, f, c, oc, vc, tc, cb, space, toolpath`.
 
 | Tag | Effect | Tuning fields |
 |---|---|---|
@@ -46,8 +46,10 @@ Registry order: `i, u, b, scale, sup, sub, s, sc, f, c, oc, vc, tc, cb, space`.
 | `<tc:color>…</tc>` | Stroke color for the run: the run splits into a SEPARATE per-color toolpath (and its own PLT file). `none` = the default stroke. Line-level whole-line color is the `text_color` field (same enum) | `text_color` |
 | `<cb:D>…</cb>` | Kerf buffer for the run: `D` inches REPLACES the line's cascaded `cutter_buffer_text` for the wrapped characters (the width the tool actually engraves, `cutter + buffer`). `D` is a mandatory float in `[0.0, 1.0]` — a bare `<cb>` engraves literally (the `<c:>` rule) and `0.0` explicitly zeroes the buffer for the span. Pure width modifier: no inventory snap, no new pen, no extra PLT file | `cutter_buffer_text` |
 | `<space>` (self-closing — there is no `</space>`) | Dynamic gap: minimum `X` normal space advances (`<space:X>`, float ≥ 0.0, a bare `<space>` = `1.0`) that then absorbs the line's leftover room, so the words ride the line's OWN alignment box: `hello<space>world` puts `hello` on the left margin and `world` on the right, `<space>world` is right-aligning `world`, `world<space>` rides the left margin, `<space:0>` collapses the gap. In a ROOMY box the gap always wins over compression (the text pays). In a TIGHT box (text wider than the box) `X` is a FLOOR: the gap holds `X × advance`, the text compresses by its own `max_h_compress`, and a large `X` overflows the box by design. `X < 1` RELIEVES there (it shrinks the gap below a space), and the gap gives up its room FIRST, before the text compresses. Pure geometry: no new pen, no new ink, no cutter/height change | — |
+| `<toolpath="art.plt" scale=1.0 rotation=0.0 translate_y=0.0>` (self-closing — there is no `</toolpath>`) | Imported PLT artwork as a glyph-width **slot inside the line**: the path is the only required attribute (`translate_x` is rejected — the text cursor owns the x placement), the art is CENTRED on the baseline, `translate_y` positive moves it DOWN the label, and the advance is the rotated box's own width. It kerns with its neighbours, reflows as one unbreakable token, follows the run's pen and colour, is exempt from horizontal compression, breaks a `<u>`/`<s>` span, and is rejected on a relief label. The only tag with an attribute list; the bare `<toolpath>`, `<toolpath:...>` and `</toolpath>` forms engrave literally | `toolpath_overflow_policy` |
 
 ## Interactions that bite
+- **`<toolpath=...>` is a slot, not a gap:** unlike `<space>` it engraves ink, so it takes the art's own width as its advance, is kerned against its neighbours with the tool-clearance floor, charges the line pitch with the ink that rises above (and hangs below) the text bands, and is exempt from horizontal compression. Reports print it as `[toolpath: <file>]`, never as the control character it occupies in the line's text.
 
 - **Transform order:** cap-line enforcement (`enforce_cap_line`) is strictly
   PRE-markup; small-caps, bold, scale, italic and super/subscript apply to

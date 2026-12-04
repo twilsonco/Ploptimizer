@@ -1,6 +1,6 @@
 ---
 name: inline-markup
-description: 'Fifteen in-text tags: style, scale, font, cutter, color, center, kerf buffer, dynamic space. Use when: styling part of a line; mixing fonts or cutters inside one line; splitting strokes by color; superscripts, units, serial prefixes; widening the kerf buffer on part of a line; spreading words across the full width of a line. Keywords: markup, italic, bold, underline, superscript, scale, small caps, text_color, cb, cutter_buffer_text, kerf, buffer, space, dynamic spacing, justified.'
+description: 'Sixteen in-text tags: style, scale, font, cutter, color, center, kerf buffer, dynamic space, inline toolpath. Use when: styling part of a line; mixing fonts or cutters inside one line; embedding imported PLT artwork between words; splitting strokes by color; superscripts, units, serial prefixes; widening the kerf buffer on part of a line; spreading words across the full width of a line. Keywords: markup, italic, bold, underline, superscript, scale, small caps, text_color, cb, cutter_buffer_text, kerf, buffer, space, dynamic spacing, justified, toolpath, inline toolpath, logo.'
 version: 1.0.0
 metadata:
   hermes:
@@ -14,6 +14,7 @@ metadata:
 
 - styling part of a line
 - mixing fonts or cutters inside one line
+- embedding imported PLT artwork between words
 - splitting strokes by color
 - superscripts, units, serial prefixes
 - widening the kerf buffer on part of a line

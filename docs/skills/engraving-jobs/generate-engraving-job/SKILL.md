@@ -130,7 +130,7 @@ specs to copy; `../engraving-job-complete-reference/references/JOB_SPEC.md` is t
 - [Glyph Spacing and Kerning](../glyph-spacing-and-kerning/SKILL.md) — Per-character advance, space width, auto-kerning tuning.
 - [Line Spacing, Baseline Stacking and Reflow](../line-stacking-and-reflow/SKILL.md) — Stack lines evenly and reflow long text to fit the label width.
 - [Centering and Descending-Character Relief](../centering-and-descender-relief/SKILL.md) — Horizontal/vertical centering and per-glyph descender clearance.
-- [Inline Markup Tags](../inline-markup/SKILL.md) — Fifteen in-text tags: style, scale, font, cutter, color, center, kerf buffer, dynamic space.
+- [Inline Markup Tags](../inline-markup/SKILL.md) — Sixteen in-text tags: style, scale, font, cutter, color, center, kerf buffer, dynamic space, inline toolpath.
 - [Bullet and Enumerated Lists](../lists/SKILL.md) — itemize/enumerate content blocks with markers and hanging indent.
 - [Imported Toolpaths](../imported-toolpaths/SKILL.md) — Engrave a pre-existing PLT file as one content item, scaled and rotated.
 - [Cutter Selection](../cutters/SKILL.md) — Auto cutter ladder, explicit `cutter_size`, kerf buffers, per-cutter PLT files.

@@ -146,7 +146,7 @@
   - Because the current kerning system will be removed, do not utilize any of its existing parameters for the new system.
   - Any new parameters should cascade job -> plate -> label -> line, and have defaults in `job-config.json`.
 
-- [ ] Add new standalone html markdown support for including a toolpath. Is standalone like the `<space>` tag, and will allow to define all the toolpath properties inside the tag, e.g. `<toolpath="path/to/file.plt" scale=1.0 rotation=0.0>`. Will allow toolpaths to be included inline.
+- [x] Add new standalone html markdown support for including a toolpath. Is standalone like the `<space>` tag, and will allow to define all the toolpath properties inside the tag, e.g. `<toolpath="path/to/file.plt" scale=1.0 rotation=0.0>`. Will allow toolpaths to be included inline. → DONE (2026-12-04; see `docs/DONE.md` "Inline `<toolpath=...>` markup" and `plt_optimizer/generate/markup/AGENTS.md` §"Inline Toolpath Slot")
 
 - [ ] Add new item type for `content` lists: `shape` that allows the user to define a geometric shape to be included in the job. e.g. `- shape: rectangle`
   - The main `shape` field will be enum type, one of `rectangle`, `square`, `circle`, `ellipse`, `h-line`, `star`, `polygon`.

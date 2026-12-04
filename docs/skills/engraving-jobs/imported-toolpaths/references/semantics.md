@@ -145,6 +145,84 @@ rest of the label's content, packing rotates the whole plate (the plate's
 rotation is a sheet transform applied after this item is placed), and the
 `<space>` / decoration passes skip it because it has no word structure.
 
+## Inline slots: art inside a text line (`<toolpath=...>`)
+
+The content item above owns a **line**. The `<toolpath=...>` markup tag is the
+other shape of the same feature: imported artwork embedded **inside** a text
+line, flowing and kerning with the glyphs around it, so a logo can sit between
+two words (`ENGRAVE <toolpath="logo.plt" scale=1.5> TODAY`) and reflow with
+them. It is the only tag that takes an attribute list, and it is self-closing:
+the bare, colon and closing forms engrave literally, exactly like the `<space>`
+rule.
+
+```yaml
+job:
+  name: "Inline logo"
+  content:
+    - text: "ENGRAVE <toolpath=\"logo.plt\" scale=1.5 rotation=90> TODAY"
+```
+
+**Four attributes, and the fifth is deliberately missing.** The path
+(`<toolpath="logo.plt">`, also `<toolpath='logo.plt'>`; single or double quotes,
+spaces allowed inside the quotes) is the only required one; `scale`, `rotation`
+(degrees) and `translate_y` (inches) are optional and default to the job-config
+the compiled-in toolpath defaults (the same defaults a content item inherits when it leaves a pose field out).
+`translate_x` is **not** accepted - an inline slot's horizontal position belongs
+to the text cursor, so writing it is an unknown-key `MarkupError` naming the tag
+position, not a silently dropped offset. The item's `translate_x`/`translate_y`
+pair above has no inline twin for exactly that reason: only the vertical nudge
+is the author's to give. `optimize` is not exposed either - a slot is optimized
+like any other imported artwork.
+
+**The pose is the tag's, not the row's.** `scale` multiplies the artwork's own
+authored size in device inches (1016 units per inch - see "Size: the device
+scale, never the design frame"); a row's `text_height` plays no part, and
+`<scale:N>` markup does not touch the art. Mirror, scale, rotate and shift run
+in the same order as for a content item, and imported geometry is never inflated
+by the tool radius - a 1.0in square engraves 1.0in wide, so the slot's advance is
+exactly its rotated box's width.
+
+**The box is CENTRED on the baseline.** A content item puts its bottom edge on
+the baseline; a slot is art inside a line of glyphs, so its box straddles the
+baseline (half rises, half hangs) and `translate_y` moves that centred box -
+positive moves the ink **down** the engraved label, the same sign as the item's.
+Because the ink leaves the text bands, the slot's rise is charged to the gap
+**above** its line (as a maximum against the band that already borders that gap,
+so art that fits inside the cap band costs nothing) and its hang to the gap
+below, which is what stops a slot from colliding with the line above it.
+
+**A slot is a glyph for layout and art for everything else.** It is an
+unbreakable token, so reflow never splits a path (`<toolpath="my logo.plt">`
+stays one token); it participates in the line's pen and colour layers (a slot
+inside `<tc:red>` engraves on the red layer's pen, in the red cutter's `_txt_`
+file); and a `<u>`/`<s>` decoration run breaks at it - no underline is drawn
+through artwork. It is exempt from horizontal compression (its geometry would be
+squashed anisotropically) and it consumes no glyph slot, so the per-character
+cutter/colour arrays, the relief glyph groups and usage statistics treat it as
+art, not as a letter.
+
+**Fit, relief and reporting.** A slot is gated by the same
+`toolpath_overflow_policy` (label over job, default `warn`) as a content item:
+`warn` logs the overflow and engraves the art as authored, `error` raises
+`ToolpathFitError` naming the file and the fix. Ink crossing the label's
+**outline** - not just its content margin - is a hard error under every policy,
+as it is for an item, and relief-engraved labels **reject** slots at resolve
+time (`relief engraving cannot render imported toolpath geometry`): the relief
+stage walks glyph lines only, so slot art would engrave with no pocket cut
+around it. Reports never show the markup's control character: every text view
+writes the slot as `[toolpath: logo.plt]`, the layout report prints a per-line
+finding naming the file, its rotated footprint in inches and its pose
+(`inline toolpath logo.plt 0.532 x 0.506in (scale 2, rotation 0deg,
+translate_y +0.000in)`), and a slot's stroke-reordering record rides
+`report.json`'s `toolpath_optimization` block beside the content items'
+(a one-stroke star reports `strokes_before == strokes_after == 1` with
+`skipped: ["too_few_strokes"]`).
+
+Pinned by `tests/test_inline_toolpath_resolution.py`,
+`tests/test_inline_toolpath_fit.py`, `tests/test_inline_toolpath_marker_audit.py`
+and `tests/test_phase3_export.py::TestInlineToolpathDemoExample`
+(`tests_deps/inline_toolpath_job.yaml`).
+
 ## Which cutter, and which pens
 
 An imported item engraves with the label's **text** cutter, or with

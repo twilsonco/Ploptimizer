@@ -1635,6 +1635,80 @@ precedent).
   `examples/job_specs/space_demo.yaml` round-trip `TestSpaceDemoExample`
   (`tests/test_phase3_export.py`).
 
+### Inline Toolpath Slot (`<toolpath=...>`)
+
+`<toolpath="art/logo.plt" scale=1.0 rotation=0.0 translate_y=0.0>` is the
+sixteenth shipped tag: imported PLT artwork embedded as a glyph-width **slot
+inside** a text line, so a logo kerns and reflows with the glyphs around it. It
+is the only tag whose markup shape is an HTML-style **attribute list**, and the
+second self-closing tag (`<space>` being the first).
+
+- **Four attributes; `translate_x` is deliberately NOT one of them.** The path
+  (bare value, `toolpath="..."`, single or double quotes, spaces allowed inside
+  the quotes) is required; `scale`, `rotation` (degrees) and `translate_y`
+  (inches) are optional. An authored `translate_x` is an **unknown-key
+  `MarkupError`**, not a dropped offset: an inline slot's x placement is owned by
+  the text cursor, so a silent ignore would engrave the art somewhere the author
+  did not write. `optimize` is not exposed either - a slot is optimized like any
+  other imported artwork (the pipeline's own default).
+- **The attribute tokenizer** is `_TOOLPATH_ATTR_RE` (one pair) +
+  `_ATTR_LIST_RE` (`__init__.py:1101`, `:1113`), fullmatched over the tag body at
+  the scanner branch, legal ONLY when `TagSpec.accepts_attributes`. The repeat in
+  `_ATTR_LIST_RE` uses NON-capturing groups because `re` rejects a named-group
+  redefinition, and that detail is load-bearing: `group("key")` of a repeated
+  named group is the LAST pair, while the tag name is the FIRST - a naive
+  `(?:...(?P<key>...)...)*` reads every multi-attribute tag's name as its last
+  key. `register_tag` (`:1254`) refuses a registration that combines
+  `accepts_attributes` with `accepts_args` or with a non-self-closing shape, so
+  the attribute list is the tag's ONLY shape and `<toolpath>`, `<toolpath:x>` and
+  `</toolpath>` stay literal text (which is what keeps the marker probe in
+  `resolution.py` correct).
+- **The slot sentinel is `TOOLPATH_MARKER = "\x00"` (`:1149`), and it must stay
+  NON-whitespace.** `TagSpec.slot_marker` (default `" "` - `<space>`'s
+  historical, whitespace marker, untouched) is what the parser emits in the
+  marker `Run`, one character per slot, preserving the 1:1
+  character/glyph-group invariant. `\x00` is not the only control character
+  that works: `\x1f` (and every `\x1c`-`\x1f`) satisfies `str.isspace()` and
+  is stripped by `str.strip()`, so the composed line walker's blank-segment test
+  reads the slot as a GAP and the art silently engraves as empty space. The
+  marker is also why the tag never appears in a report as a control character -
+  `describe_marker_text` (`:1168`) renders it as `[toolpath: <file name>]` for
+  every text consumer (reports, statistics, collision messages, decorations).
+- **`ToolpathRef` (`:318`) is frozen and hashable** with `from_arg`/`to_arg`
+  carrying the canonical text form: path always first and always double-quoted,
+  fixed key order, `repr()` floats, and ONLY non-default optionals emitted.
+  Canonical text is what the digest canonicalizer and the reflow's
+  serialize/re-parse round trip compare, so a pose written two ways must land on
+  one string (idempotence is pinned, not assumed). Local default literals keep
+  `markup/` free of any pipeline import (the Win7/Py3.8 startup constraint) and
+  free of file I/O.
+- **Path canonicalization is INJECTED, never performed here**:
+  `parse_markup(..., toolpath_resolver=...)` (`:1869`) maps the authored path
+  through the pipeline's spec-dir-then-cwd rule at open time, exactly like
+  `font_resolver`/`color_resolver`, so the style stack carries the path the
+  loader will open and close-replays reuse it. A missing file raises from the
+  resolver and is wrapped as a `MarkupError` naming the tag position. The digest
+  canonicalizer and the marker probe pass `None` and keep the authored form.
+- **The tag is registered LAST** in `TAG_REGISTRY`. Registration order is the
+  serializer's open-tag order, so appending is the only byte-stable way to add a
+  tag: inserting one earlier rewrites every line that mixes it with a later tag,
+  which is a diff in every emitted PLT and in `test_generate_determinism.py`.
+- **Per-character refs are DERIVED, never stored**: `StyledText.toolpath_refs`
+  (`:1639`) and `ResolvedTextLine.per_char_toolpaths` expand from the runs on
+  demand. A stored positional array goes stale the moment the line-content
+  reflow rewrites the text, and a stale array engraves a logo at the wrong
+  cursor - the same reason `per_char_cutters` is derived.
+- **Geometry, fit and relief are NOT markup's business.** The slot's box is
+  CENTRED on the baseline (unlike a whole-line content item, which puts its
+  bottom edge there), `translate_y` positive moves ink DOWN the engraved label,
+  the advance is the rotated box's width, `toolpath_overflow_policy` gates it,
+  and a relief label rejects slots at resolve time. See
+  `docs/skills/engraving-jobs/imported-toolpaths/references/semantics.md`
+  ("Inline slots") and the pins in `tests/test_inline_toolpath_resolution.py`,
+  `tests/test_inline_toolpath_fit.py`,
+  `tests/test_inline_toolpath_marker_audit.py`, `tests/test_line_content.py`
+  (reflow tokens) and `tests/test_phase3_export.py::TestInlineToolpathDemoExample`.
+
 ### Manual Kerning (`kern_pos_string`, `kern_neg_string`, `kern_width_fraction`)
 
 Manual kerning is the framework's one **non-tag** markup feature: the
