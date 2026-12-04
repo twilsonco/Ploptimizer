@@ -597,14 +597,48 @@ class TestJobsetModeArgs:
         collected = script._collect_jobset_paths(set_files)
         assert [path.name for path in collected] == ["jobset example.yaml"]
 
-    def test_a_set_without_the_flag_is_refused(
-        self, script: Any, set_files: Path, capsys: pytest.CaptureFixture[str]
+    def test_a_set_without_the_flag_routes_to_batch(
+        self, script: Any, set_files: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        code = script.main([str(set_files / "jobset example.yaml")])
-        assert code == 1
-        err = capsys.readouterr().err
-        assert "is a jobset, not a job spec" in err
-        assert "--jobset" in err
+        """A jobset passed without ``--jobset`` auto-routes to the batch runner."""
+        seen: list[Path] = []
+
+        def _record(path: Any) -> int:
+            seen.append(path)
+            return 0
+
+        monkeypatch.setattr(script, "_run_single_jobset", _record, raising=False)
+        assert script.main([str(set_files / "jobset example.yaml")]) == 0
+        assert seen == [set_files / "jobset example.yaml"]
+
+    def test_plain_directory_mode_classifies_specs_and_sets(
+        self, script: Any, set_files: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A flagless directory sweep routes each YAML by its root element."""
+        spec = set_files / "plain_job.yaml"
+        spec.write_text("job:\n  name: Plain\n  labels: []\n", encoding="utf-8")
+        specs: list[Path] = []
+        sets: list[Path] = []
+
+        def _record_spec(path: Any) -> int:
+            specs.append(path)
+            return 0
+
+        def _record_set(path: Any) -> int:
+            sets.append(path)
+            return 0
+
+        monkeypatch.setattr(script, "_run_single_spec", _record_spec, raising=False)
+        monkeypatch.setattr(script, "_run_single_jobset", _record_set, raising=False)
+        assert script.main([str(set_files)]) == 0
+        # Every YAML ran exactly once, through its own pipeline: only the one
+        # ``jobset:``-rooted file batched; the two member specs (fixture
+        # copies) and the plain spec ran as single jobs, in sorted order.
+        assert sets == [set_files / "jobset example.yaml"]
+        assert specs == [
+            set_files / name
+            for name in ("jobset example A.yaml", "jobset example B.yaml", "plain_job.yaml")
+        ]
 
     def test_no_plots_skips_every_pdf_in_batch_mode(
         self, script: Any, set_files: Path, monkeypatch: pytest.MonkeyPatch

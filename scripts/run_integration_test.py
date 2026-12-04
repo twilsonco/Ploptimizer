@@ -10,19 +10,22 @@ with intermediate state dumps for verification. Validates:
 - Vectorization and PLT export
 - The ``generate`` pipeline's report surface (``generation_report/report.json``
   + ``summary.txt``), written on success **and** on failure like the CLI
-- **Jobsets** (``--jobset``): a batch of job files packed onto shared plates,
-  with the per-job reports, the ``generation_report/jobset.json`` manifest and
-  the batch ``report.json`` the ``generate --jobset`` CLI writes
+- **Jobsets** (auto-detected by the ``jobset`` root element; ``--jobset``
+  stays as the explicit batch-mode alias): a batch of job files packed onto
+  shared plates, with the per-job reports, the ``generation_report/jobset.json``
+  manifest and the batch ``report.json`` the ``generate --jobset`` CLI writes
 
 Run with: python scripts/run_integration_test.py
 Or target a specific spec / every spec in a directory:
     python scripts/run_integration_test.py tests_deps/complex_test_job.yaml
     python scripts/run_integration_test.py tests_deps
 
-A jobset YAML (or a directory of them) runs the same pipeline in batch mode:
+A jobset YAML (or a directory of them) runs the same pipeline in batch mode -
+the root ``jobset`` element is auto-detected, so no flag is required
+(``--jobset`` forces batch mode, and with no path runs the default directory):
 
-    python scripts/run_integration_test.py --jobset "examples/job_specs/job_sets/jobset example.yaml"
-    python scripts/run_integration_test.py --jobset examples/job_specs/job_sets
+    python scripts/run_integration_test.py "examples/job_specs/job_sets/jobset example.yaml"
+    python scripts/run_integration_test.py examples/job_specs/job_sets
     python scripts/run_integration_test.py --jobset   # every set in that directory
 
 ``--keep-old-plt-dir``, ``--keep-old-pdf-dir`` and ``--keep-old-report-dir``
@@ -1580,6 +1583,26 @@ def _collect_spec_paths(spec_dir: Path) -> list[Path]:
     return spec_paths
 
 
+def _run_auto(spec_path: Path) -> int:
+    """Run one YAML through the pipeline its root element selects.
+
+    Jobset files (root ``jobset``) run the batch pipeline, everything else
+    the single-job pipeline, so a bare path - and a mixed directory sweep -
+    needs no ``--jobset`` flag.
+
+    Args:
+        spec_path: The YAML file to run (job spec or jobset).
+
+    Returns:
+        The runner's exit code (0 for success).
+    """
+    from plt_optimizer.generate.jobset import is_jobset_file
+
+    if is_jobset_file(spec_path):
+        return _run_single_jobset(spec_path)
+    return _run_single_spec(spec_path)
+
+
 def _run_single_jobset(jobset_yaml: Path) -> int:
     """Execute the full end-to-end integration pipeline for one jobset.
 
@@ -1792,7 +1815,7 @@ def _collect_jobset_paths(spec_dir: Path) -> list[Path]:
     Returns:
         Sorted list of the ``*.yaml`` / ``*.yml`` files in the directory whose
         root element is ``jobset``. Job specs in the same directory are
-        ignored - run those without ``--jobset``.
+        ignored - a plain (flagless) directory sweep runs them.
 
     Raises:
         FileNotFoundError: If the directory contains no jobset files.
@@ -1845,13 +1868,18 @@ def _usage() -> str:
         "[--keep-old-plt-dir]\n"
         "       [--keep-old-pdf-dir] [--keep-old-report-dir] [PATH]\n"
         "\n"
-        "  PATH         A job spec YAML (or a directory of them) - or, with\n"
-        "               --jobset, a jobset YAML (or a directory of them).\n"
-        "               Defaults: tests_deps/test123_spec.yaml without\n"
-        f"               --jobset, {DEFAULT_JOBSET_DIR.relative_to(REPO_ROOT)} with it.\n"
-        "  --jobset     Run the batch pipeline: every member of the set is\n"
-        "               prepared, merged into one plate pool, exported as one\n"
-        "               run, and reported per job + as a batch.\n"
+        "  PATH         A job spec YAML, a jobset YAML, or a directory\n"
+        "               of them. Jobsets are auto-detected by their\n"
+        "               ``jobset`` root and run the batch pipeline; a\n"
+        "               mixed directory runs specs and sets through\n"
+        "               their own pipeline. Defaults: with --jobset,\n"
+        f"               {DEFAULT_JOBSET_DIR.relative_to(REPO_ROOT)}; without it,\n"
+        "               tests_deps/test123_spec.yaml.\n"
+        "  --jobset     Explicit batch mode (the auto-detect alias): every\n"
+        "               member of the set is prepared, merged into one\n"
+        "               plate pool, exported as one run, and reported per\n"
+        "               job + as a batch. With no PATH, runs every set in\n"
+        "               the default jobset directory.\n"
         "  --no-plots   Skip EVERY PDF: the export's simple-outline previews\n"
         "               and Phase 4's color-coded plots. Toolpaths, coordinate\n"
         "               validation and every report are unaffected.\n"
@@ -1889,10 +1917,14 @@ def main(argv: list[str] | None = None) -> int:
             prints a PASS/FAIL summary at the end. Defaults to
             ``tests_deps/test123_spec.yaml``.
 
-            With ``--jobset`` the same shapes select jobset files instead: a
-            jobset YAML, a directory of them (``*.yaml`` files whose root is
-            ``jobset``), or the default directory
-            ``examples/job_specs/job_sets`` when no path is given.
+            Jobset YAMLs (root element ``jobset``) are auto-detected and
+            routed to the batch pipeline, so ``--jobset`` is an optional
+            explicit override: it forces batch mode for a path and, with no
+            path, runs the default directory
+            ``examples/job_specs/job_sets``. ``--jobset <dir>`` takes only
+            the files whose root is ``jobset``; a plain directory sweep
+            classifies every ``*.yaml`` / ``*.yml`` file and runs specs and
+            sets through their own pipeline.
 
             ``--no-plots`` turns every PDF off and ``--keep-old-plt-dir`` /
             ``--keep-old-pdf-dir`` / ``--keep-old-report-dir`` turn the
@@ -1970,17 +2002,9 @@ def main(argv: list[str] | None = None) -> int:
         spec_override = REPO_ROOT / spec_override
 
     if not spec_override.is_dir():
-        from plt_optimizer.generate.jobset import is_jobset_file
+        return _run_auto(spec_override)
 
-        if spec_override.suffix.lower() in (".yaml", ".yml") and is_jobset_file(spec_override):
-            print(
-                f"Error: {spec_override} is a jobset, not a job spec.\n"
-                "       Run it with the batch pipeline: "
-                f"python {Path(__file__).name} --jobset {spec_override}",
-                file=sys.stderr,
-            )
-            return 1
-        return _run_single_spec(spec_override)
+    from plt_optimizer.generate.jobset import is_jobset_file
 
     try:
         spec_paths = _collect_spec_paths(spec_override)
@@ -1990,10 +2014,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {e}")
         return 1
 
+    set_count = sum(1 for path in spec_paths if is_jobset_file(path))
+    spec_count = len(spec_paths) - set_count
     return _run_directory(
         spec_paths,
-        _run_single_spec,
-        f"DIRECTORY MODE: {len(spec_paths)} YAML job specs in {spec_override}",
+        _run_auto,
+        f"DIRECTORY MODE: {spec_count} job spec(s) + {set_count} jobset(s) in {spec_override}",
     )
 
 
