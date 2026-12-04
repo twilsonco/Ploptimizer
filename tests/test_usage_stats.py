@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import logging
 import math
 from pathlib import Path
 from typing import Any, Dict, Optional, Sequence
@@ -50,6 +51,7 @@ from plt_optimizer.generate.usage_stats import (
     Z_UP_VELOCITY_KEY,
     _fmt_hms,
     _fmt_lb,
+    _layout_usage,
     build_usage_stats,
     format_usage_lines,
 )
@@ -1031,6 +1033,102 @@ class TestLayoutUsage:
         )
         row = row_by(usage["layout"]["by_plate"], "plate", 1)
         assert row["sheet_sq_in"] == pytest.approx(77.0)
+
+    def test_plate_rows_label_their_sheet_and_source(self) -> None:
+        """Every sheet figure on a row says which sheet it is.
+
+        A 4-plate job's misreading (one sheet's area read as the job's, ink read
+        per plate) is closed out by labelling the sheet on the row: the span
+        that is cut, the box that may be engraved, the clearance strips between
+        them, and where the plate came from.
+        """
+        first = label("first", width=2.0, height=2.0)
+        plates = [
+            plate(
+                plate_id="p1",
+                width=12.0,
+                height=12.0,
+                left_clearance=1.52,
+                top_clearance=1.52,
+                material="kw",
+                labels=[placement(first, x=0.0, y=0.0)],
+            ),
+            plate(plate_id="kw_default_plate_2", width=12.0, height=12.0, material="kw"),
+        ]
+        layout = _layout_usage(plates, {1: "kw", 2: "kw"}, declared_plate_ids=["p1"])
+        row = layout["by_plate"][0]
+        assert row["sheet_span"] == "13.52x13.52 in"
+        assert row["sheet_usable"] == "12x12 in"
+        assert row["clearance_in"] == [1.52, 1.52]
+        assert row["sheet_sq_in"] == pytest.approx(13.52 * 13.52)
+        assert row["usable_sq_in"] == pytest.approx(144.0)
+        assert row["clearance_sq_in"] == pytest.approx(13.52 * 13.52 - 144.0)
+        # Additive: what is cut is what is engraved plus what is bought around it.
+        assert row["sheet_sq_in"] == pytest.approx(row["usable_sq_in"] + row["clearance_sq_in"])
+        assert row["sheet_source"] == "declared:p1"
+        assert row["overflow_sq_in"] == pytest.approx(0.0)
+        # Not declared in the spec, so the packer allocated it from the default sheet.
+        assert layout["by_plate"][1]["sheet_source"] == "job_default_plate"
+        # A caller that declares no plate ids gets no source: never a guess from
+        # a plate_id string that happens to look auto-generated.
+        blank = _layout_usage(plates, {1: "kw", 2: "kw"})["by_plate"]
+        assert blank[0]["sheet_source"] is None
+        assert blank[1]["sheet_source"] is None
+
+    def test_an_overfull_plate_is_reported_and_warned_once(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Ink past the sheet is a defect: reported, clamped, and logged loudly.
+
+        ``coverage_pct`` is a share of a sheet, so it caps at 100 - a silent
+        1250 % in a shop report is a misread waiting to happen, and a silent
+        clamp hides a plate that cannot be engraved. Both halves are reported:
+        ``overflow_sq_in`` for the audit, one WARNING for the daemon's log.
+        """
+        big = label("big", width=10.0, height=10.0)
+        packed = plate(
+            plate_id="p9",
+            width=4.0,
+            height=4.0,
+            material="uv",
+            labels=[
+                placement(big, x=0.0, y=0.0),
+                placement(big, label_id="big_1", x=0.0, y=6.0),
+            ],
+        )
+        with caplog.at_level(logging.WARNING):
+            row = _layout_usage([packed], {1: "uv"})["by_plate"][0]
+        assert row["used_sq_in"] == pytest.approx(200.0)
+        assert row["sheet_sq_in"] == pytest.approx(16.0)
+        assert row["overflow_sq_in"] == pytest.approx(184.0)
+        assert row["coverage_pct"] == pytest.approx(100.0)
+        assert row["empty_sq_in"] == pytest.approx(0.0)
+        warnings = [record for record in caplog.records if record.levelno >= logging.WARNING]
+        # One per plate, never per label (AGENTS.md §4: the daemon is headless).
+        assert len(warnings) == 1
+        message = warnings[0].getMessage()
+        assert "p9" in message
+        assert "coverage clamped to 100%" in message
+
+    def test_a_packer_tight_plate_is_not_reported_over_full(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """A plate tiled exactly is 100 %, not an over-full plate."""
+        half = label("half", width=6.0, height=12.0)
+        packed = plate(
+            width=12.0,
+            height=12.0,
+            material="uv",
+            labels=[
+                placement(half, x=0.0, y=0.0),
+                placement(half, label_id="half_1", x=6.0, y=0.0),
+            ],
+        )
+        with caplog.at_level(logging.WARNING):
+            row = _layout_usage([packed], {1: "uv"})["by_plate"][0]
+        assert row["coverage_pct"] == pytest.approx(100.0)
+        assert row["overflow_sq_in"] == pytest.approx(0.0)
+        assert not [record for record in caplog.records if record.levelno >= logging.WARNING]
 
     def test_totals_reconcile_with_their_parts(self) -> None:
         """The per-plate empties sum to the job total, and the plate count matches."""
@@ -3080,8 +3178,14 @@ class TestWeightUsage:
         assert weight["by_material"] == []
         assert weight["by_label"] == []
         # The bucket stays a dict (never null), so a reader of "what did not get
-        # weighed" never has to branch on ``available``: all of it did not.
-        assert weight["unconfigured"] == {"label_instances": 2, "label_sq_in": 26.0}
+        # weighed" never has to branch on ``available``: all of it did not. The
+        # sheet AREA is known without a density; the pounds are not.
+        assert weight["unconfigured"] == {
+            "label_instances": 2,
+            "label_sq_in": 26.0,
+            "sheet_sq_in": 192.0,
+            "sheet_lb": None,
+        }
         assert "material_weight_per_square_inch" in str(weight["note"])
 
     def test_a_spec_less_call_disables_the_estimate(self, tmp_path: Path) -> None:
@@ -3096,8 +3200,71 @@ class TestWeightUsage:
         assert rows[2]["material_weight_per_square_inch"] is None
         # The total covers the configured plate only, and says so.
         assert weight["total"]["lb"] == pytest.approx(8.0 * WEIGHT_LB_PER_SQ_IN, abs=1e-6)
+        # The bucket counts LABELS whose pounds are unknown; their sheet pounds
+        # are not invented here (rows[2].sheet_sq_in shows the stock at risk).
         assert weight["unconfigured"] == {"label_instances": 1, "label_sq_in": 18.0}
+        assert rows[2]["sheet_lb"] is None
+        assert rows[2]["sheet_sq_in"] == pytest.approx(96.0)
         assert "excluded from the weights" in str(weight["note"])
+
+    def test_the_sheet_is_weighed_beside_the_labels(self, tmp_path: Path) -> None:
+        """The stock the shop buys: sheet span x density, next to the ink's weight.
+
+        The labels' pounds alone read as the material bill; the sheet row is the
+        plate span (clearance included) x the same density, per plate.
+        """
+        weight = weight_job_stats(tmp_path, job_density=WEIGHT_LB_PER_SQ_IN)["weight"]
+        # make_job's two 12x8 plates carry no clearance: sheet == usable.
+        assert weight["total"]["sheet_sq_in"] == pytest.approx(192.0)
+        assert weight["total"]["sheet_lb"] == pytest.approx(192.0 * WEIGHT_LB_PER_SQ_IN, abs=1e-6)
+        assert weight["total"]["sheet_oz"] == pytest.approx(
+            192.0 * WEIGHT_LB_PER_SQ_IN * OZ_PER_LB, abs=1e-6
+        )
+        # The stock outweighs the ink it is cut from.
+        assert float(weight["total"]["sheet_lb"]) > float(weight["total"]["lb"])
+        rows = {int(row["plate"]): row for row in weight["by_plate"]}
+        assert rows[1]["sheet_sq_in"] == pytest.approx(96.0)
+        assert rows[1]["sheet_lb"] == pytest.approx(96.0 * WEIGHT_LB_PER_SQ_IN, abs=1e-6)
+        materials = {str(row["material"]): row for row in weight["by_material"]}
+        assert materials["uv"]["sheet_sq_in"] == pytest.approx(96.0)
+        assert materials["uv"]["sheet_lb"] == pytest.approx(96.0 * WEIGHT_LB_PER_SQ_IN, abs=1e-6)
+        assert (
+            weight["sheet_basis"] == "plate sheet span (width + left/top clearance) x plate count"
+        )
+
+    def test_clearance_is_stock_the_shop_pays_for(self, tmp_path: Path) -> None:
+        """A 12x12 plate with 1.52 clearance weighs its full 13.52 span."""
+        spec = label("one", material="kw", width=4.0, height=2.0)
+        packed = plate(
+            plate_id="p1",
+            width=12.0,
+            height=12.0,
+            left_clearance=1.52,
+            top_clearance=1.52,
+            material="kw",
+            labels=[placement(spec, x=0.0, y=0.0)],
+        )
+        weight = stats_for(
+            resolved_labels=[spec],
+            packed_plates=[packed],
+            material_by_plate={1: "kw"},
+            job_spec=weight_spec(job_density=WEIGHT_LB_PER_SQ_IN),
+        )["weight"]
+        sheet = 13.52 * 13.52
+        assert weight["total"]["label_sq_in"] == pytest.approx(8.0)  # the ink
+        assert weight["total"]["sheet_sq_in"] == pytest.approx(sheet)  # the stock
+        assert weight["total"]["sheet_lb"] == pytest.approx(sheet * WEIGHT_LB_PER_SQ_IN, abs=1e-6)
+
+    def test_an_unconfigured_plate_weighs_no_sheet(self, tmp_path: Path) -> None:
+        """A plate with no density reports sheet area, never 0 lb of stock."""
+        weight = weight_job_stats(tmp_path, p1_density=0.01)["weight"]
+        rows = {int(row["plate"]): row for row in weight["by_plate"]}
+        assert rows[1]["sheet_lb"] == pytest.approx(96.0 * 0.01)
+        assert rows[2]["sheet_lb"] is None
+        assert rows[2]["sheet_sq_in"] == pytest.approx(96.0)
+        # The job total covers the configured plate only (same note semantics).
+        assert weight["total"]["sheet_lb"] == pytest.approx(96.0 * 0.01)
+        assert weight["total"]["sheet_sq_in"] == pytest.approx(192.0)
 
     def test_a_zero_density_is_a_real_zero_not_missing(self, tmp_path: Path) -> None:
         weight = weight_job_stats(tmp_path, p1_density=0.0, p2_density=0.0)["weight"]

@@ -1617,6 +1617,7 @@ def _layout_usage(
     material_by_plate: Mapping[int, Optional[str]],
     *,
     attribution_fingerprint: Optional[str] = None,
+    declared_plate_ids: Sequence[str] = (),
 ) -> Dict[str, Any]:
     """Aggregate how much of each plate the layout actually uses.
 
@@ -1627,6 +1628,17 @@ def _layout_usage(
     outside that envelope: the material a plate carries and nothing is engraved
     on. ``coverage_pct`` is the engraved area over the sheet, the same ratio the
     packing benchmark reports, so the report and the harness agree.
+
+    Every row labels its own sheet so a multi-plate job cannot be misread
+    (``docs/plans/usage-material-multiplate.md``): ``sheet_span`` (what is cut,
+    clearance included) sits next to ``sheet_usable`` (what may be engraved),
+    ``clearance_in`` names the strips, and ``sheet_source`` says whether the
+    plate was declared in the job spec or allocated by the packer. A plate whose
+    labels exceed its sheet is reported faithfully and loudly: ``coverage_pct``
+    caps at 100 (a share of a sheet cannot exceed the sheet),
+    ``overflow_sq_in`` carries the excess, and one ``logging.warning`` names the
+    plate - a silent 2.2x "coverage" in a shop report is a misread waiting to
+    happen, and an over-full plate is a real defect.
 
     Each plate row also carries its slot **fingerprint** and the job ``total``
     carries the fingerprint of the whole layout, so a shop joining two runs' per
@@ -1644,19 +1656,26 @@ def _layout_usage(
             caller does not pass) is what a cross-run join must compare. Defaults
             to ``packed_plates`` for direct callers, which pass the same plates
             to both.
+        declared_plate_ids: ``id`` of every plate declared in the job spec, when
+            the caller knows them. A packed plate carrying one of them declared
+            its own size; one that does not was allocated by the packer from the
+            job's default sheet, which the plate's geometry alone cannot tell
+            apart. Callers that pass nothing report ``sheet_source: null`` -
+            never a guess from ``plate_id`` strings.
 
     Returns:
         The ``usage.layout`` block: one ``by_plate`` row per plate plus the job
         ``total`` (plate count, rotated placements, empty material, fingerprints).
     """
+    declared = set(declared_plate_ids)
     by_plate: List[Dict[str, Any]] = []
     total_empty = 0.0
     total_rotated = 0
     for number, plate in enumerate(packed_plates, start=1):
         placements = list(plate.labels)
-        sheet_w = float(plate.left_clearance) + float(plate.width)
-        sheet_h = float(plate.top_clearance) + float(plate.height)
+        sheet_w, sheet_h, usable_w, usable_h = _plate_sheet_size(plate)
         sheet = sheet_w * sheet_h
+        usable = usable_w * usable_h
         used = sum(float(item.width) * float(item.height) for item in placements)
         if placements:
             bbox_w = max(float(item.x) + float(item.width) for item in placements) - min(
@@ -1673,9 +1692,28 @@ def _layout_usage(
         # the packer tiled exactly, which reads as a bug in the report.
         coverage = min(100.0, used / sheet * 100.0) if sheet > 0.0 else 0.0
         empty = max(0.0, sheet - envelope)
+        # Ink past the sheet is a defect, not a percentage: report the excess
+        # and say so once per plate (never per label - AGENTS.md §4).
+        overflow = max(0.0, used - sheet)
         rotated = sum(1 for item in placements if bool(getattr(item, "rotated", False)))
         total_empty += empty
         total_rotated += rotated
+        plate_id = str(getattr(plate, "plate_id", ""))
+        if not declared_plate_ids:
+            sheet_source: Optional[str] = None
+        elif plate_id in declared:
+            sheet_source = f"declared:{plate_id}"
+        else:
+            sheet_source = "job_default_plate"
+        if overflow > 1e-9:
+            logger.warning(
+                "plate %s is over-full: labels cover %.2f sq in on a %.2f sq in sheet "
+                "(+%.2f sq in over) - coverage clamped to 100%%",
+                plate_id or number,
+                used,
+                sheet,
+                overflow,
+            )
         by_plate.append(
             {
                 "plate": number,
@@ -1683,11 +1721,20 @@ def _layout_usage(
                 "label_instances": sum(
                     int(placement.source_label.count) for placement in placements
                 ),
+                # Self-labelling sheet: the span the shop cuts, the box the
+                # packer may engrave, and the clearance that separates them.
+                "sheet_span": f"{sheet_w:g}x{sheet_h:g} in",
+                "sheet_usable": f"{usable_w:g}x{usable_h:g} in",
+                "clearance_in": [_round(plate.left_clearance), _round(plate.top_clearance)],
+                "sheet_source": sheet_source,
                 "sheet_sq_in": _round(sheet),
+                "usable_sq_in": _round(usable),
+                "clearance_sq_in": _round(max(0.0, sheet - usable)),
                 "used_sq_in": _round(used),
                 "envelope_sq_in": _round(envelope),
                 "coverage_pct": _round(coverage),
                 "empty_sq_in": _round(empty),
+                "overflow_sq_in": _round(overflow),
                 "rotated_labels": rotated,
                 # The slots THIS plate presented to the attribution - the gate on
                 # comparing this row across two runs (see ``layout.fingerprint``).
@@ -1776,9 +1823,14 @@ def _weight_usage(
     auto-allocated one whose id is generated, not declared - uses the job-level
     density; ``None`` when neither is configured).
 
-    Only the label's nominal area is weighed, never the sheet: the sheet's own
-    weight is one multiplication away from ``usage.material.by_material``'s
-    ``sq_in`` rows, which carry the plate area.
+    The sheet is weighed alongside the labels (``sheet_lb`` / ``sheet_oz`` on
+    ``total``, ``by_material`` and ``by_plate``, over a ``sheet_sq_in`` of the
+    plate's span incl. clearance): a shop buying stock by the plate wants the
+    stock's pounds, not only the engraving's, and a sheet figure without its
+    plate count next to it is the misreading
+    ``docs/plans/usage-material-multiplate.md`` closes out. This supersedes the
+    "labels, not sheets" decision of ``docs/plans/material-weight.md``; the
+    label figures are unchanged, the sheet figures are additive.
 
     The density is opt-in. When no plate carrying labels has one, the block
     reports ``available: false`` with ``total: null`` (the ``usage.time``
@@ -1816,9 +1868,10 @@ def _weight_usage(
 
     Returns:
         The ``usage.weight`` block, in pounds (with ``oz`` alongside every
-        pound figure). ``material_weight_per_square_inch`` is echoed per row
-        verbatim - it is a configured number, not a measurement, so it is the
-        one float in this module that is not rounded.
+        pound figure), weighing both the labels and the sheets they were cut
+        from. ``material_weight_per_square_inch`` is echoed per row verbatim -
+        it is a configured number, not a measurement, so it is the one float in
+        this module that is not rounded.
     """
     weight_of: Any = getattr(job_spec, "material_weight_for_plate", None)
     densities: Dict[int, Optional[float]] = {}
@@ -1834,6 +1887,13 @@ def _weight_usage(
     plate_rows: List[Dict[str, Any]] = []
     label_acc: Dict[Tuple[str, int], _WeightBucket] = {}
     material_acc: Dict[Optional[str], _WeightBucket] = {}
+    # Sheet weights run beside the label weights, per plate span (clearance
+    # included) and per material bucket; a plate with no density contributes
+    # area but no pounds, exactly like its labels.
+    sheet_lb_by_material: Dict[Optional[str], float] = {}
+    sheet_sq_in_by_material: Dict[Optional[str], float] = {}
+    total_sheet_area = 0.0
+    total_sheet_lb = 0.0
     total_instances = 0
     total_area = 0.0
     total_lb = 0.0
@@ -1843,6 +1903,15 @@ def _weight_usage(
     for number, plate in enumerate(packed_plates, start=1):
         density = densities[number]
         material = material_by_plate.get(number, getattr(plate, "material", None))
+        span_w, span_h, _, _ = _plate_sheet_size(plate)
+        sheet_area = span_w * span_h
+        total_sheet_area += sheet_area
+        sheet_sq_in_by_material[material] = sheet_sq_in_by_material.get(material, 0.0) + sheet_area
+        if density is not None:
+            total_sheet_lb += sheet_area * density
+            sheet_lb_by_material[material] = sheet_lb_by_material.get(material, 0.0) + (
+                sheet_area * density
+            )
         plate_instances = 0
         plate_area = 0.0
         plate_lb = 0.0
@@ -1875,6 +1944,11 @@ def _weight_usage(
                 "label_sq_in": _round(plate_area),
                 "lb": _round(plate_lb) if density is not None else None,
                 "oz": _round(plate_lb * OZ_PER_LB) if density is not None else None,
+                "sheet_sq_in": _round(sheet_area),
+                "sheet_lb": _round(sheet_area * density) if density is not None else None,
+                "sheet_oz": (
+                    _round(sheet_area * density * OZ_PER_LB) if density is not None else None
+                ),
             }
         )
 
@@ -1889,16 +1963,20 @@ def _weight_usage(
             "units": "lb",
             "density_units": "lb/in2",
             "basis": "label nominal area (spec width x height, per instance)",
+            "sheet_basis": "plate sheet span (width + left/top clearance) x plate count",
             "total": None,
             "by_material": [],
             "by_plate": [],
             "by_label": [],
             # Every instance is unweighed in this case, which is what the block
             # is saying: the bucket stays a dict so consumers never branch on
-            # ``available`` to read it.
+            # ``available`` to read it. The sheet area is known even without a
+            # density, so it is reported (pounds are not - that is the note).
             "unconfigured": {
                 "label_instances": total_instances,
                 "label_sq_in": _round(total_area),
+                "sheet_sq_in": _round(total_sheet_area),
+                "sheet_lb": None,
             },
         }
 
@@ -1914,11 +1992,15 @@ def _weight_usage(
         "units": "lb",
         "density_units": "lb/in2",
         "basis": "label nominal area (spec width x height, per instance)",
+        "sheet_basis": "plate sheet span (width + left/top clearance) x plate count",
         "total": {
             "label_instances": total_instances,
             "label_sq_in": _round(total_area),
             "lb": _round(total_lb),
             "oz": _round(total_lb * OZ_PER_LB),
+            "sheet_sq_in": _round(total_sheet_area),
+            "sheet_lb": _round(total_sheet_lb),
+            "sheet_oz": _round(total_sheet_lb * OZ_PER_LB),
         },
         "by_material": [
             {
@@ -1928,6 +2010,15 @@ def _weight_usage(
                 "label_sq_in": _round(material_acc[key].area),
                 "lb": material_acc[key].weight_lb,
                 "oz": material_acc[key].weight_oz,
+                "sheet_sq_in": _round(sheet_sq_in_by_material.get(key, 0.0)),
+                "sheet_lb": (
+                    _round(sheet_lb_by_material[key]) if key in sheet_lb_by_material else None
+                ),
+                "sheet_oz": (
+                    _round(sheet_lb_by_material[key] * OZ_PER_LB)
+                    if key in sheet_lb_by_material
+                    else None
+                ),
             }
             for key in sorted(
                 material_acc,
@@ -5029,6 +5120,11 @@ def build_usage_stats(
             # member's report passes the batch's pool; for a plain job the two
             # are the same object.
             attribution_fingerprint=layout_fingerprint(attr_plates),
+            # The spec's own plate ids: a packed plate carrying one declared its
+            # size, one that does not was allocated from the job's default sheet.
+            # A spec-less call declares nothing, so the rows report no source
+            # rather than guessing from plate-id strings.
+            declared_plate_ids=[str(plate.id) for plate in getattr(job_spec, "plates", ()) or ()],
         ),
         "weight": _weight_usage(packed_plates, counts_materials, job_spec),
         "distance": _distance_rows(
@@ -5339,6 +5435,25 @@ def _material_lines(usage: Mapping[str, Any]) -> List[str]:
         f"  material: {plates} {_plural(plates, 'plate')}  "
         f"{_fmt3(total.get('sq_in'))} sq in ({_fmt3(total.get('sq_ft'))} sq ft)"
     ]
+    # The sheet the plates are cut from, named next to the plate count, so a
+    # multi-plate total is never read as one sheet (the misreading
+    # docs/plans/usage-material-multiplate.md closes out).
+    per_plate = plates if plates > 0 else 1
+    sheet_dims = total.get("sheet_dims")
+    if sheet_dims is None:
+        lines.append("    sheet: mixed sizes (see usage.layout.by_plate)")
+    else:
+        lines.append(
+            f"    sheet: {sheet_dims} = {_fmt3(total.get('sheet_sq_in'))} sq in each  "
+            f"({_fmt3(float(total.get('usable_sq_in') or 0.0) / per_plate)} sq in usable + "
+            f"{_fmt3(float(total.get('clearance_sq_in') or 0.0) / per_plate)} sq in clearance "
+            "per plate)"
+        )
+    lines.append(
+        f"    coverage {_fmt3(total.get('coverage_pct'))}% of sheet  |  "
+        f"{_fmt3(total.get('usable_coverage_pct'))}% of usable  |  "
+        f"{_fmt3(total.get('clearance_pct'))}% of every sheet is clearance"
+    )
     for row in _rows(usage, "material", "by_material"):
         row_plates = int(row.get("plates", 0))
         lines.append(
@@ -5439,6 +5554,11 @@ def _weight_lines(usage: Mapping[str, Any]) -> List[str]:
         f"    total: {_fmt_lb(total.get('lb'))}  {total.get('label_instances', 0)} label(s)  "
         f"{_fmt3(total.get('label_sq_in'))} sq in of material"
     )
+    if total.get("sheet_lb") is not None:
+        lines.append(
+            f"    sheets: {_fmt_lb(total.get('sheet_lb'))}  "
+            f"{_fmt3(total.get('sheet_sq_in'))} sq in cut (clearance included)"
+        )
     lines.append(
         "    by material: "
         + _join(
@@ -5478,9 +5598,9 @@ def _weight_lines(usage: Mapping[str, Any]) -> List[str]:
             f"(excluded from the weights above)"
         )
     lines.append(
-        "    Estimated from material_weight_per_square_inch; not a measured weight,\n"
-        "      and it covers the labels only, not the sheet they are cut from.\n"
-        "      Sheet weight = usage.material area x the same density."
+        "    Estimated from material_weight_per_square_inch; not a measured weight.\n"
+        "      Labels weigh their nominal area; sheets weigh the whole plate span\n"
+        "      incl. clearance (usage.material: sheet_sq_in x the same density)."
     )
     return lines
 
