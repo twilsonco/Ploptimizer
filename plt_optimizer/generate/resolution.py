@@ -56,6 +56,7 @@ from plt_optimizer.generate.markup import (
     MarkupError,
     Run,
     SupSub,
+    ToolpathRef,
     parse_markup,
     serialize_runs,
     split_brackets,
@@ -95,6 +96,7 @@ from plt_optimizer.generate.toolpath import (
     ToolpathGeometry,
     ink_reach_ratio,
     load_toolpath_geometry,
+    resolve_toolpath_path,
 )
 from plt_optimizer.generate.toolpath_optimize import ToolpathOptimizationStats
 
@@ -203,6 +205,37 @@ def _canonical_text_color(name: str) -> str:
             "specified in <tc:...>; close the tag before the segment"
         )
     return str(color.value)
+
+
+def _spec_toolpath_resolver(base_dir: Path) -> Callable[[str], str]:
+    """Build the ``<toolpath>`` path resolver for one job specification.
+
+    The :func:`plt_optimizer.generate.markup.parse_markup` toolpath resolver
+    (the ``<f:...>``/``<tc:...>`` mirror): an authored path canonicalizes
+    through :func:`plt_optimizer.generate.toolpath.resolve_toolpath_path` --
+    absolute as-is, relative against the SPEC directory then the working
+    directory, Windows separators accepted -- and must name an existing file.
+    Canonical names resolve to identity, so the line-content reflow round-trip
+    (serialize -> raw text -> re-parse) is exact. A missing file raises
+    :class:`ValueError`, which `parse_markup` wraps into `MarkupError` with the
+    tag position -- fail-loud like an unclosed tag (CLI non-zero), before any
+    plate is cut.
+
+    Args:
+        base_dir: Directory of the job specification file.
+
+    Returns:
+        A ``(raw path -> canonical path string)`` callable bound to `base_dir`.
+    """
+
+    def resolve(raw: str) -> str:
+        """Canonicalize one authored path, failing loud when it is absent."""
+        candidate = resolve_toolpath_path(raw, base_dir)
+        if not candidate.is_file():
+            raise ValueError(f"toolpath file not found: {candidate}")
+        return str(candidate)
+
+    return resolve
 
 
 class LineContentConfigError(ValueError):
@@ -1585,6 +1618,16 @@ class ResolvedTextLine:
         scale_values: Per-character `<scale:N>` factors aligned with
             :attr:`plain_text` (`()` with no markup, `1.0` = unscaled
             character) -- see :meth:`scale_values`.
+        toolpath_base_dir: Directory an inline ``<toolpath>`` path resolves
+            against -- the job spec's directory, so a spec's artwork paths are
+            spec-relative (see
+            :func:`plt_optimizer.generate.toolpath.resolve_toolpath_path`).
+            Recorded on the line because the RENDER loads the slot geometry
+            long after resolution, and it is ``compare=False``: it is file
+            LOCATION context, not layout, so two identical lines with
+            different bases still share one cached render (the
+            ``_LineBlockCache`` key). ``None`` = resolve against the working
+            directory. Inert on a line with no inline slot.
     """
 
     text: str
@@ -1624,6 +1667,9 @@ class ResolvedTextLine:
     scale_cutter_tolerance: float = DEFAULT_CUTTER_LADDER_TOLERANCE
     plain_text: str = ""
     styled_runs: Tuple[Run, ...] = ()
+    # compare=False: file-LOCATION context (see the attribute doc), and like
+    # `tool_options` it must not split the collision-sequence render cache.
+    toolpath_base_dir: Optional[str] = field(default=None, compare=False)
     cutter_size: Optional[float] = DEFAULT_CUTTER_SIZE
     cutter_buffer: float = DEFAULT_CUTTER_BUFFER_TEXT
     target_boldness_factor: float = DEFAULT_TARGET_BOLDNESS_FACTOR
@@ -1714,8 +1760,77 @@ class ResolvedTextLine:
             kern_pos=self.kern_pos_string,
             kern_neg=self.kern_neg_string,
             color_resolver=_canonical_text_color,
+            toolpath_resolver=self.inline_toolpath_resolver,
         )
         return replace(self, text=text, plain_text=styled.plain_text, styled_runs=styled.runs)
+
+    @property
+    def inline_toolpath_resolver(self) -> Optional[Callable[[str], str]]:
+        """THE ONE resolver handed to every parse of this line's text.
+
+        A ``<toolpath>`` payload's path is canonicalized at PARSE time (the
+        ``<f:...>``/``<tc:...>`` mirror): the ref carries the path the pipeline
+        will actually open, a missing file aborts the job at parse time with
+        the tag position, and :func:`serialize_runs` re-emits the canonical
+        form -- so the line-content reflow, which serializes a line to raw text
+        and re-parses it, re-resolves a canonical path to identity (idempotent)
+        instead of drifting. Existence is checked HERE (at resolve time, the
+        earliest point the job's own directory is known), not by the renderer:
+        a slot's file must be present before a plate is cut, and a
+        ``MarkupError`` names the label and the tag position, where the
+        renderer's ``ToolpathError`` would only name the path.
+
+        Returns:
+            ``(raw path -> canonical path string)`` built from
+            :attr:`toolpath_base_dir`, or ``None`` when the line records no
+            base (a hand-rolled line: keep the authored path verbatim, exactly
+            as a direct API call to :func:`parse_markup` does).
+        """
+        if self.toolpath_base_dir is None:
+            return None
+        return _spec_toolpath_resolver(Path(self.toolpath_base_dir))
+
+    @property
+    def per_char_toolpaths(self) -> Tuple[Optional[ToolpathRef], ...]:
+        """Per-character ``<toolpath>`` refs aligned with :attr:`plain_text`.
+
+        Empty tuple when the line carries no parsed markup (the renderers'
+        fast path); ``None`` at every ordinary character, the slot's
+        :class:`~plt_optimizer.generate.markup.ToolpathRef` at the marker
+        character (:data:`~plt_optimizer.generate.markup.TOOLPATH_MARKER`) the
+        tag emitted in its place. DERIVED from :attr:`styled_runs` (never a
+        stored positional array), so a pre-pass that rewrites the line's text
+        (:meth:`with_markup`, the line-content reflow) keeps every slot on its
+        own pose -- a positional array would go stale when words move.
+        """
+        return tuple(
+            style.toolpath for run in self.styled_runs for style in (run.style,) * len(run.text)
+        )
+
+    @property
+    def has_inline_toolpath(self) -> bool:
+        """True when this line embeds at least one inline ``<toolpath>`` slot.
+
+        The renderer's dispatch: a line with inline slots must render through
+        the composed (per-run) walker, which is the only path that places
+        segments at a running text cursor. Distinct from :attr:`toolpath`, the
+        WHOLE-LINE imported item (a content item with no glyphs at all).
+        """
+        return any(run.style.toolpath is not None for run in self.styled_runs)
+
+    @property
+    def inline_toolpath_refs(self) -> Tuple[ToolpathRef, ...]:
+        """The line's inline slots in reading order, duplicates removed.
+
+        Returns:
+            Distinct refs, first-occurrence order (a line repeating one slot is
+            one entry -- the entry the fit gate and the layout report name).
+        """
+        seen: Dict[ToolpathRef, None] = {}
+        for run in self.styled_runs:
+            if run.style.toolpath is not None:
+                seen.setdefault(run.style.toolpath, None)
+        return tuple(seen)
 
     @property
     def bold_flags(self) -> Tuple[bool, ...]:
@@ -5312,6 +5427,9 @@ def _resolve_toolpath_line(
         align_group_id=-1,
         list_item=False,
         toolpath=geometry,
+        # The geometry is already loaded (its path canonicalized by the caller),
+        # and a whole-line item carries no inline slots, so this line needs no
+        # file-location context of its own.
         tool_options=declared_class_values(line.tool_options, TEXT_CLASS),
     )
 
@@ -5895,8 +6013,13 @@ def _resolve_content(
         # font resolver canonicalizes every <f:...> argument at open time, so
         # an unknown run font aborts here with the tag position (MarkupError)
         # and the reflow round-trip re-resolves canonical names to identity.
-        # The manual-kern marker strings are validated against the EFFECTIVE
-        # delimiters and stripped by the same parse (they never engrave).
+        # An inline <toolpath> payload's path is canonicalized against the
+        # SPEC directory here (the <f:...> mirror) and checked for existence,
+        # so a spec-relative artwork path resolves exactly like a content
+        # item's `path`, a missing file aborts the job with the tag position,
+        # and the raw text carries the canonical path (the reflow round-trip).
+        # spec_dir=None (a library caller) keeps the authored path and the
+        # resolve_toolpath_path cwd fallback.
         markup_left, markup_right = split_brackets(line_html_brackets)
         _validate_kern_markers(
             label_id=label_id,
@@ -5915,6 +6038,7 @@ def _resolve_content(
             kern_pos=line_kern_pos_string,
             kern_neg=line_kern_neg_string,
             color_resolver=_canonical_text_color,
+            toolpath_resolver=(None if spec_dir is None else _spec_toolpath_resolver(spec_dir)),
         )
 
         # Scale markup: a `<scale:N>` run engraves with the cutter that its
@@ -6143,6 +6267,11 @@ def _resolve_content(
                 scale_cutter_tolerance=tolerance_factor,
                 plain_text=styled.plain_text,
                 styled_runs=styled.runs,
+                # File-location context for an inline <toolpath>: the RENDER
+                # loads the slot geometry (long after this parse), and the
+                # reflow's serialize/re-parse round-trip needs the same base to
+                # keep a canonical path idempotent.
+                toolpath_base_dir=None if spec_dir is None else str(spec_dir),
                 cutter_size=line_cutter_size,
                 cutter_buffer=line_cutter_buffer,
                 target_boldness_factor=line_target_boldness_factor,

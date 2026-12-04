@@ -1888,11 +1888,12 @@ def parse_markup(
             applied to every ``<toolpath>`` payload's path at parse time (the
             ``<f:...>``/``<tc:...>`` resolver mirror). The pipeline injects the
             job-spec-relative lookup
-            (:func:`plt_optimizer.generate.toolpath.resolve_toolpath_path`), so
-            the ref carries the file the pipeline will actually read, a missing
-            file is a :class:`MarkupError` naming the tag position (fail-loud),
-            and :func:`serialize_runs` re-emits the canonical path (the reflow
-            round-trip resolves a canonical path to identity). ``None`` (direct
+            (:func:`plt_optimizer.generate.toolpath.resolve_toolpath_path`)
+            plus an existence check, so the ref carries a file the pipeline can
+            actually open, a missing file is a :class:`MarkupError` naming the
+            tag position (fail-loud), and :func:`serialize_runs` re-emits the
+            canonical path (the reflow round-trip resolves a canonical path to
+            identity). ``None`` (direct
             API, the digest canonicalizer, the line-content reflow) keeps the
             authored path verbatim -- the markup package stays free of pipeline
             imports and of file-system access.
@@ -2092,7 +2093,7 @@ def parse_markup(
             if spec.name == TOOLPATH_TAG and toolpath_resolver is not None:
                 # The <toolpath> mirror of the font/color resolvers: canonicalize
                 # the payload's PATH at parse time (validating the whole payload
-                # on the way) so the ref carries the file the pipeline will read,
+                # on the way) so the ref carries a file the pipeline can open,
                 # a missing file fails loud with the tag position, and
                 # serialize_runs re-emits the canonical path for the reflow.
                 try:
