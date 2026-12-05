@@ -74,10 +74,13 @@ python scripts/run_integration_test.py tests_deps --no-timing-csv     # record n
 python scripts/run_integration_test.py tests_deps --timing-csv bench/sweep.csv
 ```
 
+Columns, grouped by meaning (the file's own order is the 17 base columns then
+`stage_*`, left to right in the table's first column):
+
 | Column | Source |
 |---|---|
 | `run_id` / `run_ts` | One sweep's 8-hex-character id / its start time — rows sharing a `run_id` ran together, in `index` order |
-| `index` / `spec` / `output_dir` | 1-based position in the sweep, the YAML run, and its output directory (repo-relative when the path is inside the repo) |
+| `index` / `spec` / `output_dir` | 1-based position in the sweep, the YAML run (the default spec's own path when the run was started with no `PATH`), and its output directory (repo-relative when the path is inside the repo) |
 | `name` / `kind` | Job name and `job` / `jobset`, read back from the run's own `generation_report/report.json` |
 | `status` / `exit_code` / `error` | `PASS` / `FAIL`, the pipeline's exit code, and the report's failure reason (truncated to 300 characters) |
 | `started_at` / `finished_at` | ISO 8601 with UTC offset, bracketing the single pipeline call |
@@ -148,6 +151,17 @@ read-only output directory or a full disk costs the rows, never the run. The
 sweep keeps what it measured, retries on the next run, and says once at the end
 that the file is stale (`[WARN] Timing CSV not written (…)`); the exit code stays
 the pipeline's verdict.
+
+An existing file that is not a timing CSV is never touched: a CSV whose header
+lacks `run_id` and `duration_s` (an unrelated export such as the tracked
+`profiling/summary.csv`, which is keyed by `run_id` alone) is refused outright —
+the sweep writes nothing there, keeps its rows in memory, and says so
+(`[WARN] Timing CSV not written (refusing to overwrite a non-timing CSV)`).
+A file that is present but unreadable — re-saved by a spreadsheet in legacy
+cp1252 — loses its history and says so
+(`[WARN] Timing CSV history not reused (unreadable (UnicodeDecodeError))`): that
+file is this CSV's own history, not another tool's data, so it is rewritten in the
+current schema.
 
 ### Jobset Mode
 

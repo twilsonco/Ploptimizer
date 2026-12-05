@@ -337,6 +337,17 @@ _TIMING_BASE_COLUMNS: tuple[str, ...] = (
 )
 """The CSV's fixed leading columns, in order; ``stage_*`` columns follow."""
 
+_TIMING_HISTORY_MARKERS = frozenset({"run_id", "duration_s"})
+"""Columns an existing CSV must carry for its rows to be read as our history.
+
+``profiling/summary.csv`` is keyed by ``run_id`` too and is a TRACKED file, so
+``run_id`` alone would let a mistyped ``--timing-csv`` rewrite it into this
+schema; requiring ``duration_s`` too names this file's own shape.
+"""
+
+_DEFAULT_SPEC_PATH = REPO_ROOT / "tests_deps" / "test123_spec.yaml"
+"""The spec a no-argument run executes, named by that run's timing row."""
+
 
 def _default_timing_csv_path() -> Path:
     """Return the timing CSV's default path, inside the harness output root.
@@ -349,7 +360,7 @@ def _default_timing_csv_path() -> Path:
     Returns:
         The absolute default path of the timing CSV.
     """
-    return _resolve_output_dir(REPO_ROOT / "tests_deps" / "test123_spec.yaml", None) / "timing.csv"
+    return _resolve_output_dir(_DEFAULT_SPEC_PATH, None) / "timing.csv"
 
 
 def _timing_display_path(path: Path | None) -> str:
@@ -546,6 +557,10 @@ class _TimingRecorder:
     """Rows loaded from an existing file (excluded from the printed delta)."""
     write_error: str = ""
     """Why the last write failed (empty when the file is current)."""
+    history_note: str = ""
+    """Why an existing file's rows were NOT loaded (empty when they were)."""
+    foreign: bool = False
+    """True when the existing file is another tool's CSV, which must not be overwritten."""
 
     @classmethod
     def open(cls, path: Path, fresh: bool = False) -> _TimingRecorder:
@@ -567,9 +582,19 @@ class _TimingRecorder:
             # BOM, which would otherwise rename the first column to "\ufeffrun_id".
             with path.open(newline="", encoding="utf-8-sig") as handle:
                 reader = csv.DictReader(handle)
-                for column in reader.fieldnames or ():
-                    if column:
-                        recorder._note_column(column)
+                header = [column for column in reader.fieldnames or () if column]
+                if len(header) > 1 and not _TIMING_HISTORY_MARKERS.issubset(header):
+                    # A multi-column header that is not ours means another tool's
+                    # file: flush replaces the WHOLE file, so writing here would
+                    # delete a tracked CSV (``--timing-csv profiling/summary.csv``,
+                    # a typo). Refuse, and keep the rows for a corrected path. A
+                    # one-column header is not another tool's schema but a corrupt
+                    # file of our own, which the unreadable path replaces.
+                    recorder.foreign = True
+                    recorder.history_note = "not a timing CSV (no run_id/duration_s)"
+                    return recorder
+                for column in header:
+                    recorder._note_column(column)
                 for row in reader:
                     recorder.rows.append({key: value for key, value in row.items() if key})
                     for column in row:
@@ -577,15 +602,26 @@ class _TimingRecorder:
                         # which would otherwise add a nameless column.
                         if column:
                             recorder._note_column(column)
-        except (OSError, csv.Error, UnicodeDecodeError):
+        except (OSError, csv.Error, UnicodeDecodeError) as exc:
             # A spreadsheet re-save is cp1252, so decoding raises ValueError - the
             # history is worth less than the sweep that is about to run.
             recorder.rows.clear()
             recorder.history_rows = 0
             recorder.columns = list(_TIMING_BASE_COLUMNS)
+            recorder.history_note = f"unreadable ({type(exc).__name__})"
             return recorder
         recorder.history_rows = len(recorder.rows)
         return recorder
+
+    @property
+    def history_skipped(self) -> bool:
+        """True when an existing file's rows were not loaded.
+
+        The reason is immaterial to the run (foreign schema, unreadable, or
+        ``--fresh-timing-csv``); it exists so the caller can say that the history
+        a previous sweep left behind did not survive this one.
+        """
+        return bool(self.history_note)
 
     def _note_column(self, column: str) -> None:
         """Add ``column`` to the header order if this file does not have it yet.
@@ -676,6 +712,12 @@ class _TimingRecorder:
             ``True`` when the file now carries every row, ``False`` when the
             write failed (and :attr:`write_error` says why).
         """
+        if self.foreign:
+            # The replacement is whole-file, so writing here would delete another
+            # tool's CSV. Refuse; the run keeps its rows in memory and the closing
+            # line reports the path as not written.
+            self.write_error = "refusing to overwrite a non-timing CSV"
+            return False
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             handle_fd, temp_name = tempfile.mkstemp(
@@ -722,7 +764,16 @@ def _report_timing_csv(timing: _TimingRecorder | None) -> None:
     """
     if timing is None or timing.written == 0:
         return
+    if timing.history_note:
+        # Naming the loss matters: a silent rewrite of a history the operator
+        # expected to grow is how a week of profiling records disappears.
+        logger.warning(f"Timing CSV history not reused ({timing.history_note}): {timing.path}")
+        print(
+            f"\n[WARN] Timing CSV history not reused ({timing.history_note}): "
+            f"{_timing_display_path(timing.path)}"
+        )
     if timing.write_error:
+        logger.warning(f"Timing CSV not written ({timing.write_error}): {timing.path}")
         print(
             f"\n[WARN] Timing CSV not written ({timing.write_error}): "
             f"{_timing_display_path(timing.path)}"
@@ -1763,11 +1814,7 @@ def _run_single_spec(spec_override: Path | None) -> int:
     stage = "prep"
     capture = ReportCapture()
     stage_timings = StageTimings()
-    job_yaml = (
-        spec_override
-        if spec_override is not None
-        else REPO_ROOT / "tests_deps" / "test123_spec.yaml"
-    )
+    job_yaml = spec_override if spec_override is not None else _DEFAULT_SPEC_PATH
     if not job_yaml.is_absolute():
         job_yaml = REPO_ROOT / job_yaml
     output_dir = _resolve_output_dir(job_yaml, spec_override)
@@ -2268,14 +2315,19 @@ def _run_single_path(spec_path: Path | None, timing: _TimingRecorder | None) -> 
     start = time.perf_counter()
     exit_code = _run_auto(spec_path) if spec_path is not None else _run_single_spec(None)
     if timing is not None:
+        # The row names the spec that RAN: a no-argument run has no path from the
+        # command line, and a blank ``spec`` cell groups those rows under "" in
+        # every consumer that keys by spec. The output root stays the shared tree
+        # (no per-spec subdirectory), which is what the default run writes to.
+        spec = _DEFAULT_SPEC_PATH if spec_path is None else spec_path
         output_dir = (
-            _resolve_output_dir(spec_path, spec_path)
+            _resolve_output_dir(spec, spec)
             if spec_path is not None
-            else _resolve_output_dir(Path("test123_spec.yaml"), None)
+            else _resolve_output_dir(spec, None)
         )
         timing.record(
             index=1,
-            spec_path=spec_path,
+            spec_path=spec,
             output_dir=output_dir,
             exit_code=exit_code,
             started_at=started_at,
@@ -2336,7 +2388,9 @@ def _usage() -> str:
     """Return the command-line usage text."""
     return (
         "Usage: run_integration_test.py [--no-plots] [--keep-old-plt-dir]\n"
-        "       [--keep-old-pdf-dir] [--keep-old-report-dir] [PATH]\n"
+        "       [--keep-old-pdf-dir] [--keep-old-report-dir]\n"
+        "       [--timing-csv PATH] [--fresh-timing-csv] [--no-timing-csv]\n"
+        "       [PATH]\n"
         "\n"
         "  PATH         A job spec YAML, a jobset YAML, or a directory\n"
         "               of them. Jobsets are auto-detected by their\n"
@@ -2378,6 +2432,9 @@ def _usage() -> str:
         "               appending to its history.\n"
         "  --no-timing-csv\n"
         "               Do not write a timing CSV at all.\n"
+        "               The timing switches are read in command-line order and\n"
+        "               the last one wins: --no-timing-csv --timing-csv P writes\n"
+        "               to P, --timing-csv P --no-timing-csv writes nothing.\n"
         "  -h, --help   Show this message.\n"
     )
 

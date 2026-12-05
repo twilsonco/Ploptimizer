@@ -138,7 +138,7 @@ powershell -Command "irm https://astral.sh/uv/install.ps1 | iex"
    Not optional in practice for the steps below: `pytest` is what installs
    `pytest`, `pytest-cov`, `mypy` and `ruff`, and the project's `addopts` in
    `pyproject.toml` measure coverage, so a bare `uv sync` environment cannot even
-   run `pytest --version` (it exits with `unrecognized arguments: --cov=src`).
+   run `pytest --version` (it exits with `unrecognized arguments: --cov=plt_optimizer`).
 
 5. (Optional) For system tray GUI mode on **Windows only**:
    ```powershell

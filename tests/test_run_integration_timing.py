@@ -203,12 +203,36 @@ class TestTimingCsvSchema:
     """The CSV's columns and the values each row carries."""
 
     def test_header_is_the_base_columns(self, harness: Any, tmp_path: Path) -> None:
-        """A sweep with no report stages writes exactly the base columns."""
+        """A sweep with no report stages writes exactly the documented columns.
+
+        The header is pinned as a LITERAL, not against ``_TIMING_BASE_COLUMNS``:
+        asserting the writer's own tuple would pass through any rename or
+        reorder, and the file's column names are the contract the profiling
+        tools key on (``run_id`` / ``run_ts`` / ``spec`` / ``stage_<name>_s``).
+        """
         csv_path = tmp_path / "timing.csv"
         recorder = harness._TimingRecorder.open(csv_path)
         _record(harness, recorder, output_dir=tmp_path / "run")
 
-        assert _header(csv_path) == list(harness._TIMING_BASE_COLUMNS)
+        assert _header(csv_path) == [
+            "run_id",
+            "run_ts",
+            "index",
+            "spec",
+            "name",
+            "kind",
+            "status",
+            "exit_code",
+            "started_at",
+            "finished_at",
+            "duration_s",
+            "job_duration_s",
+            "overhead_s",
+            "plates",
+            "labels",
+            "error",
+            "output_dir",
+        ]
 
     def test_row_carries_identity_timing_and_size(self, harness: Any, tmp_path: Path) -> None:
         """Every base column is filled from the run, its report, and the clock."""
@@ -301,14 +325,21 @@ class TestTimingCsvSchema:
         """A pathological report cannot put a megabyte of text in one cell."""
         output_dir = tmp_path / "out"
         report = _success_report()
-        report["job"]["error"] = {"message": "x" * 5000}
+        report["job"]["error"] = {
+            "type": "RuntimeError",
+            "message": "x" * 5000,
+            "stage": "export",
+        }
         _write_report(output_dir, report)
         recorder = harness._TimingRecorder.open(tmp_path / "timing.csv")
 
         _record(harness, recorder, output_dir=output_dir, exit_code=1)
 
         (row,) = _rows(tmp_path / "timing.csv")
-        assert len(row["error"]) == harness._TIMING_ERROR_MAX_CHARS
+        # 300 is the documented cell cap - pinned as a literal so shrinking the
+        # constant is a deliberate change, not a silent one.
+        assert len(row["error"]) == 300
+        assert row["error"].startswith("RuntimeError: xxx")
 
     def test_row_exists_without_a_report(self, harness: Any, tmp_path: Path) -> None:
         """A run that failed before writing a report still gets its timing row."""
@@ -528,7 +559,7 @@ class TestTimingCsvHistory:
         the columns it becomes a nameless column that every later row pads.
         """
         csv_path = tmp_path / "timing.csv"
-        csv_path.write_text("run_id,name\nabcd1234,Cafe,extra\n", encoding="utf-8")
+        csv_path.write_text("run_id,duration_s,name\nabcd1234,1.5,Cafe,extra\n", encoding="utf-8")
 
         recorder = harness._TimingRecorder.open(csv_path)
         _record(harness, recorder, output_dir=tmp_path / "run")
@@ -549,7 +580,9 @@ class TestTimingCsvHistory:
         csv_path = tmp_path / "timing.csv"
         # A field over csv's 128 KiB limit (a spreadsheet that dumped a blob into
         # one cell) fails while reading rows, after the header was absorbed.
-        csv_path.write_text("run_id,legacy_col\na," + "x" * 200_000 + "\n", encoding="utf-8")
+        csv_path.write_text(
+            "run_id,duration_s,legacy_col\na,1.0," + "x" * 200_000 + "\n", encoding="utf-8"
+        )
 
         recorder = harness._TimingRecorder.open(csv_path)
         _record(harness, recorder, output_dir=tmp_path / "run")
@@ -603,7 +636,7 @@ class TestTimingCsvHistory:
         assert len(_rows(csv_path)) == 2
 
     def test_a_write_failure_is_reported_and_the_run_survives(
-        self, harness: Any, tmp_path: Path
+        self, harness: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A locked CSV costs the file, never the run (the shop opens it in Excel).
 
@@ -614,17 +647,25 @@ class TestTimingCsvHistory:
         failure is handled: both ``main()`` and ``_run_directory`` call it.
         """
         recorder = harness._TimingRecorder.open(tmp_path / "timing.csv")
+        locked = {"on": True}
         real_replace = harness.os.replace
-        harness.os.replace = lambda src, dst: (_ for _ in ()).throw(PermissionError("locked"))
-        try:
-            _record(harness, recorder, output_dir=tmp_path / "run_a")
-        finally:
-            harness.os.replace = real_replace
+
+        def _replace(src: str, dst: str) -> None:
+            """Emulate a spreadsheet lock on the destination, then its release."""
+            if locked["on"]:
+                raise PermissionError("locked")
+            real_replace(src, dst)
+
+        monkeypatch.setattr(harness.os, "replace", _replace)
+
+        _record(harness, recorder, output_dir=tmp_path / "run_a")
 
         assert recorder.write_error == "PermissionError: locked"
         assert not (tmp_path / "timing.csv").exists()
 
-        # The row survived the failed write, so the next flush recovers it.
+        # The row survived the failed write, so the next flush recovers it - the
+        # shop closing the spreadsheet is enough, no re-run needed.
+        locked["on"] = False
         assert recorder.flush() is True
         assert recorder.write_error == ""
         assert len(_rows(tmp_path / "timing.csv")) == 1
@@ -653,6 +694,64 @@ class TestTimingCsvHistory:
         _record(harness, recorder, output_dir=tmp_path / "run_a")
 
         assert len(_rows(csv_path)) == 1
+
+    def test_a_foreign_csv_is_never_overwritten(self, harness: Any, tmp_path: Path) -> None:
+        """Pointing ``--timing-csv`` at another tool's CSV must not destroy it.
+
+        ``flush`` replaces the WHOLE file, so a mistyped path (the tracked
+        ``profiling/summary.csv``, which is keyed by ``run_id`` too) would have
+        its contents replaced by this schema. Only a header carrying ``run_id``
+        AND ``duration_s`` is this file's own history; anything else is left
+        byte-for-byte alone and reported as not written.
+        """
+        csv_path = tmp_path / "summary.csv"
+        original = (
+            "run_id,run_ts,spec,wall_s\nabc12345,2026-01-01T00:00:00+08:00,bench/a.yaml,12.5\n"
+        )
+        csv_path.write_text(original, encoding="utf-8")
+
+        recorder = harness._TimingRecorder.open(csv_path)
+        _record(harness, recorder, output_dir=tmp_path / "run")
+
+        assert recorder.history_skipped
+        assert recorder.flush() is False
+        assert recorder.write_error == "refusing to overwrite a non-timing CSV"
+        assert csv_path.read_text(encoding="utf-8") == original
+
+    def test_report_names_history_that_was_not_reused(
+        self, harness: Any, tmp_path: Path, capsys: pytest.CaptureFixture
+    ) -> None:
+        """Losing a history the operator expected to grow is said out loud.
+
+        A silent restart is how a month of profiling records vanishes into a
+        spreadsheet re-save, so the closing lines name both losses: the history
+        that was skipped and the sweep's rows that were written anyway.
+        """
+        csv_path = tmp_path / "timing.csv"
+        csv_path.write_bytes("run_id,run_ts,spec\nabc,t,jos\xe9\n".encode("cp1252"))
+        recorder = harness._TimingRecorder.open(csv_path)
+        recorder.rows.append({"run_id": recorder.run_id})
+        capsys.readouterr()
+
+        harness._report_timing_csv(recorder)
+
+        captured = capsys.readouterr().out
+        assert "[WARN] Timing CSV history not reused (unreadable (UnicodeDecodeError))" in captured
+        assert "[OK] Timing CSV:" in captured
+
+    def test_report_prints_no_history_warning_when_history_loaded(
+        self, harness: Any, tmp_path: Path, capsys: pytest.CaptureFixture
+    ) -> None:
+        """The common case stays a single clean line."""
+        recorder = harness._TimingRecorder.open(tmp_path / "timing.csv")
+        recorder.rows.append({"run_id": recorder.run_id})
+        capsys.readouterr()
+
+        harness._report_timing_csv(recorder)
+
+        captured = capsys.readouterr().out
+        assert "history not reused" not in captured
+        assert "[OK] Timing CSV:" in captured
 
 
 class TestDirectoryModeWiring:
@@ -690,6 +789,68 @@ class TestDirectoryModeWiring:
         assert any(cell for _, cell in stage_cells)
         assert "[OK] Timing CSV:" in captured
         assert f"(+{len(rows)} rows, run_id {rows[0]['run_id']})" in captured
+        # The console contract: the timing sidecar must not touch the summary the
+        # shop reads, so the banner and its per-file lines are pinned here.
+        assert "DIRECTORY RUN SUMMARY" in captured
+        assert "[PASS] jobset_exp_a.yaml" in captured
+        assert "[PASS] jobset_exp_b.yaml" in captured
+        assert f"[PASS] {JOBSET_FIXTURE}" in captured
+
+    def test_the_real_default_path(self, harness: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The documented default, with nothing patched.
+
+        Every other test in this file runs under the :func:`out` sandbox, which
+        redirects the default path, so the shipped default is pinned here.
+        """
+        assert (
+            harness._default_timing_csv_path()
+            == REPO_ROOT / "test_output" / "integration_test" / "timing.csv"
+        )
+
+    def test_a_failing_run_does_not_cost_the_rest_of_the_sweep(
+        self, harness: Any, out: Path, tmp_path: Path, capsys: pytest.CaptureFixture
+    ) -> None:
+        """One broken spec cannot truncate the sweep's record.
+
+        Rows are written per run, so the ranking keeps the failure (with its
+        reason) and every run after it keeps its own row and exit code - the
+        property the profiling pass depends on to see the whole picture.
+        """
+        specs = tmp_path / "specs"
+        _copy_batch(specs)
+        # Sorted first, so it fails before the healthy specs run.
+        (specs / "aaa_broken.yaml").write_text("job:\n  name: broken\n", encoding="utf-8")
+        csv_path = out / "timing.csv"
+        capsys.readouterr()
+
+        code = harness.main([str(specs), "--no-plots", "--timing-csv", str(csv_path)])
+
+        captured = capsys.readouterr().out
+        assert code == 1
+        rows = _rows(csv_path)
+        assert [row["index"] for row in rows] == ["1", "2", "3", "4"]
+        assert [row["name"] for row in rows[1:]] == [row["name"] for row in rows[1:]]
+        assert [row["status"] for row in rows] == ["FAIL", "PASS", "PASS", "PASS"]
+        assert [row["exit_code"] for row in rows] == ["1", "0", "0", "0"]
+        assert rows[0]["error"]
+        assert all(float(row["duration_s"]) > 0 for row in rows)
+        assert "[FAIL] aaa_broken.yaml" in captured
+        assert "[PASS] jobset_exp_a.yaml" in captured
+        assert "[OK] Timing CSV:" in captured
+
+    def test_the_csv_parent_directory_is_created(
+        self, harness: Any, out: Path, tmp_path: Path, capsys: pytest.CaptureFixture
+    ) -> None:
+        """``--timing-csv bench/sweep.csv`` works from a clean checkout."""
+        spec = _copy_batch(tmp_path / "specs")
+        csv_path = out / "bench" / "deeper" / "sweep.csv"
+        capsys.readouterr()
+
+        harness.main([str(spec), "--no-plots", "--timing-csv", str(csv_path)])
+
+        capsys.readouterr()
+        assert csv_path.is_file()
+        assert len(_rows(csv_path)) == 1
 
     def test_default_path_follows_the_output_root(
         self, harness: Any, out: Path, tmp_path: Path, capsys: pytest.CaptureFixture
@@ -852,6 +1013,27 @@ class TestSingleSpecModeWiring:
         rows = _rows(csv_path)
         assert len(rows) == 2
         assert len({row["run_id"] for row in rows}) == 2
+
+    def test_the_default_run_names_the_spec_it_ran(
+        self, harness: Any, out: Path, capsys: pytest.CaptureFixture
+    ) -> None:
+        """A no-argument run records the spec it executed, not a blank cell.
+
+        The consumers key rows by ``spec`` (``iteration_report.py``, the docs'
+        ranking snippet), so a blank cell would gather every default run under
+        the empty string and hide which pipeline produced them.
+        """
+        csv_path = out / "timing.csv"
+        capsys.readouterr()
+
+        code = harness.main(["--no-plots", "--timing-csv", str(csv_path)])
+
+        capsys.readouterr()
+        assert code == 0
+        (row,) = _rows(csv_path)
+        assert row["spec"] == "tests_deps/test123_spec.yaml"
+        assert row["kind"] == "job"
+        assert row["status"] == "PASS"
 
 
 class TestCliSurface:
