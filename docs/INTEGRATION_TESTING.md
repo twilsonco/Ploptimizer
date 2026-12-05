@@ -153,8 +153,8 @@ whose name carries non-ASCII characters reads back as mojibake on a Windows box 
 the identity and timing columns are pure ASCII and rank fine; a follow-up should
 open these files as `utf-8-sig` (filed with the profiling item in
 [TODO.md](TODO.md)). Deep profiling (cProfile, repeats, peak memory) of whatever
-tops the ranking is a separate harness: [`profile_generate.py`](../scripts/profile_generate.py) with its
-own tracked history at `profiling/summary.csv`, documented in
+tops the ranking is a separate harness: [`profile_generate.py`](../scripts/profile_generate.py),
+with its own tracked history at `profiling/summary.csv`, documented in
 [PROFILING.md](PROFILING.md).
 
 The harness prints one line after the run summary naming the file, how many rows
