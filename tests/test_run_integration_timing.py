@@ -1089,9 +1089,11 @@ class TestDirectoryModeWiring:
         The docs show ``--timing-csv bench/sweep.csv`` and the harness resolves the
         positional ``PATH`` against the repo root; a CSV resolved against the CWD
         instead lands beside whatever directory the sweep was started from, and the
-        sweep closes by printing an absolute path the operator never typed. Started
-        from ``/tmp`` so the two roots cannot be confused, with the spec directory
-        given RELATIVE to the repo exactly as the shop types it.
+        sweep closes by printing an absolute path the operator never typed. The
+        working directory is a foreign directory OUTSIDE the repo, so the sweep
+        runs with the repo as CWD: a test that chdir'ed the process into the shell's
+        tree would run a real pipeline from there and write the repo's
+        ``logs_generate/`` under a sibling test's feet.
         """
         root = REPO_ROOT / "test_output" / "integration_test" / f"timing_{tmp_path.name}"
         monkeypatch.setattr(
@@ -1102,22 +1104,17 @@ class TestDirectoryModeWiring:
         specs = root / "specs"
         try:
             _copy_batch(specs)
-            monkeypatch.chdir("/tmp")
+            outside = tmp_path / "elsewhere"
+            outside.mkdir()
+            monkeypatch.chdir(outside)
             capsys.readouterr()
 
-            code = harness.main(
-                [
-                    str(Path("test_output/integration_test") / root.name / "specs"),
-                    "--no-plots",
-                    "--timing-csv",
-                    "r4_relative.csv",
-                ]
-            )
+            code = harness.main([str(specs), "--no-plots", "--timing-csv", "r4_relative.csv"])
 
             captured = capsys.readouterr().out
             written = REPO_ROOT / "r4_relative.csv"
             assert code == 0
-            assert not Path("/tmp/r4_relative.csv").exists()
+            assert not (outside / "r4_relative.csv").exists()
             assert written.is_file(), "the CSV must land in the repo, like PATH does"
             assert "[OK] Timing CSV: r4_relative.csv" in captured
         finally:
