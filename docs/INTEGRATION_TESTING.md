@@ -115,6 +115,25 @@ for row in rows[:10]:
 PY
 ```
 
+The column set is the repo's existing profiling idiom — `run_id` / `run_ts` /
+`spec` identity columns plus one numeric `stage_<name>_s` per stage — so the
+profiling tools already in the tree read this file unchanged (verified on a live
+sweep):
+
+```bash
+python scripts/plot_profiling_history.py --csv test_output/integration_test/timing.csv
+python .github/skills/generate-pipeline-optimization/scripts/iteration_report.py \
+    --csv test_output/integration_test/timing.csv --metric duration_s
+```
+
+The plotter writes one trend PNG per numeric column under
+`test_output/profiling/plots/`; `iteration_report.py` compares two `run_id`s and
+defaults to the profiling CSV's `wall_s`, so name `duration_s` here. Deep
+profiling (cProfile, repeats, peak memory) of whatever tops the ranking is a
+separate harness: [`profile_generate.py`](../scripts/profile_generate.py) with its
+own tracked history at `profiling/summary.csv`, documented in
+[PROFILING.md](PROFILING.md).
+
 The harness prints one line after the run summary naming the file, how many rows
 it added and the id they carry:
 

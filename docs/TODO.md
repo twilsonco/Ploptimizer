@@ -62,7 +62,10 @@
 
 - [x] Enhance `run_integration_test.py` so that when it's run on a directory, it outputs a CSV file with timing information for each test, including start time, end time, and duration. This is in order to collect a list of log-running jobs in order to perform some profiling and optimization on the generation pipeline, which will follow as a separate task. → DONE (2026-12-05; every run appends a row to `test_output/integration_test/timing.csv` — start, end, wall duration, size, and the report's per-stage seconds — see `docs/DONE.md` "Per-run timing CSV in the integration harness" and `docs/INTEGRATION_TESTING.md` §"Per-run timing CSV")
 
+- [x] Can we enhance `run_integration_test.py` and `plt-optimizer generate` so that the `--jobset` arg is no longer necessary. Should be able automatically identify jobset yaml files because the top-most field is `jobset`. → DONE (2026-12-04; auto-detected by the `jobset` root key and the flag fully removed — see `docs/plans/jobset-autodetect.md`)
+
 - [ ] Profile and optimize the generation pipeline based on the timing information collected from the enhanced `run_integration_test.py` CSV output. Identify slow-running jobs and optimize their processing to improve overall test suite performance.
+  - Data: `test_output/integration_test/timing.csv` - one row per run, ranked by `duration_s`, drilled into with the `stage_*_s` columns. See `docs/INTEGRATION_TESTING.md` §"Per-run timing CSV" for the ranking one-liners; the schema matches the existing profiling history CSVs, so `scripts/plot_profiling_history.py --csv …` plots it as-is and `scripts/profile_generate.py` (tracked history `profiling/summary.csv`, see `docs/PROFILING.md`) is the deep profiler for whatever surfaces on top.
 
 - [ ] Extend the `summary.txt` report to include price calculation based on the material use and size/number of characters.
   - Add an optional float `price` field to the job spec, cascading job -> plate -> label, with no default value.
