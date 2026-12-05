@@ -187,7 +187,8 @@ which every caller wraps in `try/except`, so reporting cannot fail a job.
   `summary.txt` shows a `weight:` section whose total equals Σ per-plate (the
   single-job phase 5 path is the one that regressed; `tests/test_run_integration_report.py::TestPhase5UsageWeight`
   pins it).
-- `main.py generate --jobset …` — `jobset.json` job rows carry `weight_total`
+- `main.py generate <jobset.yaml> …` (`jobset:` root auto-detected) —
+  `jobset.json` job rows carry `weight_total`
   and `jobset.total_weight_lb` equals the sum of the members' rows.
 - Manual: a single 16×24 label at the shop default density reads
   `1 lb 0 oz (1.000 lb)`; setting the value on one plate of a two-plate job

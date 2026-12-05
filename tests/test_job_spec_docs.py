@@ -286,7 +286,7 @@ class TestExampleSpecsParse:
             Jobset documents (root ``jobset:``) are excluded — they are
             parsed by ``parse_jobset_yaml`` and covered by
             ``tests/test_jobset_*.py``; ``parse_yaml`` refuses them by
-            design with a pointer to ``generate --jobset``. An empty list
+            design with a pointer to ``generate``. An empty list
             (directory deleted) skips the parametrized tests.
         """
         from plt_optimizer.generate.jobset import is_jobset_file

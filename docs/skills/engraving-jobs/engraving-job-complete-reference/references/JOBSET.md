@@ -23,11 +23,10 @@ jobset:
   - job: "job-b.yaml"
 ```
 
-Run it with `plt-optimizer generate batch.yaml` (the `jobset:` root is
-auto-detected; `--jobset batch.yaml` stays as the explicit alias);
-pre-flight it
-with `python scripts/validate_job_spec.py batch.yaml` (exit 0 on
-warnings, 1 on a gate error).
+Run it with `plt-optimizer generate batch.yaml`: the `jobset:` root
+is auto-detected and runs the batch pipeline.
+Pre-flight it with `python scripts/validate_job_spec.py batch.yaml`
+(exit 0 on warnings, 1 on a gate error).
 
 Validation entry point: `plt_optimizer.generate.jobset.parse_jobset_yaml
 (path)` (raises `ValueError`; a `job:` root is refused by `parse_yaml`, a

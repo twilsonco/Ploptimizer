@@ -140,14 +140,13 @@ Implementation: [`../generate/generation_report.py`](../generate/generation_repo
 (the report builder), `utils.logging.apply_log_levels` (the console/stream
 retuning), and the CLI's own `run()`.
 
-### `generate --jobset <batch.yaml>`
+### `generate <batch.yaml>` - jobset batch mode
 The batch form of the same command. A positional YAML whose root element is
 `jobset` is auto-detected (the `generate/jobset.py::is_jobset_file` root-key
-probe) and batched - `generate batch.yaml` is byte-identical to
-`generate --jobset batch.yaml`, the flag staying as the explicit alias
-(mutually exclusive with a positional spec, one of the two required) - so
-`plt-optimizer generate --jobset batch.yaml [-o OUT] [--no-plots] …` takes every
-other `generate` flag. All members are prepared through the single-job path
+probe) and batched - `plt-optimizer generate batch.yaml [-o OUT] [--no-plots] …`
+takes every
+other `generate` flag. There is no batch flag: the root element alone selects
+the pipeline. All members are prepared through the single-job path
 (`generate/job_prep.py`), packed as one pool, and exported as one run; the
 shared plates' PLT names keep naming the **owning job** (the table above is
 unchanged) and only the plate-level `all_<job_id>.pdf` proof is keyed by the

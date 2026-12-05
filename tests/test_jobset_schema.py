@@ -84,7 +84,7 @@ class TestParseJobsetYaml:
 
     def test_jobset_root_is_rejected_by_the_job_parser(self) -> None:
         """The reverse direction: a jobset fed to `parse_yaml`."""
-        with pytest.raises(ValueError, match="--jobset"):
+        with pytest.raises(ValueError, match="auto-detected"):
             parse_yaml(FIXTURES / "jobset_batch.yaml")
 
     def test_non_mapping_document_is_rejected(self) -> None:

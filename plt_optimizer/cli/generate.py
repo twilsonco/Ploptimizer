@@ -108,22 +108,9 @@ def setup_parser(parser: argparse.ArgumentParser) -> None:
         default=None,
         help=(
             "Path to the job specification YAML file, or to a jobset YAML "
-            "(auto-detected by its ``jobset`` root element and run as a "
-            "batch, exactly like --jobset)."
-        ),
-    )
-    parser.add_argument(
-        "--jobset",
-        type=Path,
-        default=None,
-        metavar="JOBSET.yaml",
-        help=(
-            "Explicit jobset mode: path to a jobset YAML file listing "
-            "several job specs to pack, export and report as one run "
-            "(per-job reports are written under <output>/<job_id>/"
-            "generation_report/ beside the batch report). Optional - passing "
-            "the jobset as the positional spec is auto-detected. Mutually "
-            "exclusive with a positional spec argument."
+            "(auto-detected by its ``jobset`` root element and run as one "
+            "batch: shared plate pool, per-cutter files, per-job reports "
+            "plus the jobset.json manifest)."
         ),
     )
     parser.add_argument(
@@ -221,11 +208,10 @@ def setup_parser(parser: argparse.ArgumentParser) -> None:
             "keeps the best (mirrors the optimize CLI)."
         ),
     )
-    # NOTE: the positional ``spec`` is optional so ``--jobset`` can replace it,
-    # which argparse cannot express for a positional + optional pair. The
-    # "exactly one of them" contract is therefore checked by
-    # :func:`_run_generate` at dispatch time (a parser pre-pass here would run
-    # every subparser's ``-h`` action as a side effect and hijack ``--help``).
+    # NOTE: the positional ``spec`` is optional so a missing path produces
+    # the dispatch-time error message from :func:`_run_generate` (a parser
+    # pre-pass here would run every subparser's ``-h`` action as a side
+    # effect and hijack ``--help``).
 
 
 def _sanitize_job_id(name: str) -> str:
@@ -493,9 +479,9 @@ def run(args: argparse.Namespace) -> int:
 def _run_generate(args: argparse.Namespace) -> int:
     """Execute the generate command (the body of :func:`run`).
 
-    Dispatches on the input: a positional job spec runs one job, a
-    positional jobset (root element ``jobset``) and ``--jobset`` both run
-    a set of jobs as one packing/export/report unit.
+    Dispatches on the input: a positional job spec runs one job; a
+    positional jobset (root element ``jobset``) runs a set of jobs as one
+    packing/export/report unit.
 
     Args:
         args: Parsed command-line arguments namespace.
@@ -503,6 +489,8 @@ def _run_generate(args: argparse.Namespace) -> int:
     Returns:
         Exit code (0 for success, non-zero for failure).
     """
+    # args.jobset is set by the auto-detection below (and by direct
+    # namespace construction in tests); no CLI flag populates it.
     if getattr(args, "jobset", None) is not None:
         return _run_generate_jobset(args)
 
@@ -510,9 +498,10 @@ def _run_generate(args: argparse.Namespace) -> int:
 
     if spec_path is None:
         print(
-            "Error: Missing the job specification path (or use --jobset).\n"
+            "Error: Missing the job specification path.\n"
             "Usage: plt-optimizer generate <job.yaml>\n"
-            "   or: plt-optimizer generate --jobset <jobset.yaml>",
+            "   or: plt-optimizer generate <jobset.yaml>  "
+            "(a ``jobset`` root is auto-detected)",
             file=sys.stderr,
         )
         return 1
@@ -530,14 +519,11 @@ def _run_generate(args: argparse.Namespace) -> int:
         return 1
 
     # Jobset auto-detection: a positional YAML whose root element is
-    # ``jobset`` runs the batch pipeline, so ``--jobset`` is no longer
-    # required. Routing through ``args.jobset`` with the positional
-    # cleared makes the flagless invocation byte-identical to
-    # ``--jobset`` (same path in the reports, same output-dir default,
-    # and the explicit ``--jobset <path> <positional>`` pair still hits
-    # the mutual-exclusion check inside the jobset runner). The probe
-    # is a raw root-key read that tolerates any file, and the module is
-    # imported lazily to keep CLI startup light (Win7 constraint).
+    # ``jobset`` runs the batch pipeline. Routing through ``args.jobset``
+    # with the positional cleared keeps the reports' spec_path pointing at
+    # the jobset file and the output-dir default at the jobset's parent.
+    # The probe is a raw root-key read that tolerates any file, and the
+    # module is imported lazily to keep CLI startup light (Win7 constraint).
     from plt_optimizer.generate.jobset import is_jobset_file
 
     if is_jobset_file(spec_path):
@@ -883,7 +869,7 @@ def _run_generate(args: argparse.Namespace) -> int:
 
 
 def _run_generate_jobset(args: argparse.Namespace) -> int:
-    """Execute the generate command in jobset mode (``--jobset``).
+    """Execute the generate command in jobset mode (a ``jobset``-rooted spec).
 
     A set of job specs is prepared with the single-job preparation path,
     merged into one namespaced pool, packed and exported as one run (shared
@@ -894,7 +880,8 @@ def _run_generate_jobset(args: argparse.Namespace) -> int:
 
     Args:
         args: Parsed command-line arguments namespace (``args.jobset`` is
-            the jobset YAML path).
+            the jobset YAML path, set by auto-detection; ``args.spec``
+            must be unset).
 
     Returns:
         Exit code (0 for success, non-zero for failure).
@@ -918,10 +905,13 @@ def _run_generate_jobset(args: argparse.Namespace) -> int:
 
     jobset_path: Path = args.jobset
     if args.spec is not None:
+        # Unreachable from the CLI (auto-detection clears the positional);
+        # guards direct calls with a hand-built namespace.
         print(
-            "Error: --jobset and the positional job spec are mutually exclusive.\n"
+            "Error: a jobset takes no positional job spec.\n"
             "Usage: plt-optimizer generate <job.yaml>\n"
-            "   or: plt-optimizer generate --jobset <jobset.yaml>",
+            "   or: plt-optimizer generate <jobset.yaml>  "
+            "(a ``jobset`` root is auto-detected)",
             file=sys.stderr,
         )
         return 1

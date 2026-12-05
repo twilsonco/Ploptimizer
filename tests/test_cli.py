@@ -148,9 +148,9 @@ class TestGenerateSubcommand:
     def test_generate_requires_spec_file(self, capsys: pytest.CaptureFixture) -> None:
         """Test that generate requires a specification file.
 
-        The positional is optional (``--jobset`` can replace it), so the
-        contract is enforced by the dispatcher: a bare ``generate`` prints the
-        usage line and returns non-zero instead of exiting at parse time.
+        The positional is optional, so the contract is enforced by the
+        dispatcher: a bare ``generate`` prints the usage line and returns
+        non-zero instead of exiting at parse time.
         """
         from main import main
 
@@ -159,24 +159,24 @@ class TestGenerateSubcommand:
 
         err = capsys.readouterr().err
         assert "Missing the job specification path" in err
-        assert "--jobset" in err
 
-    def test_generate_accepts_jobset_flag(self) -> None:
-        """``--jobset`` parses as a path and leaves the positional unset."""
+    def test_generate_rejects_the_removed_jobset_flag(self) -> None:
+        """``--jobset`` is gone: jobsets are auto-detected, no flag exists."""
         from plt_optimizer.cli.generate import setup_parser
 
         parser = argparse.ArgumentParser()
         setup_parser(parser)
 
-        args = parser.parse_args(["--jobset", "batch.yaml"])
-        assert args.jobset == Path("batch.yaml")
-        assert args.spec is None
+        with pytest.raises(SystemExit) as excinfo:
+            parser.parse_args(["--jobset", "batch.yaml"])
+        assert excinfo.value.code == 2
 
     def test_generate_jobset_runs_the_jobset_pipeline(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
     ) -> None:
-        """End to end: ``generate --jobset`` packs the set, writes shared per-cutter
-        PLTs, one report per member, ``jobset.json`` and the batch report.
+        """End to end: ``generate batch.yaml`` packs the set, writes shared
+        per-cutter PLTs, one report per member, ``jobset.json`` and the batch
+        report.
 
         Runs with the repo's real ``job-config.json``/``tools.json`` and the
         two-member export fixture, plots disabled (matplotlib is not a CLI
@@ -193,7 +193,6 @@ class TestGenerateSubcommand:
         argv = [
             "plt-optimizer",
             "generate",
-            "--jobset",
             str(REPO_ROOT / FIXTURES / "jobset_export_batch.yaml"),
             "--job-config",
             str(REPO_ROOT / REPO_CONFIG),
@@ -248,10 +247,10 @@ class TestGenerateSubcommand:
     def test_generate_detects_a_positional_jobset(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """A positional YAML with a ``jobset`` root routes to the batch runner.
 
-        ``--jobset`` is no longer required: the dispatcher probes the root
-        element (``plt_optimizer.generate.jobset.is_jobset_file``) and hands
-        the path to the jobset runner with the positional cleared, so the
-        flagless invocation is byte-identical to the flagged one.
+        The dispatcher probes the root element
+        (``plt_optimizer.generate.jobset.is_jobset_file``) and hands the path
+        to the jobset runner with the positional cleared, so the reports
+        record the jobset path and the output dir defaults to its parent.
         """
         from main import main
         from plt_optimizer.cli import generate as generate_cli
@@ -310,12 +309,11 @@ class TestGenerateSubcommand:
     def test_generate_positional_jobset_runs_the_batch_pipeline(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
     ) -> None:
-        """End to end: ``generate batch.yaml`` (no flag) == ``generate --jobset batch.yaml``.
+        """End to end: a jobset positional runs the full batch pipeline.
 
-        Mirrors :meth:`test_generate_jobset_runs_the_jobset_pipeline` with the
-        jobset passed as the positional spec: same batch manifest, batch
-        report (whose ``spec_path`` is the jobset file), per-member reports
-        and shared per-cutter PLTs.
+        The batch manifest, batch report (whose ``spec_path`` is the jobset
+        file), per-member reports and shared per-cutter PLTs all appear for
+        the auto-detected positional form.
         """
         from main import main
 
@@ -353,22 +351,6 @@ class TestGenerateSubcommand:
             job_report = _read_json(out_dir / entry["report"])
             assert job_report["job"]["status"] == "success"
         assert sorted((out_dir / "plt").glob("*.plt"))
-
-    def test_generate_jobset_rejects_a_job_spec_too(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
-    ) -> None:
-        """``--jobset`` and the positional spec are mutually exclusive."""
-        from main import main
-
-        jobset = tmp_path / "batch.yaml"
-        jobset.write_text("jobset:\n  - job: a.yaml\n", encoding="utf-8")
-        spec = tmp_path / "a.yaml"
-        spec.write_text("name: A\n", encoding="utf-8")
-        monkeypatch.setattr(
-            sys, "argv", ["plt-optimizer", "generate", str(spec), "--jobset", str(jobset)]
-        )
-        assert main() != 0
-        assert "mutually exclusive" in capsys.readouterr().err
 
     def test_generate_accepts_spec_file(self) -> None:
         """Test that generate accepts a spec file path."""
@@ -2020,7 +2002,7 @@ class TestGenerateRun:
         assert repo_after == repo_before
 
     def test_jobset_default_output_dir_is_jobset_parent(self, tmp_path: Path) -> None:
-        """``--jobset`` with no -o writes next to the jobset file, not the cwd.
+        """A jobset run with no -o writes next to the jobset file, not the cwd.
 
         The batch shares the single-job rule (output defaults to the input
         file's directory), and the summary line must be run's only stdout.

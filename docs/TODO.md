@@ -62,7 +62,7 @@
 
 - [ ] Enhance `run_integration_test.py` so that when it's run on a directory, it outputs a CSV file with timing information for each test, including start time, end time, and duration.
 
-- [ ] Can we enhance `run_integration_test.py` and `plt-optimizer generate` so that the `--jobset` arg is no longer necessary. Should be able automatically identify jobset yaml files because the top-most field is `jobset`.
+- [x] Can we enhance `run_integration_test.py` and `plt-optimizer generate` so that the `--jobset` arg is no longer necessary. Should be able automatically identify jobset yaml files because the top-most field is `jobset`. → DONE (2026-12-04; auto-detected by the `jobset` root key and the flag fully removed — see `docs/plans/jobset-autodetect.md`)
 
 - [ ] Extend the `summary.txt` report to include price calculation based on the material use and size/number of characters.
   - Add an optional float `price` field to the job spec, cascading job -> plate -> label, with no default value.

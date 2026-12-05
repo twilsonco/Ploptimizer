@@ -563,44 +563,10 @@ class TestJobsetModeArgs:
         monkeypatch.setattr(script, "WRITE_PLOTS", True, raising=False)
         monkeypatch.setattr(script, "KEEP_OLD_PLT_DIR", False, raising=False)
 
-    def test_jobset_file_runs_the_batch_runner(
+    def test_a_set_routes_to_batch(
         self, script: Any, set_files: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        seen: list[Path] = []
-
-        def _record(path: Any) -> int:
-            seen.append(path)
-            return 0
-
-        monkeypatch.setattr(script, "_run_single_jobset", _record, raising=False)
-        assert script.main(["--jobset", str(set_files / "jobset example.yaml")]) == 0
-        assert seen == [set_files / "jobset example.yaml"]
-
-    def test_jobset_without_a_path_defaults_to_the_example_directory(
-        self, script: Any, set_files: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        roots: list[Path] = []
-
-        def _collect(spec_dir: Path) -> list[Path]:
-            roots.append(spec_dir)
-            return []
-
-        monkeypatch.setattr(script, "_collect_jobset_paths", _collect, raising=False)
-        monkeypatch.setattr(script, "DEFAULT_JOBSET_DIR", set_files, raising=False)
-        script.main(["--jobset"])
-        assert roots == [set_files]
-
-    def test_jobset_directory_mode_takes_only_the_sets(self, script: Any, set_files: Path) -> None:
-        (set_files / "plain_job.yaml").write_text(
-            "job:\n  name: Plain\n  labels: []\n", encoding="utf-8"
-        )
-        collected = script._collect_jobset_paths(set_files)
-        assert [path.name for path in collected] == ["jobset example.yaml"]
-
-    def test_a_set_without_the_flag_routes_to_batch(
-        self, script: Any, set_files: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A jobset passed without ``--jobset`` auto-routes to the batch runner."""
+        """A jobset positional auto-routes to the batch runner."""
         seen: list[Path] = []
 
         def _record(path: Any) -> int:
@@ -647,7 +613,7 @@ class TestJobsetModeArgs:
             return 0
 
         monkeypatch.setattr(script, "_run_single_jobset", _record, raising=False)
-        assert script.main(["--jobset", "--no-plots", str(set_files / "jobset example.yaml")]) == 0
+        assert script.main(["--no-plots", str(set_files / "jobset example.yaml")]) == 0
         assert script.WRITE_PLOTS is False
         assert script._report_options()["no_plots"] is True
 
@@ -798,12 +764,6 @@ class TestJobsetModeArgs:
         export = _export(tmp_path, _job())
         assert script.phase_4_visualization(export, name="x") == []
 
-    def test_two_paths_are_refused(
-        self, script: Any, set_files: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        assert script.main(["--jobset", "a.yaml", "b.yaml"]) == 2
-        assert "at most one path" in capsys.readouterr().err
-
     def test_unknown_option_is_refused(
         self, script: Any, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -813,5 +773,5 @@ class TestJobsetModeArgs:
     def test_help_prints_usage(self, script: Any, capsys: pytest.CaptureFixture[str]) -> None:
         assert script.main(["--help"]) == 0
         out = capsys.readouterr().out
-        assert "--jobset" in out and "--no-plots" in out
+        assert "--jobset" not in out and "--no-plots" in out
         assert "--keep-old-plt-dir" in out

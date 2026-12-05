@@ -1355,7 +1355,7 @@ validator on `TextAttributes`).
 ### Jobsets: several job specs on one pool of plates
 
 Full contract: [`docs/plans/jobset.md`](../../../docs/plans/jobset.md) (spec, gate,
-provenance, reports, limits); the user-facing view is README's `generate --jobset`
+provenance, reports, limits); the user-facing view is README's jobset batch
 section. The pipeline-level rules this package owns:
 
 - **Per-job preparation, shared packing.** `generate/jobset.py:build_jobset_plan`
@@ -1418,7 +1418,7 @@ section. The pipeline-level rules this package owns:
 
 Module docstring: `proof_composite.py` (Pillow-only, Python 3.8-safe — Pillow is a hard dependency,
 unlike matplotlib, so this sits on the headless export path). Every run with plots on (the default on
-every `generate`/`--jobset` run) tiles the whole-sheet `all_*` proofs into ONE contact sheet,
+every `generate` run) tiles the whole-sheet `all_*` proofs into ONE contact sheet,
 `<output_dir>/<job_id>_proof.jpeg` (`proof_image_name`), named from the sanitized `job_id` that every
 other artifact carries. It is reported on `PerCutterExport.proof_jpeg`, in `report.json`
 `outputs.proof_jpeg`, and as the `Proof:` line of `summary.txt`.

@@ -35,7 +35,7 @@
   what this run engraved. A label revised and re-run leaves no superseded sheet behind for the operator
   at the plotter to pick up by mistake, and a re-run that produces fewer files (a retired label, a
   dropped cutter, a packing change) no longer leaves the old extras beside the new ones. Applies to
-  `plt-optimizer generate` (single spec and `--jobset`), to
+  `plt-optimizer generate` (single spec and jobset batch), to
   `scripts/run_integration_test.py`, and to `export_per_cutter_plts` (new `clean_plt_dir: bool = True`).
   - **`--keep-old-plt-dir`** (CLI + the integration runner) restores the old overwrite-by-name behavior
     for `plt/`, and is the switch for re-running one label of a batch you have already partly engraved
@@ -73,16 +73,18 @@
 
 ### Fixed
 
-* **generate / scripts:** `--jobset` is no longer required. A positional YAML whose
-  top-most key is `jobset` is auto-detected and batched, so
-  `plt-optimizer generate batch.yaml` is byte-identical to
-  `generate --jobset batch.yaml`, and `run_integration_test.py batch.yaml` - single
-  file, directory, or the default sweep - detects the batch the same way. Detection
-  is a read-only root-key probe (`generate/jobset.py::is_jobset_file`: YAML mapping,
-  first key), so a job spec takes exactly the path it took before and a malformed
-  YAML stays invisible to classification (listing and the `"jobset:"` remediation
-  hint are unchanged - the loaders own those errors). `--jobset` stays as the
-  explicit alias - now hidden from `--help` - and still takes a directory of sets.
+* **generate / scripts:** `--jobset` is gone; jobsets are auto-detected
+  (**Breaking**). A positional YAML whose top-most key is `jobset` is batched,
+  so `plt-optimizer generate batch.yaml` runs the batch pipeline, and
+  `run_integration_test.py batch.yaml` - single file, directory, or the
+  default sweep - detects the batch the same way. Detection is a read-only
+  root-key probe (`generate/jobset.py::is_jobset_file`: YAML mapping, first
+  key), so a job spec takes exactly the path it took before and a malformed
+  YAML stays invisible to classification (listing and the `"jobset:"`
+  remediation hint are unchanged - the loaders own those errors). The
+  `--jobset` flag is removed from both entry points - passing it is an
+  unrecognized-option error; pass the jobset file (or a directory holding
+  sets and specs) as the path.
 
 * **generate:** the travel-split suite is green, and `measure_label_travel`'s `per_design` rows are
   the DESIGN grain they were documented as. `per_design` returned the per-placed-copy rows, so a

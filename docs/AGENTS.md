@@ -160,7 +160,7 @@ and the Hermes skill tree live under `docs/skills/engraving-jobs/`:
 - `plans/` - one hand-written contract file per feature that needs prose the
   code cannot carry. `plans/jobset.md` is the `jobset` batch spec's shipped
   contract (what is shared vs per job, the emission rule, the gate, the three
-  reports, the known limits); `README.md`'s `generate --jobset` section is the
+  reports, the known limits); `README.md`'s jobset batch section is the
   user-facing view of the same contract. Both are MANUAL - no generator emits
   them - so a jobset behavior change edits them with the code (the generated
   `JOBSET.md` reference carries the schema/gate summary and points here).

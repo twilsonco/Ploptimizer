@@ -4716,7 +4716,7 @@ def parse_yaml(
         if isinstance(raw_data, dict) and "jobset" in raw_data:
             raise ValueError(
                 f"{path}: this is a jobset file (root key 'jobset'); run "
-                f"`plt-optimizer generate --jobset {path}`"
+                f"`plt-optimizer generate {path}` (jobsets are auto-detected)"
             )
         raise ValueError("Missing 'job' root element")
 

@@ -1,4 +1,4 @@
-"""Per-job preparation shared by ``generate`` and ``generate --jobset``.
+"""Per-job preparation shared by ``generate`` and its jobset batch mode.
 
 The generate CLI's first phases — load ``job-config.json``, parse + expand
 one job spec, resolve every label's geometry — live here so a jobset runs

@@ -3,13 +3,12 @@
 Pins the auto-detection contract of ``docs/plans/jobset-autodetect.md``:
 a YAML whose root element is ``jobset`` runs through the batch pipeline at
 every call site the harness accepts - a single file, a directory sweep, and
-the no-argument default - so ``--jobset`` is an optional explicit alias
-(``--jobset <dir>`` takes only the sets in a folder; ``--help`` and the
-usage-error paths keep the flag documented). The batch pipeline itself is
-pinned by ``tests/test_run_integration_report.py`` and
-``tests/test_cli.py::TestCliJobset``; this file runs ``main()`` and inspects
-only the routing artifacts - which run document (``jobset.json`` vs a plain
-``report.json``) the sweep leaves behind.
+the no-argument default. There is no batch flag: the root element alone
+selects the pipeline, and a mixed directory runs specs and sets through
+their own pipeline. The batch pipeline itself is pinned by
+``tests/test_run_integration_report.py`` and ``tests/test_cli.py``; this file
+runs ``main()`` and inspects only the routing artifacts - which run document
+(``jobset.json`` vs a plain ``report.json``) the sweep leaves behind.
 
 Every run's output lands in a per-test sandbox under the harness's native
 repo output root (``test_output/integration_test/``, gitignored via the
@@ -163,23 +162,7 @@ class TestDetectAtEveryCallSite:
 
 
 class TestJobsetRouting:
-    """Flag behaviour around the auto-detected default."""
-
-    def test_run_reclassifies_a_file_passed_with_the_explicit_flag(
-        self, harness: Any, out: Path
-    ) -> None:
-        """``--jobset <file>`` still routes a FILE to the batch runner.
-
-        The flag path re-probes the file it names: an explicit
-        ``--jobset <jobset file>`` is the flagged spelling of the auto-detected
-        run, and the flag is consumed, never passed on as a target.
-        """
-        code = harness.main([str(FIXTURES / JOBSET_FIXTURE), "--jobset", "--no-plots"])
-        assert code == 0
-        manifest = _read_json(
-            out / JOBSET_FIXTURE.removesuffix(".yaml") / "generation_report" / "jobset.json"
-        )
-        assert len(manifest["jobs"]) == 2
+    """Pipeline selection by root element."""
 
     def test_run_single_spec_without_flag_is_unchanged(self, harness: Any, out: Path) -> None:
         """A job spec positional never enters the batch path (no ``jobset.json``)."""
@@ -189,49 +172,9 @@ class TestJobsetRouting:
         assert not (report_dir / "jobset.json").exists()
         assert _read_json(report_dir / "report.json")["job"]["job_id"] == "Export_Alpha"
 
-    def test_run_skips_plain_job_specs_in_jobset_directory_mode(
-        self, harness: Any, out: Path, tmp_path: Path
-    ) -> None:
-        """``--jobset <dir>`` sweeps only files whose root is ``jobset``.
-
-        A plain spec beside the set is skipped, so the batch ``report.json``
-        carries the composite batch identity alone - the spec's own ``job_id``
-        never appears in the report the flagged sweep writes.
-        """
-        _copy_batch(tmp_path)
-        _minimal_spec(tmp_path / "plain_spec.yaml")
-        code = harness.main([str(tmp_path), "--jobset", "--no-plots"])
-        assert code == 0
-        report_dir = out / "jobset_export_batch" / "generation_report"
-        assert _read_json(report_dir / "report.json")["job"]["job_id"] == "Export_Batch"
-        assert (report_dir / "jobset.json").is_file()
-        assert not (out / "plain_spec").exists()  # the plain spec was skipped
-
-    def test_run_jobset_defaults_to_the_shipped_jobset_dir(self, harness: Any, out: Path) -> None:
-        """No path at all runs the shipped batch directory in batch mode.
-
-        ``--jobset`` with no positional selects the default directory, which
-        holds only sets, so the artifacts prove batch mode ran; the patched
-        output root keeps every byte under the temp dir.
-        """
-        code = harness.main(["--jobset", "--no-plots"])
-        assert code == 0
-        manifests = sorted(out.rglob("jobset.json"))
-        assert manifests, "the default jobset directory wrote no batch manifest"
-        for manifest_path in manifests:
-            assert len(_read_json(manifest_path)["jobs"]) >= 2
-
 
 class TestJobsetArgParsing:
-    """Usage-error surfaces the flag keeps after going optional."""
-
-    def test_two_paths_with_jobset_is_a_usage_error(
-        self, harness: Any, tmp_path: Path, capsys: pytest.CaptureFixture
-    ) -> None:
-        """``--jobset`` takes at most one path."""
-        code = harness.main(["--jobset", str(tmp_path / "a.yaml"), str(tmp_path / "b.yaml")])
-        assert code == 2
-        assert "--jobset takes at most one path" in capsys.readouterr().err
+    """Usage-error surfaces of the harness CLI."""
 
     def test_unknown_option_is_a_usage_error(
         self, harness: Any, capsys: pytest.CaptureFixture
@@ -241,12 +184,12 @@ class TestJobsetArgParsing:
         assert code == 2
         assert "Unrecognized option(s): --nope" in capsys.readouterr().err
 
-    def test_help_documents_the_optional_flag(
+    def test_help_documents_auto_detection(
         self, harness: Any, capsys: pytest.CaptureFixture
     ) -> None:
-        """``--help`` exits 0 and documents ``--jobset`` as the optional alias."""
+        """``--help`` exits 0, documents auto-detection, and names no flag."""
         code = harness.main(["--help"])
         assert code == 0
         usage = capsys.readouterr().out
-        assert "--jobset" in usage
+        assert "--jobset" not in usage
         assert "auto-detected" in usage

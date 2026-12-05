@@ -8,7 +8,7 @@
 # plus a batch report that splits the travel by job.
 #
 # Run:
-#   plt-optimizer generate --jobset "jobset example.yaml"
+#   plt-optimizer generate "jobset example.yaml"
 #
 # Paths are relative to this file. A jobset cannot contain a jobset.
 #

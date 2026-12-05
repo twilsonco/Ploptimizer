@@ -3,6 +3,13 @@
 Status: IMPLEMENTED 2026-12-04 (goal `b67c903b-7b98-465c-9264-47967939bca0`;
 CLI byte-parity verified, harness live runs green, full suite green).
 
+> **Follow-up (same day):** the branch is unreleased, so backward
+> compatibility was dropped — `--jobset` is now fully **removed** from
+> `plt-optimizer generate` and `run_integration_test.py` (and every doc,
+> docstring, usage text, and generated reference). The root element alone
+> selects the pipeline; passing `--jobset` is an unrecognized-option error.
+> This plan's flag-parity wording (“stays as an alias”) is historical.
+
 Source: `docs/TODO.md:65` — "Can we enhance `run_integration_test.py` and
 `plt-optimizer generate` so that the `--jobset` arg is no longer necessary.
 Should be able automatically identify jobset yaml files because the top-most

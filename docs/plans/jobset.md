@@ -13,7 +13,8 @@ Status: SHIPPED. `plt_optimizer/generate/jobset.py` (plan + gate + provenance),
 `plt_optimizer/generate/job_prep.py` (the shared per-job preparation path),
 `plt_optimizer/generate/jobset_report.py` (batch report + manifest), the
 jobset segmentation in `plt_optimizer/generate/vectorize.py`, the overlay in
-`plt_optimizer/diagnostics/plotter.py`, the CLI (`generate --jobset`) and
+`plt_optimizer/diagnostics/plotter.py`, the CLI (jobset auto-detection in
+`generate`) and
 `scripts/validate_job_spec.py`. Pinned by
 `tests/test_jobset_schema.py`, `tests/test_jobset_merge.py`,
 `tests/test_jobset_export.py`, `tests/test_jobset_reports.py`,
@@ -187,8 +188,8 @@ travel a shared run does not make), `strokes_merged` counts the strokes in share
 ## Running it
 
 ```bash
-plt-optimizer generate --jobset batch.yaml -o OUT/       # mutually exclusive with SPEC
-plt-optimizer generate --jobset batch.yaml -o OUT/ --no-plots   # skip the PDF proofs
+plt-optimizer generate batch.yaml -o OUT/              # jobset: root auto-detected
+plt-optimizer generate batch.yaml -o OUT/ --no-plots    # skip the PDF proofs
 python scripts/validate_job_spec.py batch.yaml           # pre-flight; accepts both roots
 ```
 

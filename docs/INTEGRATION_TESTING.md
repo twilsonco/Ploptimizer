@@ -58,22 +58,19 @@ python scripts/run_integration_test.py tests_deps
 > default single-spec flow (`test123_spec.yaml`) and the regression specs
 > (`complex_test_job.yaml`, `rotation_demo_job.yaml`) must pass.
 
-### Jobset Mode (`--jobset`)
+### Jobset Mode
 
 A `jobset:` YAML (a batch of job files packed onto shared plates) runs the same
 harness in batch mode - the `jobset:` root element is auto-detected, so no flag
-is required (`--jobset` remains the explicit batch-mode alias):
+selects it:
 
 ```bash
 python scripts/run_integration_test.py "examples/job_specs/job_sets/jobset example.yaml"
 python scripts/run_integration_test.py examples/job_specs/job_sets  # a mixed directory of specs and sets
-python scripts/run_integration_test.py --jobset                     # sets only, defaults to that directory
 ```
 
 Directory mode recognises a set by its `jobset:` root: a plain directory sweep
-classifies every YAML (sets batch, job specs run one at a time), and
-`--jobset <dir>` sweeps only the sets in a folder, skipping the plain job specs
-beside them. Batch mode adds three phases
+classifies every YAML - sets batch, job specs run one at a time. Batch mode adds three phases
 around the ones documented below
 (see [Jobset Phase Sequence](#jobset-phase-sequence--2j--2j-b--5j)): the
 cross-job gate with per-member preparation, the pool packing that names which
@@ -427,10 +424,10 @@ job to read the name from, so the spec stem stands in for both `name` and
 
 ## Jobset Phase Sequence — 2J / 2J-B / 5J
 
-Batch mode (`--jobset`) keeps Phases 1, 3, 3.5, 3.6 and 4 exactly as documented
+Batch mode keeps Phases 1, 3, 3.5, 3.6 and 4 exactly as documented
 above - it feeds them the pooled labels and plates of every member - and adds
 three phases of its own. Each one calls the same production helper the
-`generate --jobset` CLI calls, so the harness grows no packing, naming, or
+`generate` CLI's batch mode calls, so the harness grows no packing, naming, or
 accounting logic of its own and the two paths cannot drift.
 
 ### Phase 2J — Jobset Plan (cross-job gate + per-job preparation)
@@ -591,7 +588,7 @@ Fix: run with `--no-plots`, which skips every PDF and leaves the toolpaths,
 coordinate validation, layout report and all report surfaces intact:
 
 ```bash
-python scripts/run_integration_test.py --jobset --no-plots
+python scripts/run_integration_test.py examples/job_specs/job_sets --no-plots
 ```
 
 A non-writable matplotlib config cache (`~/.matplotlib`) causes the same class
