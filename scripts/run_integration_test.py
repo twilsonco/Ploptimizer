@@ -35,15 +35,28 @@ reports already in the output director(ies). Without them the ``plt/``, ``pdf/``
 and ``generation_report/`` directories are removed and recreated for the run, so
 each holds exactly this run's output; a run that writes no PDFs (``--no-plots``)
 leaves the existing ``pdf/`` untouched.
+
+Every run also appends one row to a timing CSV
+(``test_output/integration_test/timing.csv``, gitignored): when it started, when
+it ended, how long it took, and the seconds each pipeline stage reported - the
+record of which jobs are slow, ranked by the follow-up profiling pass. History
+accumulates across sweeps under a per-sweep ``run_id``; ``--timing-csv PATH``
+relocates the file, ``--fresh-timing-csv`` drops the history and
+``--no-timing-csv`` turns capture off.
 """
 
 from __future__ import annotations
 
+import csv
 import json
 import logging
+import os
 import re
 import sys
+import tempfile
 import time
+import uuid
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -285,6 +298,361 @@ def _job_identity(job: JobSpec | None, job_yaml: Path) -> tuple[str, str, int]:
         return name, _sanitize_job_id(name), 0
     plate_count = len(job.plates) if job.plates is not None else 0
     return job.name, _sanitize_job_id(job.name), plate_count
+
+
+# ============================================================================
+# PER-RUN TIMING CSV
+# ============================================================================
+#
+# Every run - each file of a directory sweep and each single-file run - appends
+# one row to a timing CSV: when it started, when it ended, how long it took, and
+# the per-stage seconds its own ``report.json`` recorded. The file is the record
+# of which jobs are slow (docs/TODO.md), so a later profiling pass can rank them
+# without reading a hundred reports by hand. The schema follows the convention of
+# ``scripts/profile_generate.py``: a fixed set of base columns plus one
+# ``stage_<name>_s`` column per pipeline stage, a per-sweep ``run_id``/``run_ts``
+# pair, and history appended across sweeps.
+
+_TIMING_ERROR_MAX_CHARS = 300
+"""Length the report's failure message is truncated to in the ``error`` column."""
+
+_TIMING_BASE_COLUMNS: tuple[str, ...] = (
+    "run_id",
+    "run_ts",
+    "index",
+    "spec",
+    "name",
+    "kind",
+    "status",
+    "exit_code",
+    "started_at",
+    "finished_at",
+    "duration_s",
+    "job_duration_s",
+    "overhead_s",
+    "plates",
+    "labels",
+    "error",
+    "output_dir",
+)
+"""The CSV's fixed leading columns, in order; ``stage_*`` columns follow."""
+
+
+def _default_timing_csv_path() -> Path:
+    """Return the timing CSV's default path, inside the harness output root.
+
+    Derived from :func:`_resolve_output_dir` with no spec override - the root
+    the harness writes ``test_output/integration_test/`` reports to, gitignored
+    with the rest of ``test_output/`` - so a caller that redirects the output
+    root (the test suite's per-run sandbox) redirects the CSV with it.
+
+    Returns:
+        The absolute default path of the timing CSV.
+    """
+    return _resolve_output_dir(REPO_ROOT / "tests_deps" / "test123_spec.yaml", None) / "timing.csv"
+
+
+def _timing_display_path(path: Path | None) -> str:
+    """Render a path for the CSV, repo-relative when it is inside the repo.
+
+    Args:
+        path: The path to render (``None`` renders as an empty cell).
+
+    Returns:
+        The path as a repo-relative string, else as given.
+    """
+    if path is None:
+        return ""
+    try:
+        return str(path.relative_to(REPO_ROOT))
+    except ValueError:
+        return str(path)
+
+
+def _timing_seconds(value: Any) -> str:
+    """Format one seconds value for the CSV.
+
+    Args:
+        value: The measured seconds, or ``None``/a non-number when the run
+            recorded nothing (an early failure writes no report).
+
+    Returns:
+        The seconds with millisecond precision, or ``""`` when unavailable.
+    """
+    if value is None:
+        return ""
+    try:
+        return f"{float(value):.3f}"
+    except (TypeError, ValueError):
+        return ""
+
+
+def _read_run_report(output_dir: Path) -> dict[str, Any] | None:
+    """Read a finished run's ``report.json`` for the timing row.
+
+    Best effort on purpose: the row must exist for every run, including one
+    that failed before the report was written (or wrote an unreadable one), so
+    a missing or corrupt report costs the report-derived columns, not the row.
+
+    Args:
+        output_dir: The run's output directory.
+
+    Returns:
+        The report mapping, or ``None`` when it could not be read as one.
+    """
+    try:
+        with (report_dir_for(output_dir) / "report.json").open(encoding="utf-8") as handle:
+            document = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    return document if isinstance(document, dict) else None
+
+
+def _timing_error_text(job: dict[str, Any]) -> str:
+    """Render a run's failure detail as one CSV cell.
+
+    Args:
+        job: The report's ``job`` block, whose ``error`` key carries the
+            failure (a ``{type, message, stage}`` mapping on a failed run,
+            absent on a successful one).
+
+    Returns:
+        ``"<type>: <message> (stage <stage>)"`` with the parts that exist,
+        empty for a run that did not fail.
+    """
+    error = job.get("error")
+    if not error:
+        return ""
+    if not isinstance(error, dict):
+        return str(error)[:_TIMING_ERROR_MAX_CHARS]
+    kind = str(error.get("type") or "")
+    message = str(error.get("message") or "")
+    stage = str(error.get("stage") or "")
+    text = f"{kind}: {message}" if kind else message
+    if stage:
+        text = f"{text} (stage {stage})"
+    return text[:_TIMING_ERROR_MAX_CHARS]
+
+
+def _timing_kind(spec_path: Path | None, report: dict[str, Any] | None) -> str:
+    """Name the pipeline a run went through: ``job`` or ``jobset``.
+
+    The spec FILE is the authority. A run under ``--keep-old-report-dir`` can
+    leave the PREVIOUS run's report in the output directory, and that report
+    describes a different job - a batch report left by a jobset would mislabel a
+    plain spec, and a profiler grouping by ``kind`` would read the wrong
+    pipeline. The report is consulted only for the built-in default spec, which
+    arrives with no path here; :func:`is_jobset_file` never raises, so a missing
+    or unparsable spec classifies as a plain job.
+
+    Args:
+        spec_path: The YAML the run processed (``None`` = the built-in default).
+        report: The run's report, when one was written (a batch report carries
+            a ``jobset`` block).
+
+    Returns:
+        ``"jobset"`` for a batch run, else ``"job"``.
+    """
+    if spec_path is None:
+        return "jobset" if report is not None and "jobset" in report else "job"
+    from plt_optimizer.generate.jobset import is_jobset_file
+
+    return "jobset" if is_jobset_file(spec_path) else "job"
+
+
+@dataclass
+class _TimingRecorder:
+    """Accumulate per-run timing rows and write them to the sweep's CSV.
+
+    History is loaded on open (unless opened fresh) and kept in memory, so
+    :meth:`flush` can rewrite the whole file: the ``stage_*`` column set is the
+    union over every recorded run, which the sweep cannot know up front. Rows
+    are recorded and flushed one run at a time, so a sweep interrupted in the
+    middle keeps every row it already measured.
+    """
+
+    path: Path
+    """The CSV this recorder writes."""
+    run_id: str
+    """Short id shared by every row of this sweep."""
+    run_ts: str
+    """ISO 8601 timestamp of this sweep's start."""
+    columns: list[str] = field(default_factory=lambda: list(_TIMING_BASE_COLUMNS))
+    """Header order: base columns first, then ``stage_*`` in first-seen order."""
+    rows: list[dict[str, str]] = field(default_factory=list)
+    """Every row of the file: history first, then this sweep's rows."""
+    history_rows: int = 0
+    """Rows loaded from an existing file (excluded from the printed delta)."""
+    write_error: str = ""
+    """Why the last write failed (empty when the file is current)."""
+
+    @classmethod
+    def open(cls, path: Path, fresh: bool = False) -> _TimingRecorder:
+        """Open a recorder for ``path``, loading its history unless ``fresh``.
+
+        Args:
+            path: The CSV to write (parent directories are created on flush).
+            fresh: Drop any existing rows and rewrite the file from scratch.
+
+        Returns:
+            The recorder, with an unreadable history treated as empty (the
+            sweep's own rows are more valuable than the old file's schema).
+        """
+        recorder = cls(path=path, run_id=uuid.uuid4().hex[:8], run_ts=utc_now_iso())
+        if fresh or not path.is_file():
+            return recorder
+        try:
+            with path.open(newline="", encoding="utf-8") as handle:
+                reader = csv.DictReader(handle)
+                for column in reader.fieldnames or ():
+                    if column not in recorder.columns:
+                        recorder.columns.append(column)
+                for row in reader:
+                    recorder.rows.append({key: value for key, value in row.items() if key})
+                    for column in row:
+                        if column not in recorder.columns:
+                            recorder.columns.append(column)
+        except (OSError, csv.Error):
+            recorder.rows.clear()
+            recorder.history_rows = 0
+            return recorder
+        recorder.history_rows = len(recorder.rows)
+        return recorder
+
+    @property
+    def written(self) -> int:
+        """Rows this sweep added (the count printed with the CSV path)."""
+        return len(self.rows) - self.history_rows
+
+    def record(
+        self,
+        *,
+        index: int,
+        spec_path: Path | None,
+        output_dir: Path,
+        exit_code: int,
+        started_at: str,
+        duration_s: float,
+    ) -> None:
+        """Append one run's row, reading back its report.
+
+        Args:
+            index: 1-based position of the run in the sweep.
+            spec_path: The YAML the run processed (``None`` = the built-in
+                default spec).
+            output_dir: The run's output directory, whose ``report.json``
+                supplies the identity, size and per-stage columns.
+            exit_code: The runner's exit code (0 = PASS).
+            started_at: ISO 8601 timestamp taken before the run started.
+            duration_s: Wall-clock seconds the run took (``time.perf_counter``).
+        """
+        report = _read_run_report(output_dir)
+        job: dict[str, Any] = (report or {}).get("job") or {}
+        summary: dict[str, Any] = (report or {}).get("summary") or {}
+        timings: dict[str, Any] = (report or {}).get("timings") or {}
+        job_duration_s = job.get("duration_seconds")
+        row: dict[str, str] = {
+            "run_id": self.run_id,
+            "run_ts": self.run_ts,
+            "index": str(index),
+            "spec": _timing_display_path(spec_path),
+            "name": str(job.get("name", "")),
+            "kind": _timing_kind(spec_path, report),
+            "status": "PASS" if exit_code == 0 else "FAIL",
+            "exit_code": str(exit_code),
+            "started_at": started_at,
+            "finished_at": utc_now_iso(),
+            "duration_s": _timing_seconds(duration_s),
+            "job_duration_s": _timing_seconds(job_duration_s),
+            "overhead_s": (
+                "" if job_duration_s is None else _timing_seconds(duration_s - job_duration_s)
+            ),
+            "plates": str(summary.get("plates", "")),
+            "labels": str(summary.get("labels", "")),
+            "error": _timing_error_text(job),
+            "output_dir": _timing_display_path(output_dir),
+        }
+        for stage, seconds in timings.items():
+            column = f"stage_{stage}_s"
+            if column not in self.columns:
+                self.columns.append(column)
+            row[column] = _timing_seconds(seconds)
+        self.rows.append(row)
+
+    def flush(self) -> bool:
+        """Write every row (history included) to the CSV, atomically.
+
+        The file is replaced through a temporary file in the same directory, so
+        a reader never sees a half-written sweep and a failed write leaves the
+        previous file intact. A write that cannot happen is REPORTED, not
+        raised: the CSV is telemetry beside the run, and a locked file (the shop
+        has it open in a spreadsheet on the plotter PC), a read-only output
+        directory or a full disk must not turn a run that passed into a crash -
+        the same rule the report writers follow. The rows stay in memory and the
+        next run of the sweep writes everything measured so far, so one failure
+        costs at most the rows after it - and :func:`_report_timing_csv` says
+        once, at the end, that the file is stale.
+
+        Returns:
+            ``True`` when the file now carries every row, ``False`` when the
+            write failed (and :attr:`write_error` says why).
+        """
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            handle_fd, temp_name = tempfile.mkstemp(
+                dir=str(self.path.parent), prefix=f"{self.path.name}.", suffix=".tmp"
+            )
+            try:
+                with os.fdopen(handle_fd, "w", newline="", encoding="utf-8") as handle:
+                    writer = csv.DictWriter(
+                        handle, fieldnames=self.columns, restval="", extrasaction="ignore"
+                    )
+                    writer.writeheader()
+                    writer.writerows(self.rows)
+                os.replace(temp_name, self.path)
+            except BaseException:
+                Path(temp_name).unlink(missing_ok=True)
+                raise
+        except OSError as exc:
+            self.write_error = f"{type(exc).__name__}: {exc}"
+            return False
+        self.write_error = ""
+        return True
+
+
+def _open_timing_recorder(csv_path: Path | None, fresh: bool) -> _TimingRecorder | None:
+    """Build the timing recorder, honoring ``--no-timing-csv``.
+
+    Args:
+        csv_path: Where to write, or ``None`` to record nothing.
+        fresh: Rewrite the CSV instead of appending to its history.
+
+    Returns:
+        The recorder, or ``None`` when timing capture is off.
+    """
+    if csv_path is None:
+        return None
+    return _TimingRecorder.open(csv_path, fresh=fresh)
+
+
+def _report_timing_csv(timing: _TimingRecorder | None) -> None:
+    """Print the timing CSV's location after a run, when rows were recorded.
+
+    Args:
+        timing: The sweep's recorder, or ``None`` when capture was off.
+    """
+    if timing is None or timing.written == 0:
+        return
+    if timing.write_error:
+        print(
+            f"\n[WARN] Timing CSV not written ({timing.write_error}): "
+            f"{_timing_display_path(timing.path)}"
+        )
+        return
+    print(
+        f"\n[OK] Timing CSV: {_timing_display_path(timing.path)} "
+        f"(+{timing.written} rows, run_id {timing.run_id})"
+    )
 
 
 # ============================================================================
@@ -1806,13 +2174,52 @@ def _run_single_jobset(jobset_yaml: Path) -> int:
         capture.close()
 
 
-def _run_directory(spec_paths: list[Path], runner: Any, title: str) -> int:
+def _run_single_path(spec_path: Path | None, timing: _TimingRecorder | None) -> int:
+    """Run the one spec/jobset of single-path mode, recording its timing row.
+
+    Args:
+        spec_path: The YAML to run (``None`` = the built-in default spec).
+        timing: The recorder for the timing CSV, or ``None`` when capture is
+            off.
+
+    Returns:
+        Exit code of the run.
+    """
+    started_at = utc_now_iso()
+    start = time.perf_counter()
+    exit_code = _run_auto(spec_path) if spec_path is not None else _run_single_spec(None)
+    if timing is not None:
+        output_dir = (
+            _resolve_output_dir(spec_path, spec_path)
+            if spec_path is not None
+            else _resolve_output_dir(Path("test123_spec.yaml"), None)
+        )
+        timing.record(
+            index=1,
+            spec_path=spec_path,
+            output_dir=output_dir,
+            exit_code=exit_code,
+            started_at=started_at,
+            duration_s=time.perf_counter() - start,
+        )
+        timing.flush()
+    return exit_code
+
+
+def _run_directory(
+    spec_paths: list[Path],
+    runner: Any,
+    title: str,
+    timing: _TimingRecorder | None = None,
+) -> int:
     """Run every file of a directory-mode sweep and print the PASS/FAIL summary.
 
     Args:
         spec_paths: The files to run, in order.
         runner: Callable taking one path and returning its exit code.
         title: The separator line naming the mode and the file count.
+        timing: Recorder for the timing CSV; each run is recorded and flushed
+            as it finishes, so an interrupted sweep keeps the rows it measured.
 
     Returns:
         Exit code (0 when every run passed, 1 if any failed).
@@ -1822,7 +2229,20 @@ def _run_directory(spec_paths: list[Path], runner: Any, title: str) -> int:
     results: list[tuple[Path, int]] = []
     for index, spec_path in enumerate(spec_paths, start=1):
         print_separator(f"RUN {index}/{len(spec_paths)}: {spec_path.name}")
-        results.append((spec_path, runner(spec_path)))
+        started_at = utc_now_iso()
+        start = time.perf_counter()
+        exit_code = runner(spec_path)
+        results.append((spec_path, exit_code))
+        if timing is not None:
+            timing.record(
+                index=index,
+                spec_path=spec_path,
+                output_dir=_resolve_output_dir(spec_path, spec_path),
+                exit_code=exit_code,
+                started_at=started_at,
+                duration_s=time.perf_counter() - start,
+            )
+            timing.flush()
 
     print_separator("DIRECTORY RUN SUMMARY")
     exit_code = 0
@@ -1869,6 +2289,16 @@ def _usage() -> str:
         "               every member's <job_id>/generation_report/ - is\n"
         "               cleared at the start of the run, so it is exactly\n"
         "               this run's report.\n"
+        "  --timing-csv PATH\n"
+        "               Append one timing row per run (start, end, duration\n"
+        "               and the per-stage seconds its report recorded) to\n"
+        "               PATH, keeping the history already in it. Default:\n"
+        "               test_output/integration_test/timing.csv\n"
+        "  --fresh-timing-csv\n"
+        "               Rewrite the timing CSV from scratch instead of\n"
+        "               appending to its history.\n"
+        "  --no-timing-csv\n"
+        "               Do not write a timing CSV at all.\n"
         "  -h, --help   Show this message.\n"
     )
 
@@ -1898,6 +2328,11 @@ def main(argv: list[str] | None = None) -> int:
             :data:`WRITE_PLOTS`, :data:`KEEP_OLD_PLT_DIR`,
             :data:`KEEP_OLD_PDF_DIR` and :data:`KEEP_OLD_REPORT_DIR`).
 
+            Every run appends a timing row (start, end, duration, per-stage
+            seconds) to :func:`_default_timing_csv_path`; ``--timing-csv`` /
+            ``--fresh-timing-csv`` / ``--no-timing-csv`` relocate, reset and
+            disable that record (see :class:`_TimingRecorder`).
+
     Returns:
         Exit code (0 for success, 1 if any run failed).
     """
@@ -1907,17 +2342,34 @@ def main(argv: list[str] | None = None) -> int:
         print(_usage())
         return 0
 
-    positional = [
-        item
-        for item in argv
-        if item
-        not in (
-            "--no-plots",
-            "--keep-old-plt-dir",
-            "--keep-old-pdf-dir",
-            "--keep-old-report-dir",
-        )
-    ]
+    # Flags are consumed here and the positional path is what remains; the
+    # ``--keep-old-*`` / ``--no-plots`` switches are read off ``argv`` below.
+    boolean_flags = (
+        "--no-plots",
+        "--keep-old-plt-dir",
+        "--keep-old-pdf-dir",
+        "--keep-old-report-dir",
+    )
+    positional: list[str] = []
+    timing_csv: Path | None = _default_timing_csv_path()
+    fresh_timing_csv = False
+    items = iter(argv)
+    for item in items:
+        if item == "--timing-csv":
+            value = next(items, "")
+            if not value or value.startswith("-"):
+                print("--timing-csv requires a path.\n", file=sys.stderr)
+                print(_usage(), file=sys.stderr)
+                return 2
+            timing_csv = Path(value)
+        elif item == "--fresh-timing-csv":
+            fresh_timing_csv = True
+        elif item == "--no-timing-csv":
+            timing_csv = None
+        elif item in boolean_flags:
+            continue
+        else:
+            positional.append(item)
     global WRITE_PLOTS, KEEP_OLD_PLT_DIR, KEEP_OLD_PDF_DIR, KEEP_OLD_REPORT_DIR
     WRITE_PLOTS = "--no-plots" not in argv
     KEEP_OLD_PLT_DIR = "--keep-old-plt-dir" in argv
@@ -1929,15 +2381,21 @@ def main(argv: list[str] | None = None) -> int:
         print(_usage(), file=sys.stderr)
         return 2
 
+    timing = _open_timing_recorder(timing_csv, fresh_timing_csv)
+
     if not positional:
-        return _run_single_spec(None)
+        exit_code = _run_single_path(None, timing)
+        _report_timing_csv(timing)
+        return exit_code
 
     spec_override = Path(positional[0])
     if not spec_override.is_absolute():
         spec_override = REPO_ROOT / spec_override
 
     if not spec_override.is_dir():
-        return _run_auto(spec_override)
+        exit_code = _run_single_path(spec_override, timing)
+        _report_timing_csv(timing)
+        return exit_code
 
     from plt_optimizer.generate.jobset import is_jobset_file
 
@@ -1951,11 +2409,14 @@ def main(argv: list[str] | None = None) -> int:
 
     set_count = sum(1 for path in spec_paths if is_jobset_file(path))
     spec_count = len(spec_paths) - set_count
-    return _run_directory(
+    exit_code = _run_directory(
         spec_paths,
         _run_auto,
         f"DIRECTORY MODE: {spec_count} job spec(s) + {set_count} jobset(s) in {spec_override}",
+        timing,
     )
+    _report_timing_csv(timing)
+    return exit_code
 
 
 if __name__ == "__main__":

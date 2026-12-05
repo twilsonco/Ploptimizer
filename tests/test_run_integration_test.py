@@ -27,6 +27,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import shutil
+import sys
 from pathlib import Path
 from typing import Any, Dict
 
@@ -41,12 +42,20 @@ JOBSET_FIXTURE = "jobset_export_batch.yaml"
 def _load_module() -> Any:
     """Load the harness script as a module (it is not an importable package).
 
+    The module is registered in ``sys.modules`` before it executes, the way
+    ``tests/test_run_integration_report.py`` does it: the harness declares a
+    module-level ``_TimingRecorder`` dataclass, and a dataclass under
+    ``from __future__ import annotations`` resolves its string annotations
+    through ``sys.modules[cls.__module__]``, which raises for a module that was
+    never registered.
+
     Returns:
         The executed ``run_integration_test`` module object.
     """
     spec = importlib.util.spec_from_file_location("plt_run_integration_test", SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
