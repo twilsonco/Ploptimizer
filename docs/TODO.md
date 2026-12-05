@@ -66,6 +66,7 @@
 
 - [ ] Profile and optimize the generation pipeline based on the timing information collected from the enhanced `run_integration_test.py` CSV output. Identify slow-running jobs and optimize their processing to improve overall test suite performance.
   - Data: `test_output/integration_test/timing.csv` - one row per run, ranked by `duration_s`, drilled into with the `stage_*_s` columns. See `docs/INTEGRATION_TESTING.md` §"Per-run timing CSV" for the ranking one-liners; the schema matches the existing profiling history CSVs, so `scripts/plot_profiling_history.py --csv …` plots it as-is and `scripts/profile_generate.py` (tracked history `profiling/summary.csv`, see `docs/PROFILING.md`) is the deep profiler for whatever surfaces on top.
+  - Follow-up in the same area: `scripts/plot_profiling_history.py` and `.github/skills/generate-pipeline-optimization/scripts/iteration_report.py` open their CSVs with the platform's locale codec, so a `timing.csv` whose `name` cells carry non-ASCII (the report writes UTF-8) reads back as mojibake on the Windows plotter box - open them as `utf-8-sig`.
 
 - [ ] Extend the `summary.txt` report to include price calculation based on the material use and size/number of characters.
   - Add an optional float `price` field to the job spec, cascading job -> plate -> label, with no default value.

@@ -58,7 +58,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable
 
 if TYPE_CHECKING:  # import-time cost stays zero; annotations only
     from plt_optimizer.generate.jobset import JobSetPlan
@@ -316,6 +316,13 @@ def _job_identity(job: JobSpec | None, job_yaml: Path) -> tuple[str, str, int]:
 _TIMING_ERROR_MAX_CHARS = 300
 """Length the report's failure message is truncated to in the ``error`` column."""
 
+INTERRUPTED_NOTE = "INTERRUPTED: the run never finished (stopped by a signal)"
+"""The ``error`` cell of a row recorded for a run that never returned.
+
+Written so the cell reads as an interruption rather than a pipeline failure that
+reported nothing, and so a reader filtering on ``status`` can tell the two apart.
+"""
+
 _TIMING_BASE_COLUMNS: tuple[str, ...] = (
     "run_id",
     "run_ts",
@@ -396,6 +403,53 @@ def _timing_seconds(value: Any) -> str:
         return f"{float(value):.3f}"
     except (TypeError, ValueError):
         return ""
+
+
+def _block(report: dict[str, Any] | None, key: str) -> dict[str, Any]:
+    """One block of a report, as a mapping, whatever the JSON says it is.
+
+    :func:`_read_run_report` guarantees only a dict at the top level. A report
+    whose ``job`` / ``summary`` / ``timings`` is a list, a number or a string - a
+    hand-edited file, a truncated write, a future schema change - must cost those
+    columns, not the run that finished successfully one second earlier.
+
+    Args:
+        report: The parsed report (``None`` when there is none).
+        key: The top-level block to read.
+
+    Returns:
+        The block when it is a mapping, else an empty dict.
+    """
+    block = (report or {}).get(key)
+    return block if isinstance(block, dict) else {}
+
+
+def _timing_status(interrupted: bool, exit_code: int) -> str:
+    """The ``status`` cell for a finished or a stopped run.
+
+    Args:
+        interrupted: The run never returned (stopped by a signal).
+        exit_code: The runner's exit code, when it has one.
+
+    Returns:
+        ``INTERRUPTED`` / ``PASS`` / ``FAIL``.
+    """
+    if interrupted:
+        return "INTERRUPTED"
+    return "PASS" if exit_code == 0 else "FAIL"
+
+
+def _count(value: Any) -> str:
+    """A count cell that a reader can cast: JSON ``null`` becomes an empty cell.
+
+    Args:
+        value: A report count (``summary.plates``, ``summary.labels``).
+
+    Returns:
+        The value as text, or ``""`` for ``None`` - never the string ``"None"``,
+        which the documented ``int(row["plates"])`` read turns into a crash.
+    """
+    return "" if value is None else str(value)
 
 
 def _read_run_report(output_dir: Path) -> dict[str, Any] | None:
@@ -492,7 +546,7 @@ def _report_matches_spec(report: dict[str, Any] | None, spec_path: Path | None) 
     """
     if report is None or spec_path is None:
         return True
-    documented = str(((report.get("job") or {}).get("spec_path")) or "")
+    documented = str((_block(report, "job").get("spec_path")) or "")
     if not documented:
         return True
     try:
@@ -549,6 +603,8 @@ class _TimingRecorder:
     """Short id shared by every row of this sweep."""
     run_ts: str
     """ISO 8601 timestamp of this sweep's start."""
+    display: str = ""
+    """The path as the operator typed it, echoed by :func:`_report_timing_csv`."""
     columns: list[str] = field(default_factory=lambda: list(_TIMING_BASE_COLUMNS))
     """Header order: base columns first, then ``stage_*`` in first-seen order."""
     rows: list[dict[str, str]] = field(default_factory=list)
@@ -563,18 +619,21 @@ class _TimingRecorder:
     """True when the existing file is another tool's CSV, which must not be overwritten."""
 
     @classmethod
-    def open(cls, path: Path, fresh: bool = False) -> _TimingRecorder:
+    def open(cls, path: Path, fresh: bool = False, display: str = "") -> _TimingRecorder:
         """Open a recorder for ``path``, loading its history unless ``fresh``.
 
         Args:
             path: The CSV to write (parent directories are created on flush).
             fresh: Drop any existing rows and rewrite the file from scratch.
+            display: The path as the operator typed it, for the console line.
 
         Returns:
             The recorder, with an unreadable history treated as empty (the
             sweep's own rows are more valuable than the old file's schema).
         """
-        recorder = cls(path=path, run_id=uuid.uuid4().hex[:8], run_ts=utc_now_iso())
+        recorder = cls(
+            path=path, display=display, run_id=uuid.uuid4().hex[:8], run_ts=utc_now_iso()
+        )
         if fresh or not path.is_file():
             return recorder
         try:
@@ -646,6 +705,7 @@ class _TimingRecorder:
         exit_code: int,
         started_at: str,
         duration_s: float,
+        interrupted: bool = False,
     ) -> None:
         """Append one run's row, reading back its report.
 
@@ -658,15 +718,21 @@ class _TimingRecorder:
             exit_code: The runner's exit code (0 = PASS).
             started_at: ISO 8601 timestamp taken before the run started.
             duration_s: Wall-clock seconds the run took (``time.perf_counter``).
+            interrupted: The run never returned (stopped by a signal, killed by the
+                OS); it has no exit code of its own and no report of its own.
         """
         report = _read_run_report(output_dir)
-        if not _report_matches_spec(report, spec_path):
+        if interrupted:
+            # The run never returned, so whatever report sits there is an earlier
+            # run's: identity, size and stages are all this row must not claim.
+            report = None
+        elif not _report_matches_spec(report, spec_path):
             # Stale (a kept report directory) or shared (colliding stems): reading
             # it would attribute another job's identity, size and stages to this run.
             report = None
-        job: dict[str, Any] = (report or {}).get("job") or {}
-        summary: dict[str, Any] = (report or {}).get("summary") or {}
-        timings: dict[str, Any] = (report or {}).get("timings") or {}
+        job = _block(report, "job")
+        summary = _block(report, "summary")
+        timings = _block(report, "timings")
         job_duration_s = job.get("duration_seconds")
         row: dict[str, str] = {
             "run_id": self.run_id,
@@ -675,16 +741,16 @@ class _TimingRecorder:
             "spec": _timing_display_path(spec_path),
             "name": str(job.get("name", "")),
             "kind": _timing_kind(spec_path, report),
-            "status": "PASS" if exit_code == 0 else "FAIL",
+            "status": _timing_status(interrupted, exit_code),
             "exit_code": str(exit_code),
             "started_at": started_at,
             "finished_at": utc_now_iso(),
             "duration_s": _timing_seconds(duration_s),
             "job_duration_s": _timing_seconds(job_duration_s),
             "overhead_s": _timing_overhead(duration_s, job_duration_s),
-            "plates": str(summary.get("plates", "")),
-            "labels": str(summary.get("labels", "")),
-            "error": _timing_error_text(job),
+            "plates": _count(summary.get("plates")),
+            "labels": _count(summary.get("labels")),
+            "error": INTERRUPTED_NOTE if interrupted else _timing_error_text(job),
             "output_dir": _timing_display_path(output_dir),
         }
         for stage, seconds in timings.items():
@@ -734,26 +800,32 @@ class _TimingRecorder:
             except BaseException:
                 Path(temp_name).unlink(missing_ok=True)
                 raise
-        except OSError as exc:
+        except (OSError, csv.Error, ValueError) as exc:
+            # csv.Error (a field name csv refuses) and ValueError (a surrogate in a
+            # cell) come out of the writer, not the file system; all three cost the
+            # rows, never the run they measured.
             self.write_error = f"{type(exc).__name__}: {exc}"
             return False
         self.write_error = ""
         return True
 
 
-def _open_timing_recorder(csv_path: Path | None, fresh: bool) -> _TimingRecorder | None:
+def _open_timing_recorder(
+    csv_path: Path | None, fresh: bool, display: str = ""
+) -> _TimingRecorder | None:
     """Build the timing recorder, honoring ``--no-timing-csv``.
 
     Args:
         csv_path: Where to write, or ``None`` to record nothing.
         fresh: Rewrite the CSV instead of appending to its history.
+        display: The path as typed, for the closing console line.
 
     Returns:
         The recorder, or ``None`` when timing capture is off.
     """
     if csv_path is None:
         return None
-    return _TimingRecorder.open(csv_path, fresh=fresh)
+    return _TimingRecorder.open(csv_path, fresh=fresh, display=display)
 
 
 def _report_timing_csv(timing: _TimingRecorder | None) -> None:
@@ -770,17 +842,17 @@ def _report_timing_csv(timing: _TimingRecorder | None) -> None:
         logger.warning(f"Timing CSV history not reused ({timing.history_note}): {timing.path}")
         print(
             f"\n[WARN] Timing CSV history not reused ({timing.history_note}): "
-            f"{_timing_display_path(timing.path)}"
+            f"{timing.display or _timing_display_path(timing.path)}"
         )
     if timing.write_error:
         logger.warning(f"Timing CSV not written ({timing.write_error}): {timing.path}")
         print(
             f"\n[WARN] Timing CSV not written ({timing.write_error}): "
-            f"{_timing_display_path(timing.path)}"
+            f"{timing.display or _timing_display_path(timing.path)}"
         )
         return
     print(
-        f"\n[OK] Timing CSV: {_timing_display_path(timing.path)} "
+        f"\n[OK] Timing CSV: {timing.display or _timing_display_path(timing.path)} "
         f"(+{timing.written} rows, run_id {timing.run_id})"
     )
 
@@ -2313,33 +2385,68 @@ def _run_single_path(spec_path: Path | None, timing: _TimingRecorder | None) -> 
     """
     started_at = utc_now_iso()
     start = time.perf_counter()
-    exit_code = _run_auto(spec_path) if spec_path is not None else _run_single_spec(None)
+    exit_code = 1
+    try:
+        exit_code = _run_auto(spec_path) if spec_path is not None else _run_single_spec(None)
+    except BaseException:
+        if timing is not None:
+            # A single-spec invocation stopped mid-run still costs its row: this is
+            # the run the operator stopped on purpose, which is a profiling signal.
+            _record_timing_row(timing, 1, spec_path, exit_code, started_at, start, interrupted=True)
+            timing.flush()
+        raise
     if timing is not None:
-        # The row names the spec that RAN: a no-argument run has no path from the
-        # command line, and a blank ``spec`` cell groups those rows under "" in
-        # every consumer that keys by spec. The output root stays the shared tree
-        # (no per-spec subdirectory), which is what the default run writes to.
-        spec = _DEFAULT_SPEC_PATH if spec_path is None else spec_path
-        output_dir = (
-            _resolve_output_dir(spec, spec)
-            if spec_path is not None
-            else _resolve_output_dir(spec, None)
-        )
-        timing.record(
-            index=1,
-            spec_path=spec,
-            output_dir=output_dir,
-            exit_code=exit_code,
-            started_at=started_at,
-            duration_s=time.perf_counter() - start,
-        )
+        _record_timing_row(timing, 1, spec_path, exit_code, started_at, start)
         timing.flush()
     return exit_code
 
 
+def _record_timing_row(
+    timing: _TimingRecorder,
+    index: int,
+    spec_path: Path | None,
+    exit_code: int,
+    started_at: str,
+    start: float,
+    *,
+    interrupted: bool = False,
+) -> None:
+    """Record one run's row, reading back its report and measuring the wall clock.
+
+    Args:
+        timing: The sweep's recorder.
+        index: 1-based position of the run in the sweep.
+        spec_path: The YAML the run processed (``None`` = the built-in default).
+        exit_code: The runner's exit code (0 = PASS).
+        started_at: ISO timestamp taken before the run started.
+        start: The :func:`time.perf_counter` value taken at the same moment.
+        interrupted: The run never returned (a signal, an out-of-memory kill); its
+            report is not this run's work, so none of it is read back.
+    """
+    # The row names the spec that RAN: a no-argument run has no path from the
+    # command line, and a blank ``spec`` cell groups those rows under "" in every
+    # consumer that keys by spec. Its output root stays the shared tree (no
+    # per-spec subdirectory), which is what the default run writes to.
+    spec = _DEFAULT_SPEC_PATH if spec_path is None else spec_path
+    output_dir = (
+        _resolve_output_dir(spec, spec)
+        if spec_path is not None
+        else _resolve_output_dir(spec, None)
+    )
+    timing.record(
+        index=index,
+        spec_path=spec,
+        output_dir=output_dir,
+        exit_code=exit_code,
+        started_at=started_at,
+        duration_s=time.perf_counter() - start,
+        interrupted=interrupted,
+    )
+
+
 def _run_directory(
     spec_paths: list[Path],
-    runner: Any,
+    runner: Callable[[Path], int],
     title: str,
     timing: _TimingRecorder | None = None,
 ) -> int:
@@ -2350,7 +2457,8 @@ def _run_directory(
         runner: Callable taking one path and returning its exit code.
         title: The separator line naming the mode and the file count.
         timing: Recorder for the timing CSV; each run is recorded and flushed
-            as it finishes, so an interrupted sweep keeps the rows it measured.
+            as it finishes - and a run stopped by a signal is recorded too - so an
+            interrupted sweep keeps the rows it measured.
 
     Returns:
         Exit code (0 when every run passed, 1 if any failed).
@@ -2362,17 +2470,27 @@ def _run_directory(
         print_separator(f"RUN {index}/{len(spec_paths)}: {spec_path.name}")
         started_at = utc_now_iso()
         start = time.perf_counter()
-        exit_code = runner(spec_path)
+        # The run that never returned still costs a row: the job a Ctrl-C stops
+        # after 40 minutes, and the one that exhausts memory, are the runs this CSV
+        # exists to rank, and neither has an exit code to record. ``BaseException``
+        # is deliberate - ``runner`` catches ``Exception`` itself, so anything
+        # reaching here (KeyboardInterrupt, MemoryError) must interrupt the sweep as
+        # it always did, one row richer. The row is written in the handler, not a
+        # ``finally``: the first run of ``run1 run2 run1`` succeeds, and a ``finally`
+        # would append a second, INTERRUPTED row for it from the run that stopped.
+        exit_code = 1
+        try:
+            exit_code = runner(spec_path)
+        except BaseException:
+            if timing is not None:
+                _record_timing_row(
+                    timing, index, spec_path, exit_code, started_at, start, interrupted=True
+                )
+                timing.flush()
+            raise
         results.append((spec_path, exit_code))
         if timing is not None:
-            timing.record(
-                index=index,
-                spec_path=spec_path,
-                output_dir=_resolve_output_dir(spec_path, spec_path),
-                exit_code=exit_code,
-                started_at=started_at,
-                duration_s=time.perf_counter() - start,
-            )
+            _record_timing_row(timing, index, spec_path, exit_code, started_at, start)
             timing.flush()
 
     print_separator("DIRECTORY RUN SUMMARY")
@@ -2425,7 +2543,9 @@ def _usage() -> str:
         "  --timing-csv PATH\n"
         "               Append one timing row per run (start, end, duration\n"
         "               and the per-stage seconds its report recorded) to\n"
-        "               PATH, keeping the history already in it. Default:\n"
+        "               PATH, keeping the history already in it. A relative\n"
+        "               PATH is resolved against the repo, like PATH.\n"
+        "               ``--timing-csv=PATH`` is accepted. Default:\n"
         "               test_output/integration_test/timing.csv\n"
         "  --fresh-timing-csv\n"
         "               Rewrite the timing CSV from scratch instead of\n"
@@ -2488,16 +2608,27 @@ def main(argv: list[str] | None = None) -> int:
     )
     positional: list[str] = []
     timing_csv: Path | None = _default_timing_csv_path()
+    # The CSV path as typed, echoed back so the closing line reads like the command.
+    timing_display = ""
     fresh_timing_csv = False
     items = iter(argv)
     for item in items:
-        if item == "--timing-csv":
-            value = next(items, "")
+        # ``--timing-csv=PATH`` is what people type in a shell: the value is glued
+        # on, so split it off before the flag names are compared.
+        name, eq, attached = item.partition("=")
+        if name == "--timing-csv":
+            value = attached if eq else next(items, "")
             if not value or value.startswith("-"):
                 print("--timing-csv requires a path.\n", file=sys.stderr)
                 print(_usage(), file=sys.stderr)
                 return 2
             timing_csv = Path(value)
+            if not timing_csv.is_absolute():
+                # Same rule as the positional PATH (``REPO_ROOT / spec_override``):
+                # the docs show ``--timing-csv bench/sweep.csv``, which must land in
+                # the repo, not in whatever directory the sweep was started from.
+                timing_csv = REPO_ROOT / timing_csv
+            timing_display = value
         elif item == "--fresh-timing-csv":
             fresh_timing_csv = True
         elif item == "--no-timing-csv":
@@ -2517,21 +2648,39 @@ def main(argv: list[str] | None = None) -> int:
         print(_usage(), file=sys.stderr)
         return 2
 
-    timing = _open_timing_recorder(timing_csv, fresh_timing_csv)
-
-    if not positional:
-        exit_code = _run_single_path(None, timing)
+    timing = _open_timing_recorder(timing_csv, fresh_timing_csv, timing_display)
+    try:
+        return _dispatch_runs(positional, timing)
+    finally:
+        # One report for every way out of a sweep: the three normal returns, the
+        # directory with no specs (a recorder opened and never written), and a
+        # KeyboardInterrupt between runs. Rows are flushed per run, so this only
+        # prints the closing line - but printing it from inside the branches left
+        # the interrupted sweep, the case the CSV exists for, with no statement of
+        # where its rows went.
         _report_timing_csv(timing)
-        return exit_code
+
+
+def _dispatch_runs(positional: list[str], timing: _TimingRecorder | None) -> int:
+    """Run the validated command line and return its exit code.
+
+    Args:
+        positional: The non-flag arguments (empty = the built-in default spec, one
+            file = a single run, one directory = a sweep).
+        timing: The sweep's recorder, or ``None`` when the CSV is switched off.
+
+    Returns:
+        Exit code of the run(s).
+    """
+    if not positional:
+        return _run_single_path(None, timing)
 
     spec_override = Path(positional[0])
     if not spec_override.is_absolute():
         spec_override = REPO_ROOT / spec_override
 
     if not spec_override.is_dir():
-        exit_code = _run_single_path(spec_override, timing)
-        _report_timing_csv(timing)
-        return exit_code
+        return _run_single_path(spec_override, timing)
 
     from plt_optimizer.generate.jobset import is_jobset_file
 
@@ -2545,14 +2694,12 @@ def main(argv: list[str] | None = None) -> int:
 
     set_count = sum(1 for path in spec_paths if is_jobset_file(path))
     spec_count = len(spec_paths) - set_count
-    exit_code = _run_directory(
+    return _run_directory(
         spec_paths,
         _run_auto,
         f"DIRECTORY MODE: {spec_count} job spec(s) + {set_count} jobset(s) in {spec_override}",
         timing,
     )
-    _report_timing_csv(timing)
-    return exit_code
 
 
 if __name__ == "__main__":

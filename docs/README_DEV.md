@@ -843,9 +843,11 @@ verification checklist.
 
 Every run also appends one row - start, end, wall duration, run size, and the
 pipeline's own per-stage seconds - to `test_output/integration_test/timing.csv`,
-so a directory sweep leaves a ranked list of the slowest specs to profile.
-`--timing-csv PATH` moves the file, `--fresh-timing-csv` rewrites it from
-scratch, `--no-timing-csv` records nothing; the schema is tabulated in
+so a directory sweep leaves a ranked list of the slowest specs to profile. A run
+you stop with `Ctrl-C` is recorded as `INTERRUPTED` rather than vanishing. A
+relative `--timing-csv PATH` resolves against the repo root, like the positional
+path (`--timing-csv=PATH` is accepted); `--fresh-timing-csv` rewrites the file
+from scratch and `--no-timing-csv` records nothing; the schema is tabulated in
 [`INTEGRATION_TESTING.md`](INTEGRATION_TESTING.md#per-run-timing-csv-timingcsv).
 
 ### Profiling the generate pipeline

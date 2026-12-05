@@ -437,6 +437,52 @@ class TestTimingCsvSchema:
 
         assert _rows(tmp_path / "timing.csv")[0]["name"] == "Timing Probe"
 
+    def test_a_report_of_the_wrong_shape_costs_columns_not_the_row(
+        self, harness: Any, tmp_path: Path
+    ) -> None:
+        """Valid JSON, wrong types: the row survives with those cells blank.
+
+        :func:`_read_run_report` guarantees a dict at the top and nothing below it,
+        and a hand-edited or truncated file can make ``job`` a list. Reading it is
+        the last thing a run does after a green pipeline, so a type the reader
+        dislikes must not turn that run into a traceback.
+        """
+        output_dir = tmp_path / "out"
+        _write_report(output_dir, {"job": [], "summary": 5, "timings": "parse"})
+        csv_path = tmp_path / "timing.csv"
+        recorder = harness._TimingRecorder.open(csv_path)
+
+        _record(harness, recorder, output_dir=output_dir, exit_code=0)
+
+        (row,) = _rows(csv_path)
+        assert row["status"] == "PASS"
+        assert row["name"] == ""
+        assert row["plates"] == ""
+        assert row["job_duration_s"] == ""
+        assert not any(column.startswith("stage_") for column in _header(csv_path))
+
+    def test_json_null_counts_are_blank_cells_not_the_text_none(
+        self, harness: Any, tmp_path: Path
+    ) -> None:
+        """A report that counted nothing leaves an empty cell, never ``"None"``.
+
+        The docs hand this file to ``int(row["plates"])``; the four-letter string
+        makes that documented line raise on a row that measured a real run.
+        """
+        output_dir = tmp_path / "out"
+        report = _success_report()
+        report["summary"]["plates"] = None
+        report["summary"]["labels"] = None
+        _write_report(output_dir, report)
+        csv_path = tmp_path / "timing.csv"
+        recorder = harness._TimingRecorder.open(csv_path)
+
+        _record(harness, recorder, output_dir=output_dir)
+
+        (row,) = _rows(csv_path)
+        assert row["plates"] == ""
+        assert row["labels"] == ""
+
     def test_a_non_numeric_report_duration_costs_the_two_cells(
         self, harness: Any, tmp_path: Path
     ) -> None:
@@ -685,6 +731,27 @@ class TestTimingCsvHistory:
         assert "[WARN] Timing CSV not written (OSError: read-only file system)" in captured
         assert "[OK] Timing CSV:" not in captured
 
+    def test_two_sweeps_on_one_file_the_last_writer_wins(
+        self, harness: Any, tmp_path: Path
+    ) -> None:
+        """Two sweeps at once share the file by last writer, which the docs state.
+
+        Each flush rewrites the file from the history it loaded plus its own rows,
+        so a sweep that started while another was mid-flight drops the other's
+        rows when it flushes. Pinned as a known limit (run one sweep per file at a
+        time) rather than left as a surprise for whoever adds parallelism.
+        """
+        csv_path = tmp_path / "timing.csv"
+        first = harness._TimingRecorder.open(csv_path)
+        second = harness._TimingRecorder.open(csv_path)
+
+        _record(harness, first, output_dir=tmp_path / "a")
+        _record(harness, second, output_dir=tmp_path / "b")
+
+        rows = _rows(csv_path)
+        assert len(rows) == 1
+        assert rows[0]["run_id"] == second.run_id
+
     def test_unreadable_history_is_not_fatal(self, harness: Any, tmp_path: Path) -> None:
         """A CSV that cannot be parsed is replaced, not a crash."""
         csv_path = tmp_path / "timing.csv"
@@ -796,6 +863,127 @@ class TestDirectoryModeWiring:
         assert "[PASS] jobset_exp_b.yaml" in captured
         assert f"[PASS] {JOBSET_FIXTURE}" in captured
 
+    def test_a_stopped_run_still_costs_its_row(
+        self,
+        harness: Any,
+        out: Path,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture,
+    ) -> None:
+        """A Ctrl-C between runs must not erase the run it stopped - or the closing line.
+
+        The job worth profiling is the one that takes 40 minutes, and that is the
+        one an operator stops. The row is written from a ``finally`` and the sweep
+        still propagates the signal, with the rows measured so far on disk. The
+        signal is raised inside the pipeline, which is the only way it escapes
+        ``_run_single_spec`` (that catches ``Exception``); the sandboxed shop
+        config makes the batch run record ``FAIL``, a verdict that is not the
+        subject here.
+        """
+        specs_dir = tmp_path / "specs"
+        _copy_batch(specs_dir)
+        csv_path = out / "timing.csv"
+        calls = {"n": 0}
+
+        def stop_on_the_second_run(*_args: Any, **_kwargs: Any) -> Any:
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise KeyboardInterrupt
+            raise AssertionError("unreachable: the counter is consumed first")
+
+        real_export = harness.phase_3_vectorization_and_export
+
+        def export(*args: Any, **kwargs: Any) -> Any:
+            """Run the first export for real, then stop inside the second run."""
+            if calls["n"] == 0:
+                calls["n"] = 1
+                return real_export(*args, **kwargs)
+            return stop_on_the_second_run(*args, **kwargs)
+
+        monkeypatch.setattr(harness, "phase_3_vectorization_and_export", export)
+        capsys.readouterr()
+
+        with pytest.raises(KeyboardInterrupt):
+            harness.main([str(specs_dir), "--no-plots", "--timing-csv", str(csv_path)])
+
+        captured = capsys.readouterr().out
+        rows = _rows(csv_path)
+        # The sweep runs the batch set first (it passes here), then stops inside
+        # the second YAML - a member run standalone, whose export is the seam.
+        assert [row["status"] for row in rows] == ["PASS", "INTERRUPTED"]
+        assert [row["index"] for row in rows] == ["1", "2"]
+        stopped = rows[1]
+        assert Path(stopped["spec"]).name == "jobset_exp_b.yaml"
+        assert stopped["error"] == "INTERRUPTED: the run never finished (stopped by a signal)"
+        # The stopped run wrote no report of its own: nothing is attributed to it.
+        assert stopped["name"] == ""
+        assert stopped["plates"] == ""
+        assert not any(cell for column, cell in stopped.items() if column.startswith("stage_"))
+        assert float(stopped["duration_s"]) >= 0
+        assert "[OK] Timing CSV:" in captured
+
+    def test_a_stopped_single_run_still_costs_its_row(
+        self,
+        harness: Any,
+        out: Path,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture,
+    ) -> None:
+        """The same rule in single-spec mode, where there is no summary to hide behind.
+
+        The signal is raised inside a phase, the only way it escapes
+        ``_run_single_spec`` (that catches ``Exception``, and a phase is reached by
+        name from this module, so the seam is patchable).
+        """
+        specs_dir = tmp_path / "specs"
+        _copy_batch(specs_dir)
+        csv_path = out / "timing.csv"
+
+        def stop(*_args: Any, **_kwargs: Any) -> Any:
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(harness, "phase_3_vectorization_and_export", stop)
+        capsys.readouterr()
+
+        with pytest.raises(KeyboardInterrupt):
+            harness.main(
+                [str(specs_dir / "jobset_exp_a.yaml"), "--no-plots", "--timing-csv", str(csv_path)]
+            )
+
+        rows = _rows(csv_path)
+        assert [row["status"] for row in rows] == ["INTERRUPTED"]
+        assert "[OK] Timing CSV:" in capsys.readouterr().out
+
+    def test_the_csv_path_is_resolved_against_the_repo(
+        self, harness: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """``--timing-csv bench/sweep.csv`` lands in the repo, like the PATH does.
+
+        The docs show a relative path; the positional spec is joined to the repo
+        root, and a CSV joined to the current directory would scatter sweep files
+        across whatever directory the operator happened to start from.
+        """
+        monkeypatch.setattr(harness, "REPO_ROOT", tmp_path)
+        monkeypatch.setattr(
+            harness,
+            "_resolve_output_dir",
+            lambda job_yaml, spec_override: tmp_path / "out" / job_yaml.stem,
+        )
+        # The run's verdict is not the subject here: with REPO_ROOT moved, the
+        # shop's tools.json is no longer where the pipeline looks for it.
+        harness.main(
+            [
+                str(FIXTURES / JOBSET_FIXTURE),
+                "--no-plots",
+                "--timing-csv",
+                "bench/s.csv",
+            ]
+        )
+
+        assert (tmp_path / "bench" / "s.csv").is_file()
+
     def test_the_real_default_path(self, harness: Any, monkeypatch: pytest.MonkeyPatch) -> None:
         """The documented default, with nothing patched.
 
@@ -829,7 +1017,6 @@ class TestDirectoryModeWiring:
         assert code == 1
         rows = _rows(csv_path)
         assert [row["index"] for row in rows] == ["1", "2", "3", "4"]
-        assert [row["name"] for row in rows[1:]] == [row["name"] for row in rows[1:]]
         assert [row["status"] for row in rows] == ["FAIL", "PASS", "PASS", "PASS"]
         assert [row["exit_code"] for row in rows] == ["1", "0", "0", "0"]
         assert rows[0]["error"]
@@ -851,6 +1038,18 @@ class TestDirectoryModeWiring:
         capsys.readouterr()
         assert csv_path.is_file()
         assert len(_rows(csv_path)) == 1
+
+    def test_the_real_default_path_is_the_documented_one(self, harness: Any) -> None:
+        """The documented default, with nothing patched.
+
+        Every other test redirects :func:`_resolve_output_dir` into a sandbox, so
+        without this one the path the docs print would only be pinned as a string
+        in ``_usage()`` - the function that produces it could drift freely.
+        """
+        assert (
+            harness._default_timing_csv_path()
+            == REPO_ROOT / "test_output" / "integration_test" / "timing.csv"
+        )
 
     def test_default_path_follows_the_output_root(
         self, harness: Any, out: Path, tmp_path: Path, capsys: pytest.CaptureFixture
@@ -877,6 +1076,53 @@ class TestDirectoryModeWiring:
         assert code == 0
         assert not (out / "test123_spec" / "timing.csv").exists()
         assert "[OK] Timing CSV:" not in captured
+
+    def test_a_relative_csv_path_lands_in_the_repo(
+        self,
+        harness: Any,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture,
+    ) -> None:
+        """A relative ``--timing-csv`` belongs to the repo, not to the CWD.
+
+        The docs show ``--timing-csv bench/sweep.csv`` and the harness resolves the
+        positional ``PATH`` against the repo root; a CSV resolved against the CWD
+        instead lands beside whatever directory the sweep was started from, and the
+        sweep closes by printing an absolute path the operator never typed. Started
+        from ``/tmp`` so the two roots cannot be confused, with the spec directory
+        given RELATIVE to the repo exactly as the shop types it.
+        """
+        root = REPO_ROOT / "test_output" / "integration_test" / f"timing_{tmp_path.name}"
+        monkeypatch.setattr(
+            harness,
+            "_resolve_output_dir",
+            lambda job_yaml, spec_override: root / "runs" / job_yaml.stem,
+        )
+        specs = root / "specs"
+        try:
+            _copy_batch(specs)
+            monkeypatch.chdir("/tmp")
+            capsys.readouterr()
+
+            code = harness.main(
+                [
+                    str(Path("test_output/integration_test") / root.name / "specs"),
+                    "--no-plots",
+                    "--timing-csv",
+                    "r4_relative.csv",
+                ]
+            )
+
+            captured = capsys.readouterr().out
+            written = REPO_ROOT / "r4_relative.csv"
+            assert code == 0
+            assert not Path("/tmp/r4_relative.csv").exists()
+            assert written.is_file(), "the CSV must land in the repo, like PATH does"
+            assert "[OK] Timing CSV: r4_relative.csv" in captured
+        finally:
+            (REPO_ROOT / "r4_relative.csv").unlink(missing_ok=True)
+            shutil.rmtree(root, ignore_errors=True)
 
     def test_history_grows_across_sweeps_and_fresh_resets(
         self, harness: Any, out: Path, tmp_path: Path, capsys: pytest.CaptureFixture
@@ -1047,6 +1293,26 @@ class TestCliSurface:
         assert "--fresh-timing-csv" in usage
         assert "--no-timing-csv" in usage
         assert "test_output/integration_test/timing.csv" in usage
+
+    def test_timing_csv_accepts_the_equals_form(
+        self, harness: Any, tmp_path: Path, capsys: pytest.CaptureFixture
+    ) -> None:
+        """``--timing-csv=PATH`` is what people type in a shell.
+
+        A flag loop that compares whole argv items sends it to the unknown-option
+        validator, so the message blames a flag that IS supported.
+        """
+        spec = _copy_batch(tmp_path / "specs")
+        csv_path = tmp_path / "timing.csv"
+        capsys.readouterr()
+
+        code = harness.main([str(spec), "--no-plots", f"--timing-csv={csv_path}"])
+
+        captured = capsys.readouterr()
+        assert code == 0
+        assert "Unrecognized option" not in captured.err
+        assert csv_path.is_file()
+        assert f"[OK] Timing CSV: {csv_path}" in captured.out
 
     def test_timing_csv_without_a_path_exits_two(
         self, harness: Any, capsys: pytest.CaptureFixture

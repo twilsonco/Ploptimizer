@@ -82,7 +82,7 @@ Columns, grouped by meaning (the file's own order is the 17 base columns then
 | `run_id` / `run_ts` | One sweep's 8-hex-character id / its start time — rows sharing a `run_id` ran together, in `index` order |
 | `index` / `spec` / `output_dir` | 1-based position in the sweep, the YAML run (the default spec's own path when the run was started with no `PATH`), and its output directory (repo-relative when the path is inside the repo) |
 | `name` / `kind` | Job name and `job` / `jobset`, read back from the run's own `generation_report/report.json` |
-| `status` / `exit_code` / `error` | `PASS` / `FAIL`, the pipeline's exit code, and the report's failure reason (truncated to 300 characters) |
+| `status` / `exit_code` / `error` | `PASS` / `FAIL` / `INTERRUPTED`, the pipeline's exit code, and the report's failure reason (truncated to 300 characters) |
 | `started_at` / `finished_at` | ISO 8601 with UTC offset, bracketing the single pipeline call |
 | `duration_s` | Wall seconds for that run — the ranking key |
 | `job_duration_s` / `overhead_s` | The report's own `job.duration_seconds`, and what the harness added around it (config load, imports, report read-back) |
@@ -100,13 +100,26 @@ exit code and the report's reason; a run that died before writing a report keeps
 its timing row with the report-derived cells blank, so the ranking never quietly
 loses the failures.
 
+A run you stop is recorded as well. `Ctrl-C` (or the OS killing a job that
+exhausted memory) leaves the sweep with a `status=INTERRUPTED` row for the run
+that was in flight — wall time, spec and output directory, `error` reading
+`INTERRUPTED: the run never finished (stopped by a signal)`, and deliberately no
+report-derived cells, because any report in that directory belongs to an earlier
+run. The runs already measured keep their rows, the closing `[OK] Timing CSV:`
+line still prints, and the signal then continues outward and ends the sweep as it
+always did. That stopped job is the one you interrupted because it was too slow,
+so it is exactly the row the ranking needs; a plain `KeyboardInterrupt` at the
+prompt, before the sweep starts, writes no file at all.
+
 Rows are appended, never rewritten: every sweep stamps a fresh `run_id` on its
 own rows, so a week of sweeps accumulates in one file and one sweep's rows can be
 compared against the previous sweep's. The default is
 `test_output/integration_test/timing.csv`, beside the run directories, and
 `--timing-csv PATH` is the only knob that relocates it (this harness has no
-`--output-dir`; that flag belongs to the `generate` and `watch` commands). The CSV
-survives the per-run `generation_report/` wipe (see
+`--output-dir`; that flag belongs to the `generate` and `watch` commands) — a
+relative `PATH` is resolved against the repo root, like the positional `PATH`, so
+`--timing-csv bench/sweep.csv` lands in the repo however the sweep was started.
+The CSV survives the per-run `generation_report/` wipe (see
 [Output directories](#output-directories-plt-pdf-and-generation_report-are-recreated-each-run))
 — history is only dropped by `--fresh-timing-csv`. Ranked top ten:
 
@@ -132,10 +145,15 @@ python .github/skills/generate-pipeline-optimization/scripts/iteration_report.py
 ```
 
 The plotter writes one trend PNG per numeric column under
-`test_output/profiling/plots/`; `iteration_report.py` compares two `run_id`s and
-defaults to the profiling CSV's `wall_s`, so name `duration_s` here. Deep
-profiling (cProfile, repeats, peak memory) of whatever tops the ranking is a
-separate harness: [`profile_generate.py`](../scripts/profile_generate.py) with its
+`test_output/profiling/plots/` (`index` / `exit_code` / `plates` / `labels` count
+as numeric, so pass `--metrics` to plot only what you want); `iteration_report.py`
+compares two `run_id`s and defaults to the profiling CSV's `wall_s`, so name
+`duration_s` here. Both open the CSV with the platform's locale codec, so a job
+whose name carries non-ASCII characters reads back as mojibake on a Windows box —
+the identity and timing columns are pure ASCII and rank fine; a follow-up should
+open these files as `utf-8-sig` (filed with the profiling item in
+[TODO.md](TODO.md)). Deep profiling (cProfile, repeats, peak memory) of whatever
+tops the ranking is a separate harness: [`profile_generate.py`](../scripts/profile_generate.py) with its
 own tracked history at `profiling/summary.csv`, documented in
 [PROFILING.md](PROFILING.md).
 
