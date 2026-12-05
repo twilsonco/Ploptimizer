@@ -58,6 +58,76 @@ python scripts/run_integration_test.py tests_deps
 > default single-spec flow (`test123_spec.yaml`) and the regression specs
 > (`complex_test_job.yaml`, `rotation_demo_job.yaml`) must pass.
 
+### Per-run timing CSV (`timing.csv`)
+
+Every run — each file of a directory sweep, and each single-spec run — appends
+one row to `test_output/integration_test/timing.csv`: when it started, when it
+ended, how long it took, and how that time was split. The file is the record the
+profiling pass works from: sort it by `duration_s` to find the specs worth
+optimizing, then read the `stage_*` columns of the top rows to see which phase
+spent the seconds.
+
+```bash
+python scripts/run_integration_test.py tests_deps                     # appends
+python scripts/run_integration_test.py tests_deps --fresh-timing-csv  # rewrite from scratch
+python scripts/run_integration_test.py tests_deps --no-timing-csv     # record nothing
+python scripts/run_integration_test.py tests_deps --timing-csv bench/sweep.csv
+```
+
+| Column | Source |
+|---|---|
+| `run_id` / `run_ts` | One sweep's 8-hex-character id / its start time — rows sharing a `run_id` ran together, in `index` order |
+| `index` / `spec` / `output_dir` | 1-based position in the sweep, the YAML run, and its output directory (repo-relative when the path is inside the repo) |
+| `name` / `kind` | Job name and `job` / `jobset`, read back from the run's own `generation_report/report.json` |
+| `status` / `exit_code` / `error` | `PASS` / `FAIL`, the pipeline's exit code, and the report's failure reason (truncated to 300 characters) |
+| `started_at` / `finished_at` | ISO 8601 with UTC offset, bracketing the single pipeline call |
+| `duration_s` | Wall seconds for that run — the ranking key |
+| `job_duration_s` / `overhead_s` | The report's own `job.duration_seconds`, and what the harness added around it (config load, imports, report read-back) |
+| `plates` / `labels` | Run size, from the report's `summary` block, for normalising the ranking |
+| `stage_<name>_s` | The run's per-stage seconds from that report's `timings` block — one column per stage, the union over the file |
+
+The row is measured outside the report, and the `stage_*` cells are the
+pipeline's own accounting read back from it (see
+[Phase 5](#phase-5-generation-report-reportjson--summarytxt)) — one pair of
+numbers says how long the run took, the other where it went. The stages recorded
+are those the report names in order, so the column set grows with the pipeline
+and a run leaves a cell empty when it never reached that stage (`relief` on a
+job with no relief). A run that fails is recorded too, with `status=FAIL`, its
+exit code and the report's reason; a run that died before writing a report keeps
+its timing row with the report-derived cells blank, so the ranking never quietly
+loses the failures.
+
+Rows are appended, never rewritten: every sweep stamps a fresh `run_id` on its
+own rows, so a week of sweeps accumulates in one file and one sweep's rows can be
+compared against the previous sweep's. The default path follows the run's output
+root (`--spec-output-dir` / `TEST_INTEGRATION_OUTPUT_DIR` move it), and the CSV
+survives the per-run `generation_report/` wipe (see
+[Output directories](#output-directories-plt-pdf-and-generation_report-are-recreated-each-run))
+— history is only dropped by `--fresh-timing-csv`. Ranked top ten:
+
+```bash
+python - <<'PY'
+import csv
+with open("test_output/integration_test/timing.csv", newline="", encoding="utf-8") as handle:
+    rows = sorted(csv.DictReader(handle), key=lambda row: -float(row["duration_s"] or 0))
+for row in rows[:10]:
+    print(f'{row["duration_s"]:>8}  {row["kind"]:<6} {row["status"]:<4} {row["spec"]}')
+PY
+```
+
+The harness prints one line after the run summary naming the file, how many rows
+it added and the id they carry:
+
+```text
+[OK] Timing CSV: test_output/integration_test/timing.csv (+3 rows, run_id 05024ff9)
+```
+
+Writing the CSV is best effort: a file the shop has open in a spreadsheet, a
+read-only output directory or a full disk costs the rows, never the run. The
+sweep keeps what it measured, retries on the next run, and says once at the end
+that the file is stale (`[WARN] Timing CSV not written (…)`); the exit code stays
+the pipeline's verdict.
+
 ### Jobset Mode
 
 A `jobset:` YAML (a batch of job files packed onto shared plates) runs the same
@@ -518,6 +588,9 @@ After a run:
       `Generation report: <job name>` digest
 - [ ] Every exported PLT prints "Coordinates valid: all X≥0, all Y≥0 ✓"
 - [ ] Final line: `✓ Pipeline executed successfully` (exit code 0)
+- [ ] A run with timing enabled ends with
+      `[OK] Timing CSV: … (+N rows, run_id …)` and the CSV gained N rows —
+      one per spec of the sweep, in `index` order
 
 ### Generated Files (`test_output/integration_test/`)
 - [ ] `plt/` contains one `[<material>_][p<plate>_]<cutter>_bh_<job>.plt` per plate

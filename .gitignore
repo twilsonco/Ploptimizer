@@ -33,3 +33,5 @@ job_metrics.csv
 docs/pdf/*.pdf
 # Throwaway measurement probes (agent scratch, never shipped)
 .probe/
+# Agent plan/goal drafts (plan-skill workspace, never shipped)
+.plans/

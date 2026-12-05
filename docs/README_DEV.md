@@ -135,6 +135,11 @@ powershell -Command "irm https://astral.sh/uv/install.ps1 | iex"
    uv sync --extra dev
    ```
 
+   Not optional in practice for the steps below: `pytest` is what installs
+   `pytest`, `pytest-cov`, `mypy` and `ruff`, and the project's `addopts` in
+   `pyproject.toml` measure coverage, so a bare `uv sync` environment cannot even
+   run `pytest --version` (it exits with `unrecognized arguments: --cov=src`).
+
 5. (Optional) For system tray GUI mode on **Windows only**:
    ```powershell
    # On Windows only - installs winshell and pywin32 for startup shortcut management
@@ -835,6 +840,13 @@ uv run python scripts/run_integration_test.py tests_deps/complex_test_job.yaml
 Artifacts land under `test_output/integration_test/`. See
 [`INTEGRATION_TESTING.md`](INTEGRATION_TESTING.md) for phases, fixtures, and a
 verification checklist.
+
+Every run also appends one row - start, end, wall duration, run size, and the
+pipeline's own per-stage seconds - to `test_output/integration_test/timing.csv`,
+so a directory sweep leaves a ranked list of the slowest specs to profile.
+`--timing-csv PATH` moves the file, `--fresh-timing-csv` rewrites it from
+scratch, `--no-timing-csv` records nothing; the schema is tabulated in
+[`INTEGRATION_TESTING.md`](INTEGRATION_TESTING.md#per-run-timing-csv-timingcsv).
 
 ### Profiling the generate pipeline
 
