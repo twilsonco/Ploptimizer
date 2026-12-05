@@ -99,8 +99,10 @@ loses the failures.
 
 Rows are appended, never rewritten: every sweep stamps a fresh `run_id` on its
 own rows, so a week of sweeps accumulates in one file and one sweep's rows can be
-compared against the previous sweep's. The default path follows the run's output
-root (`--spec-output-dir` / `TEST_INTEGRATION_OUTPUT_DIR` move it), and the CSV
+compared against the previous sweep's. The default is
+`test_output/integration_test/timing.csv`, beside the run directories, and
+`--timing-csv PATH` is the only knob that relocates it (this harness has no
+`--output-dir`; that flag belongs to the `generate` and `watch` commands). The CSV
 survives the per-run `generation_report/` wipe (see
 [Output directories](#output-directories-plt-pdf-and-generation_report-are-recreated-each-run))
 — history is only dropped by `--fresh-timing-csv`. Ranked top ten:

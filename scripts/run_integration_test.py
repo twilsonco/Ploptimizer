@@ -460,6 +460,62 @@ def _timing_kind(spec_path: Path | None, report: dict[str, Any] | None) -> str:
     return "jobset" if is_jobset_file(spec_path) else "job"
 
 
+def _report_matches_spec(report: dict[str, Any] | None, spec_path: Path | None) -> bool:
+    """Say whether a ``report.json`` describes the run being recorded.
+
+    The report is read back from the run's output directory, which can hold a
+    document this run never wrote: ``--keep-old-report-dir`` keeps the previous
+    run's report, and two specs whose stems collide (``job.yaml`` and
+    ``job.yml``) share one output directory. Trusting such a file gives the row
+    another job's name, plate count, stage times and ``job_duration_s`` - which
+    drives ``overhead_s`` strongly negative - so the report is used only when it
+    names the spec this run processed. A report with nothing to compare against
+    (the built-in default spec, or a document predating the field) is accepted.
+
+    Args:
+        report: The report document, or ``None`` when the run wrote none.
+        spec_path: The YAML this run processed (``None`` = the built-in default).
+
+    Returns:
+        ``True`` when the report may be attributed to this run.
+    """
+    if report is None or spec_path is None:
+        return True
+    documented = str(((report.get("job") or {}).get("spec_path")) or "")
+    if not documented:
+        return True
+    try:
+        return Path(documented).resolve() == spec_path.resolve()
+    except OSError:
+        return False
+
+
+def _timing_overhead(duration_s: float, job_duration_s: Any) -> str:
+    """Format the harness's own seconds: wall time minus the pipeline's span.
+
+    The harness bracket strictly contains the report's own ``perf_counter`` span,
+    so the delta is the import/warm-up and reporting cost around the pipeline. It
+    is formatted as ``""`` when the report gave no duration, and when its value is
+    not a number - a hand-edited report must not turn a passing run into a
+    traceback. Sub-millisecond rounding noise is clamped to ``0.000`` so a run
+    never reports negative overhead.
+
+    Args:
+        duration_s: Wall seconds measured by the harness for this run.
+        job_duration_s: The report's ``job.duration_seconds``, any type.
+
+    Returns:
+        Formatted seconds, or ``""`` when unknowable.
+    """
+    if job_duration_s is None:
+        return ""
+    try:
+        delta = duration_s - float(job_duration_s)
+    except (TypeError, ValueError):
+        return ""
+    return _timing_seconds(0.0 if abs(delta) < 0.0005 else delta)
+
+
 @dataclass
 class _TimingRecorder:
     """Accumulate per-run timing rows and write them to the sweep's CSV.
@@ -469,6 +525,11 @@ class _TimingRecorder:
     union over every recorded run, which the sweep cannot know up front. Rows
     are recorded and flushed one run at a time, so a sweep interrupted in the
     middle keeps every row it already measured.
+
+    A history file this recorder cannot read is treated as empty, never as an
+    error: the CSV is a telemetry sidecar, and the docs tell the shop to open it
+    in a spreadsheet, which can re-save it as cp1252, add a BOM, or leave a row
+    whose shape this writer never emitted.
     """
 
     path: Path
@@ -502,22 +563,38 @@ class _TimingRecorder:
         if fresh or not path.is_file():
             return recorder
         try:
-            with path.open(newline="", encoding="utf-8") as handle:
+            # utf-8-sig: a file re-saved by a spreadsheet on Windows arrives with a
+            # BOM, which would otherwise rename the first column to "\ufeffrun_id".
+            with path.open(newline="", encoding="utf-8-sig") as handle:
                 reader = csv.DictReader(handle)
                 for column in reader.fieldnames or ():
-                    if column not in recorder.columns:
-                        recorder.columns.append(column)
+                    if column:
+                        recorder._note_column(column)
                 for row in reader:
                     recorder.rows.append({key: value for key, value in row.items() if key})
                     for column in row:
-                        if column not in recorder.columns:
-                            recorder.columns.append(column)
-        except (OSError, csv.Error):
+                        # `if column` skips DictReader's restkey on a long row,
+                        # which would otherwise add a nameless column.
+                        if column:
+                            recorder._note_column(column)
+        except (OSError, csv.Error, UnicodeDecodeError):
+            # A spreadsheet re-save is cp1252, so decoding raises ValueError - the
+            # history is worth less than the sweep that is about to run.
             recorder.rows.clear()
             recorder.history_rows = 0
+            recorder.columns = list(_TIMING_BASE_COLUMNS)
             return recorder
         recorder.history_rows = len(recorder.rows)
         return recorder
+
+    def _note_column(self, column: str) -> None:
+        """Add ``column`` to the header order if this file does not have it yet.
+
+        Args:
+            column: A column name seen in history or produced by a run's stages.
+        """
+        if column not in self.columns:
+            self.columns.append(column)
 
     @property
     def written(self) -> int:
@@ -547,6 +624,10 @@ class _TimingRecorder:
             duration_s: Wall-clock seconds the run took (``time.perf_counter``).
         """
         report = _read_run_report(output_dir)
+        if not _report_matches_spec(report, spec_path):
+            # Stale (a kept report directory) or shared (colliding stems): reading
+            # it would attribute another job's identity, size and stages to this run.
+            report = None
         job: dict[str, Any] = (report or {}).get("job") or {}
         summary: dict[str, Any] = (report or {}).get("summary") or {}
         timings: dict[str, Any] = (report or {}).get("timings") or {}
@@ -564,9 +645,7 @@ class _TimingRecorder:
             "finished_at": utc_now_iso(),
             "duration_s": _timing_seconds(duration_s),
             "job_duration_s": _timing_seconds(job_duration_s),
-            "overhead_s": (
-                "" if job_duration_s is None else _timing_seconds(duration_s - job_duration_s)
-            ),
+            "overhead_s": _timing_overhead(duration_s, job_duration_s),
             "plates": str(summary.get("plates", "")),
             "labels": str(summary.get("labels", "")),
             "error": _timing_error_text(job),

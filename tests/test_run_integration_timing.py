@@ -337,6 +337,96 @@ class TestTimingCsvSchema:
         assert row["name"] == ""
         assert row["duration_s"] == "0.500"
 
+    def test_a_report_from_another_spec_is_not_attributed(
+        self, harness: Any, tmp_path: Path
+    ) -> None:
+        """A report left by a different run donates nothing to this row.
+
+        ``--keep-old-report-dir`` keeps the previous run's report in the output
+        directory, and specs whose stems collide (``job.yaml`` and ``job.yml``)
+        share one report directory. Reading such a file writes another job's name,
+        plate count and stage times into this row, and its ``duration_seconds``
+        drives ``overhead_s`` strongly negative - so a report is trusted only when
+        it names the spec being recorded.
+        """
+        output_dir = tmp_path / "out"
+        stale = _success_report(name="Previous Job", duration_seconds=99.0)
+        stale["job"]["spec_path"] = str(tmp_path / "other_spec.yaml")
+        _write_report(output_dir, stale)
+        recorder = harness._TimingRecorder.open(tmp_path / "timing.csv")
+
+        _record(harness, recorder, output_dir=output_dir, spec_path=FIXTURES / "test123_spec.yaml")
+
+        (row,) = _rows(tmp_path / "timing.csv")
+        assert row["name"] == ""
+        assert row["job_duration_s"] == ""
+        assert row["overhead_s"] == ""
+        assert row["plates"] == ""
+        assert row["kind"] == "job"
+        assert row["status"] == "PASS"
+        assert row["duration_s"] == "0.500"
+
+    def test_a_report_naming_this_spec_is_read(self, harness: Any, tmp_path: Path) -> None:
+        """The normal case: the report names the spec, so it fills the row."""
+        spec = FIXTURES / "test123_spec.yaml"
+        output_dir = tmp_path / "out"
+        report = _success_report()
+        report["job"]["spec_path"] = str(spec)
+        _write_report(output_dir, report)
+        recorder = harness._TimingRecorder.open(tmp_path / "timing.csv")
+
+        _record(harness, recorder, output_dir=output_dir, spec_path=spec)
+
+        (row,) = _rows(tmp_path / "timing.csv")
+        assert row["name"] == "Timing Probe"
+        assert row["plates"] == "2"
+        assert float(row["job_duration_s"]) == pytest.approx(0.25)
+
+    def test_the_default_spec_has_nothing_to_compare(self, harness: Any, tmp_path: Path) -> None:
+        """The built-in spec arrives with no path, so its report is always used."""
+        output_dir = tmp_path / "out"
+        report = _success_report()
+        report["job"]["spec_path"] = str(FIXTURES / "test123_spec.yaml")
+        _write_report(output_dir, report)
+        recorder = harness._TimingRecorder.open(tmp_path / "timing.csv")
+
+        _record(harness, recorder, output_dir=output_dir, spec_path=None)
+
+        assert _rows(tmp_path / "timing.csv")[0]["name"] == "Timing Probe"
+
+    def test_a_report_without_a_spec_field_is_still_read(
+        self, harness: Any, tmp_path: Path
+    ) -> None:
+        """An older report carries no spec path: nothing to contradict, so use it."""
+        output_dir = tmp_path / "out"
+        _write_report(output_dir, _success_report())
+        recorder = harness._TimingRecorder.open(tmp_path / "timing.csv")
+
+        _record(harness, recorder, output_dir=output_dir, spec_path=FIXTURES / "test123_spec.yaml")
+
+        assert _rows(tmp_path / "timing.csv")[0]["name"] == "Timing Probe"
+
+    def test_a_non_numeric_report_duration_costs_the_two_cells(
+        self, harness: Any, tmp_path: Path
+    ) -> None:
+        """A hand-edited duration must not turn a passing run into a traceback."""
+        output_dir = tmp_path / "out"
+        _write_report(output_dir, _success_report(duration_seconds="0.25s"))
+        recorder = harness._TimingRecorder.open(tmp_path / "timing.csv")
+
+        _record(harness, recorder, output_dir=output_dir)
+
+        (row,) = _rows(tmp_path / "timing.csv")
+        assert row["job_duration_s"] == ""
+        assert row["overhead_s"] == ""
+        assert row["name"] == "Timing Probe"
+
+    def test_overhead_is_never_negative_zero(self, harness: Any) -> None:
+        """Report rounding at sub-millisecond scale reads as zero, not ``-0.000``."""
+        assert harness._timing_overhead(1.0, 1.0004) == "0.000"
+        assert harness._timing_overhead(1.0, 0.4) == "0.600"
+        assert harness._timing_overhead(1.0, None) == ""
+
     def test_stage_columns_are_the_union_across_rows(self, harness: Any, tmp_path: Path) -> None:
         """Each stage becomes one column; a run without it leaves the cell empty."""
         csv_path = tmp_path / "timing.csv"
@@ -388,6 +478,84 @@ class TestTimingCsvHistory:
         assert first.run_id != second.run_id
         assert second.history_rows == 1
         assert second.written == 1
+
+    def test_a_spreadsheet_saved_history_is_skipped_not_fatal(
+        self, harness: Any, tmp_path: Path
+    ) -> None:
+        """A history re-saved by a spreadsheet (cp1252) costs rows, never the run.
+
+        The docs tell the shop to open this CSV in a spreadsheet, and Excel on the
+        Windows plotter box saves it as cp1252: decoding it as UTF-8 raises
+        ``UnicodeDecodeError``, which escaped :meth:`open` and aborted the sweep
+        before its first run - the inverse of this feature's own rules.
+        """
+        csv_path = tmp_path / "timing.csv"
+        csv_path.write_bytes("run_id,name\nabcd1234,Caf\u00e9\n".encode("cp1252"))
+
+        recorder = harness._TimingRecorder.open(csv_path)
+        _record(harness, recorder, output_dir=tmp_path / "run")
+
+        assert recorder.history_rows == 0
+        rows = _rows(csv_path)
+        assert [row["run_id"] for row in rows] == [recorder.run_id]
+        assert _header(csv_path) == list(harness._TIMING_BASE_COLUMNS)
+
+    def test_a_bom_does_not_rename_the_run_id_column(self, harness: Any, tmp_path: Path) -> None:
+        """A spreadsheet's "CSV UTF-8" saves a BOM; history must survive it.
+
+        Read as plain UTF-8 the BOM joins the first header name, so the file gains
+        a ``\\ufeffrun_id`` column and every history row's ``run_id`` lands under a
+        name the writer never emits.
+        """
+        csv_path = tmp_path / "timing.csv"
+        first = harness._TimingRecorder.open(csv_path)
+        _record(harness, first, output_dir=tmp_path / "run_a")
+        csv_path.write_bytes(csv_path.read_text(encoding="utf-8").encode("utf-8-sig"))
+
+        second = harness._TimingRecorder.open(csv_path)
+        _record(harness, second, output_dir=tmp_path / "run_b")
+
+        assert second.history_rows == 1
+        assert _header(csv_path) == list(harness._TIMING_BASE_COLUMNS)
+        assert [row["run_id"] for row in _rows(csv_path)] == [first.run_id, second.run_id]
+
+    def test_a_long_history_row_does_not_add_a_nameless_column(
+        self, harness: Any, tmp_path: Path
+    ) -> None:
+        """A row with more fields than the header must not widen the schema.
+
+        ``DictReader`` files the extra values under a ``None`` restkey; appended to
+        the columns it becomes a nameless column that every later row pads.
+        """
+        csv_path = tmp_path / "timing.csv"
+        csv_path.write_text("run_id,name\nabcd1234,Cafe,extra\n", encoding="utf-8")
+
+        recorder = harness._TimingRecorder.open(csv_path)
+        _record(harness, recorder, output_dir=tmp_path / "run")
+
+        assert None not in recorder.columns
+        assert _header(csv_path) == list(harness._TIMING_BASE_COLUMNS)
+
+    def test_unreadable_history_does_not_keep_its_columns(
+        self, harness: Any, tmp_path: Path
+    ) -> None:
+        """A file dropped as unreadable contributes no rows AND no column names.
+
+        The header parses (so its columns are already absorbed) and a later line
+        fails to - the columns of a file whose rows were thrown away must not be
+        written into the replacement, or the schema accumulates a dead column per
+        corrupt sweep.
+        """
+        csv_path = tmp_path / "timing.csv"
+        # A field over csv's 128 KiB limit (a spreadsheet that dumped a blob into
+        # one cell) fails while reading rows, after the header was absorbed.
+        csv_path.write_text("run_id,legacy_col\na," + "x" * 200_000 + "\n", encoding="utf-8")
+
+        recorder = harness._TimingRecorder.open(csv_path)
+        _record(harness, recorder, output_dir=tmp_path / "run")
+
+        assert recorder.rows
+        assert _header(csv_path) == list(harness._TIMING_BASE_COLUMNS)
 
     def test_stage_columns_grow_from_history(self, harness: Any, tmp_path: Path) -> None:
         """A stage only a previous sweep used keeps its column."""
@@ -727,7 +895,7 @@ class TestCliSurface:
     def test_report_prints_nothing_without_rows(
         self, harness: Any, tmp_path: Path, capsys: pytest.CaptureFixture
     ) -> None:
-        """A sweep that ran nothing (``--list-only``) prints no CSV line."""
+        """A sweep that recorded nothing prints no CSV line."""
         harness._report_timing_csv(None)
         harness._report_timing_csv(harness._TimingRecorder.open(tmp_path / "timing.csv"))
 
