@@ -1494,6 +1494,8 @@ THEMES: Tuple[Theme, ...] = (
         keywords=(
             "packing_priority",
             "material_band",
+            "head_fill_band",
+            "head_coverage_band",
             "plate_fill_band",
             "coverage_band",
             "fill_axis_band",
@@ -1509,10 +1511,14 @@ THEMES: Tuple[Theme, ...] = (
             "rectangular",
             "upright",
             "utilisation",
+            "greedy",
+            "head sheet",
         ),
         fields=(
             "packing_priority",
             "material_band",
+            "head_fill_band",
+            "head_coverage_band",
             "plate_fill_band",
             "coverage_band",
             "fill_axis_band",
@@ -1523,11 +1529,15 @@ THEMES: Tuple[Theme, ...] = (
         ),
         enums=("PackingTerm",),
         pitfalls=(
-            "Seven measures, spelled out in the `PackingTerm` enum below and ranked best "
+            "Nine measures, spelled out in the `PackingTerm` enum below and ranked best "
             "first by the default: plate material consumed, how full each plate is along "
             "the fill axis (plate 1 first), label coverage of the plate, how far the "
             "least-filled plate reaches on the fill axis, how far it reaches the other "
             "way, the ink envelope (what the plate really occupies) and the rotation count. "
+            "Two more read the FIRST plate alone -- `head_fill` and `head_coverage` -- for "
+            "shops that want plate 1 filled to the brim before anything spills; the "
+            "defaults leave them out because the rest of the list rewards spreading labels "
+            "onto the emptiest plate instead. "
             "Plain-English synonyms -- sheets, utilisation, waste, upright -- are NOT "
             "accepted: a job-level typo is a hard validation error, so copy the names.",
             "A term left out of `packing_priority` never decides anything. Dropping the "
@@ -1537,8 +1547,9 @@ THEMES: Tuple[Theme, ...] = (
             "A band is slack, not a target: plans whose difference on a term fits inside "
             "one band tie and the next term decides. Units are per term -- `material_band` "
             "and `ink_bbox_band` are a fraction of ONE plate's area, `plate_fill_band`, "
-            "`fill_axis_band` and `cross_axis_band` are a fraction of the plate's extent on "
-            "that axis, `coverage_band` is a fraction of the plate and `rotations_band` is "
+            "`head_fill_band`, `fill_axis_band` and `cross_axis_band` are a fraction of the "
+            "plate's extent on that axis, `coverage_band` and `head_coverage_band` are a "
+            "fraction of the plate and `rotations_band` is "
             "a label count. 0.0 compares exactly, which is how the ranking behaved before "
             "bands existed -- and a 0.1 inch difference then outranked a 6 inch one.",
             "A band can only make a term LAZIER, never invert a shipped difference: a "

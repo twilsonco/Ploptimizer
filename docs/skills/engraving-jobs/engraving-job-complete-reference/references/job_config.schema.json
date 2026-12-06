@@ -95,9 +95,11 @@
       "type": "string"
     },
     "PackingTerm": {
-      "description": "One measure a packing plan is ranked by, in `packing_priority` order.\n\nThe packer generates a large ensemble of candidate layouts (every packing\nalgorithm/sort combination, both axis orientations) and keeps the best. The\npriority list says *which measure decides*, in order: the first term that\nseparates two candidates decides, and the terms below it only break the\nremaining ties. Each term has a matching `<term>_band` slack: two plans\nwhose difference on a term is within one band are treated as equal and the\ndecision falls through to the next term, so a preference only wins ties\nthat are genuinely close instead of buying the preference with real cost.\n\nDirections are all 'smaller wins' after sign: `material` and `cross_axis`\nand `ink_bbox` and `rotations` are minimized, `plate_fill`, `coverage` and\n`fill_axis` are maximized (stored negated in the ranking key).\n\nAttributes:\n    MATERIAL: Nominal plate area consumed (plate area x plates used). The\n        plate list is fixed and paid for, so this stays first by default.\n        Band unit: fraction of one plate's area.\n    PLATE_FILL: How far along the fill axis the *least*-filled plate reaches\n        (plate 1 saturates first -- the shop runs full sheets and one short\n        one). Band unit: fraction of the fill axis.\n    COVERAGE: Label area over plate area on the least-covered plate; the\n        'engrave a full sheet, keep the scrap' measure. It tolerates a\n        partly-filled last plate, which a raw extent measure punishes.\n        Band unit: fraction of one plate's area.\n    FILL_AXIS: Extent along the fill axis on the least-filled plate (the\n        raw version of `plate_fill`, no area weighting). Band unit:\n        fraction of the fill axis.\n    CROSS_AXIS: Extent along the *other* axis on the least-filled plate;\n        laterally compact plates, the anti-overhang term. Band unit:\n        fraction of the cross axis.\n    INK_BBOX: Total ink envelope across plates (bounding box of everything\n        that engraves). Band unit: fraction of one plate's area.\n    ROTATIONS: Number of rotated labels. A cosmetic tiebreak by default;\n        raise its band, or move it up, to prefer upright engraving.\n        Band unit: labels (1.0 = one rotation is a tie).",
+      "description": "One measure a packing plan is ranked by, in `packing_priority` order.\n\nThe packer generates a large ensemble of candidate layouts (every packing\nalgorithm/sort combination, both axis orientations) and keeps the best. The\npriority list says *which measure decides*, in order: the first term that\nseparates two candidates decides, and the terms below it only break the\nremaining ties. Each term has a matching `<term>_band` slack: two plans\nwhose difference on a term is within one band are treated as equal and the\ndecision falls through to the next term, so a preference only wins ties\nthat are genuinely close instead of buying the preference with real cost.\n\nDirections are all 'smaller wins' after sign: `material` and `cross_axis`\nand `ink_bbox` and `rotations` are minimized, `plate_fill`, `coverage`,\n`fill_axis`, `head_fill` and `head_coverage` are maximized (stored negated\nin the ranking key).\n\n`plate_fill`, `coverage` and `fill_axis` read the *least*-filled plate, so\nthey score balanced fill: spreading labels onto the emptiest plate scores\nbest. `head_fill` / `head_coverage` read the *first* plate instead, which is\nthe greedy objective a shop that runs full sheets and one short one wants\n(fill plate 1 to the brim, then spill). Put a head term at the head of the\npriority to make that decide; at the tail it only breaks exact ties, because\nplate 1 is already the first entry of the plate-vector comparison.\n\nAttributes:\n    MATERIAL: Nominal plate area consumed (plate area x plates used). The\n        plate list is fixed and paid for, so this stays first by default.\n        Band unit: fraction of one plate's area.\n    HEAD_FILL: How far along the fill axis the *first* plate reaches - the\n        greedy counterpart of `plate_fill`, which reads the least-filled\n        plate. Use it at the head of the priority to fill plate 1 to the\n        brim and spill onto the rest. Band unit: fraction of the fill axis.\n    HEAD_COVERAGE: Label area over plate area on the *first* plate - the\n        greedy counterpart of `coverage`. Band unit: fraction of one\n        plate's area.\n    PLATE_FILL: How far along the fill axis the *least*-filled plate reaches\n        (plate 1 saturates first -- the shop runs full sheets and one short\n        one). Band unit: fraction of the fill axis.\n    COVERAGE: Label area over plate area on the least-covered plate; the\n        'engrave a full sheet, keep the scrap' measure. It tolerates a\n        partly-filled last plate, which a raw extent measure punishes.\n        Band unit: fraction of one plate's area.\n    FILL_AXIS: Extent along the fill axis on the least-filled plate (the\n        raw version of `plate_fill`, no area weighting). Band unit:\n        fraction of the fill axis.\n    CROSS_AXIS: Extent along the *other* axis on the least-filled plate;\n        laterally compact plates, the anti-overhang term. Band unit:\n        fraction of the cross axis.\n    INK_BBOX: Total ink envelope across plates (bounding box of everything\n        that engraves). Band unit: fraction of one plate's area.\n    ROTATIONS: Number of rotated labels. A cosmetic tiebreak by default;\n        raise its band, or move it up, to prefer upright engraving.\n        Band unit: labels (1.0 = one rotation is a tie).",
       "enum": [
         "material",
+        "head_fill",
+        "head_coverage",
         "plate_fill",
         "coverage",
         "fill_axis",
@@ -1256,7 +1258,7 @@
         }
       ],
       "default": null,
-      "description": "Default packing ranking order (job layer): the measures a layout plan is judged by, most important first (material, plate_fill, coverage, fill_axis, cross_axis, ink_bbox, rotations). A term left out never decides anything.",
+      "description": "Default packing ranking order (job layer): the measures a layout plan is judged by, most important first (material, head_fill, head_coverage, plate_fill, coverage, fill_axis, cross_axis, ink_bbox, rotations). A term left out never decides anything.",
       "title": "Packing Priority"
     },
     "rotation_arms": {
@@ -1292,6 +1294,40 @@
       "default": null,
       "description": "Default material slack (job layer), the material band: plans whose material difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count.",
       "title": "Material Band"
+    },
+    "head_fill_band": {
+      "anyOf": [
+        {
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Default head_fill slack (job layer), the head_fill band: plans whose head_fill difference (fill of the FIRST plate, along the fill axis) fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Fractions of the fill axis.",
+      "title": "Head Fill Band"
+    },
+    "head_coverage_band": {
+      "anyOf": [
+        {
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Default head_coverage slack (job layer), the head_coverage band: plans whose head_coverage difference (label area over plate area on the FIRST plate) fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Fractions of one plate's area.",
+      "title": "Head Coverage Band"
     },
     "plate_fill_band": {
       "anyOf": [

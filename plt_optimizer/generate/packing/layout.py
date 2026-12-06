@@ -161,7 +161,20 @@ def _band_reference(metrics: _PlanMetrics) -> _PlanMetrics:
 
 
 def _truncate(ratio: float) -> float:
-    """Round toward zero, so a difference below one band lands in band ``0.0``."""
+    """Round toward zero: a difference BELOW one band ties, a whole band separates.
+
+    Worth stating, because the natural gloss on "slack a preference must fit
+    inside to tie" is the opposite (a difference of exactly one band ties), and on
+    an integer term the two readings invert the term's meaning: with the inclusive
+    reading ``rotations_band: 1.0`` absorbs a single rotation, so a plan that ties
+    on every measure above it wins by ROTATING -- the reverse of "keep labels
+    upright when the packing is equally good". The suite pins this reading from
+    both sides of a near-tie (``tests/test_layout.py::TestFillOrderRotation
+    ::test_lone_label_turns_only_for_a_fill_gain_over_one_band`` wants one rotation
+    to lose a tie; ``tests/test_layout_ink_containment.py`` wants one to win one),
+    so the boundary is a settled shop decision, not an implementation detail.
+    Widening a band still only absorbs differences -- quantization is monotone.
+    """
     return math.floor(ratio) if ratio >= 0.0 else math.ceil(ratio)
 
 
@@ -196,6 +209,18 @@ def _term_reading(
     """
     if term is PackingTerm.MATERIAL:
         return metrics.sheet_area, plate_area, _AREA_RESOLUTION, False
+    if term is PackingTerm.HEAD_FILL:
+        # The greedy counterpart of PLATE_FILL: plate 1, not the least-filled
+        # plate. Reading ``fill_ratios[0]`` is what makes "fill the head sheet to
+        # the brim, then spill" rankable at all -- the min below scores spreading
+        # labels onto the emptiest plate best, which is the opposite objective.
+        if not metrics.fill_ratios:
+            return None
+        return -metrics.fill_ratios[0], 1.0, _RATIO_RESOLUTION, True
+    if term is PackingTerm.HEAD_COVERAGE:
+        if not metrics.area_fills:
+            return None
+        return -metrics.area_fills[0], 1.0, _RATIO_RESOLUTION, True
     if term is PackingTerm.PLATE_FILL:
         if not metrics.fill_ratios:
             return None

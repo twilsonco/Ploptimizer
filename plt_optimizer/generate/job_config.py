@@ -1011,9 +1011,9 @@ class JobDefaults(BaseModel):
         default=None,
         description=(
             "Default packing ranking order (job layer): the measures a layout "
-            "plan is judged by, most important first (material, plate_fill, "
-            "coverage, fill_axis, cross_axis, ink_bbox, rotations). A term "
-            "left out never decides anything."
+            "plan is judged by, most important first (material, head_fill, "
+            "head_coverage, plate_fill, coverage, fill_axis, cross_axis, "
+            "ink_bbox, rotations). A term left out never decides anything."
         ),
     )
     rotation_arms: Optional[int] = Field(
@@ -1039,6 +1039,26 @@ class JobDefaults(BaseModel):
             "term decides. 0.0 compares exactly. Inches for the axis terms, "
             "fractions of a plate for the area terms, labels for the rotation "
             "count."
+        ),
+    )
+    head_fill_band: Optional[ExprFloat] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Default head_fill slack (job layer), the head_fill band: plans whose "
+            "head_fill difference (fill of the FIRST plate, along the fill axis) "
+            "fits inside one band tie and the next ranking term decides. 0.0 "
+            "compares exactly. Fractions of the fill axis."
+        ),
+    )
+    head_coverage_band: Optional[ExprFloat] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Default head_coverage slack (job layer), the head_coverage band: plans "
+            "whose head_coverage difference (label area over plate area on the "
+            "FIRST plate) fits inside one band tie and the next ranking term "
+            "decides. 0.0 compares exactly. Fractions of one plate's area."
         ),
     )
     plate_fill_band: Optional[ExprFloat] = Field(

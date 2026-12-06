@@ -27,7 +27,7 @@ import json
 import logging
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, Optional, Tuple, cast
 
 import pytest
 from pydantic import ValidationError
@@ -107,14 +107,23 @@ def _plan(
     coverage: float = 0.5,
     bbox: float = 100.0,
     rotations: int = 0,
+    fills: Optional[Tuple[float, ...]] = None,
+    coverages: Optional[Tuple[float, ...]] = None,
 ) -> _PlanMetrics:
-    """A one-shape plan of ``plates`` identical 24x16 sheets, for ranking tests."""
+    """A one-shape plan of ``plates`` identical 24x16 sheets, for ranking tests.
+
+    ``fills`` / ``coverages`` override the per-plate vectors (their length wins
+    over ``plates``) for the tests that need plates to differ -- a head term
+    reads plate 1, so a plan of identical plates cannot express the difference.
+    """
+    fill_vector = fills if fills is not None else tuple(fill for _ in range(plates))
+    area_vector = coverages if coverages is not None else tuple(coverage for _ in range(plates))
     return _PlanMetrics(
-        sheet_area=SHEET[0] * SHEET[1] * plates,
-        fill_ratios=tuple(fill for _ in range(plates)),
-        fill_axis=fill,
+        sheet_area=SHEET[0] * SHEET[1] * max(len(fill_vector), len(area_vector)),
+        fill_ratios=fill_vector,
+        fill_axis=min(fill_vector),
         cross_axis=cross,
-        area_fills=tuple(coverage for _ in range(plates)),
+        area_fills=area_vector,
         bbox_area=bbox,
         rotations=rotations,
         plate_width=SHEET[0],
@@ -192,6 +201,88 @@ class TestPlanRanking:
         narrow = _plan(cross=6.0 / 24.0)
         wide = _plan(cross=20.0 / 24.0)
         assert _plan_rank_key(narrow) < _plan_rank_key(wide)
+
+    def test_head_fill_reads_plate_one_where_plate_fill_reads_the_worst(
+        self,
+    ) -> None:
+        """The greedy objective is expressible: fill plate 1, then spill.
+
+        The measured case (``2026-10-29 seer 1811``, plates 1-2): the upright plan
+        filled its two plates to 0.974 / 0.453, the all-rotation plan to 0.997 /
+        0.430. `plate_fill` and `coverage` read the LEAST-filled plate, so they
+        score the upright plan best -- spreading labels onto the emptiest plate is
+        what a minimum rewards, and plate 1's unused inch is unscored. `head_fill`
+        reads plate 1, which is what a shop that runs full sheets and one short
+        one wants. The default priority keeps the old reading.
+        """
+        spread = _plan(fills=(0.974, 0.453), coverages=(0.974, 0.453))
+        head = _plan(fills=(0.997, 0.430), coverages=(0.997, 0.430))
+        # Default: the minimum decides, so the spread plan wins and the tighter
+        # head sheet loses.
+        assert _plan_rank_key(spread) < _plan_rank_key(head)
+        # With the head term ahead of the minima, and compared exactly, the
+        # plan that fills plate 1 wins on the same measurements.
+        greedy = _policy(
+            priority=(
+                PackingTerm.MATERIAL,
+                PackingTerm.HEAD_FILL,
+                PackingTerm.HEAD_COVERAGE,
+                PackingTerm.PLATE_FILL,
+                PackingTerm.COVERAGE,
+                PackingTerm.FILL_AXIS,
+                PackingTerm.CROSS_AXIS,
+                PackingTerm.INK_BBOX,
+                PackingTerm.ROTATIONS,
+            ),
+            head_fill=0.0,
+            head_coverage=0.0,
+        )
+        assert _plan_rank_key(head, greedy) < _plan_rank_key(spread, greedy)
+
+    def test_head_fill_band_absorbs_a_gap_smaller_than_a_band(self) -> None:
+        """A few tenths of head fill is not a reason to pay elsewhere."""
+        spread = _plan(fills=(0.974, 0.453), coverages=(0.974, 0.453))
+        head = _plan(fills=(0.997, 0.430), coverages=(0.997, 0.430))
+        greedy = _policy(
+            priority=(
+                PackingTerm.MATERIAL,
+                PackingTerm.HEAD_FILL,
+                PackingTerm.PLATE_FILL,
+                PackingTerm.COVERAGE,
+                PackingTerm.FILL_AXIS,
+                PackingTerm.CROSS_AXIS,
+                PackingTerm.INK_BBOX,
+                PackingTerm.ROTATIONS,
+            ),
+            # The shipped 0.1 head band: a 0.023 head-fill gap is inside it, so
+            # the term gates on "is plate 1 essentially full" and the minima
+            # below decide again.
+            head_fill=0.1,
+        )
+        assert _plan_rank_key(spread, greedy) < _plan_rank_key(head, greedy)
+
+    def test_head_coverage_is_plate_one_area_not_min_area(self) -> None:
+        """`head_coverage` scores plate 1's ink density, `coverage` the worst sheet."""
+        spread = _plan(fills=(0.9, 0.9), coverages=(0.60, 0.90))
+        head = _plan(fills=(0.9, 0.9), coverages=(0.90, 0.60))
+        # Same multiset of plate coverages: `coverage` (the minimum) ties them and
+        # the exact tail's plate vector, plate 1 first, keeps `head` behind.
+        canonical = _policy(head_coverage=0.0)
+        assert _plan_rank_key(head, canonical) < _plan_rank_key(spread, canonical)
+        greedy = _policy(
+            priority=(
+                PackingTerm.MATERIAL,
+                PackingTerm.HEAD_COVERAGE,
+                PackingTerm.COVERAGE,
+                PackingTerm.PLATE_FILL,
+                PackingTerm.FILL_AXIS,
+                PackingTerm.CROSS_AXIS,
+                PackingTerm.INK_BBOX,
+                PackingTerm.ROTATIONS,
+            ),
+            head_coverage=0.0,
+        )
+        assert _plan_rank_key(head, greedy) < _plan_rank_key(spread, greedy)
 
     def test_zero_band_compares_at_float_resolution(self) -> None:
         """A band of 0.0 is exact, not "ignore everything"."""
@@ -405,12 +496,41 @@ class TestSchemaSurface:
 
     def test_a_priority_list_and_its_bands_load(self) -> None:
         spec = _spec(
-            packing_priority=["coverage", "material"],
+            packing_priority=["coverage", "head_fill", "material"],
             coverage_band=0.02,
+            head_fill_band=0.2,
+            head_coverage_band=0.03,
             material_band=0.0,
         )
-        assert spec.packing_priority == [PackingTerm.COVERAGE, PackingTerm.MATERIAL]
+        assert spec.packing_priority == [
+            PackingTerm.COVERAGE,
+            PackingTerm.HEAD_FILL,
+            PackingTerm.MATERIAL,
+        ]
         assert spec.coverage_band == pytest.approx(0.02)
+        assert spec.head_fill_band == pytest.approx(0.2)
+        assert spec.head_coverage_band == pytest.approx(0.03)
+
+    def test_head_bands_cascade_and_a_plate_can_override_them(self) -> None:
+        """The head bands follow the same cascade as every other band."""
+        job = JobSpec(
+            name="rank",
+            font="helv1",
+            labels=[LabelSpec(id="a", width=2.0, height=1.0, content=[ContentEntry(text="X")])],
+            packing_priority=["material", "head_fill"],
+            head_fill_band=0.4,
+            plates=[
+                PlateSpec(id="p0", width=24, height=16, head_coverage_band=0.3),
+                PlateSpec(id="p1", width=24, height=16),
+            ],
+        )
+        declared, inherited = job.plates
+        assert declared.head_coverage_band == pytest.approx(0.3)
+        assert declared.head_fill_band == pytest.approx(0.4)
+        assert inherited.head_fill_band == pytest.approx(0.4)
+        assert inherited.head_coverage_band == pytest.approx(
+            DEFAULT_PACKING_BANDS[PackingTerm.HEAD_COVERAGE]
+        )
 
     def test_an_unknown_term_is_a_validation_error(self) -> None:
         with pytest.raises(ValidationError, match="packing_priority"):

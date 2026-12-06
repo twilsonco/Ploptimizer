@@ -412,13 +412,29 @@ class PackingTerm(str, Enum):
     that are genuinely close instead of buying the preference with real cost.
 
     Directions are all 'smaller wins' after sign: `material` and `cross_axis`
-    and `ink_bbox` and `rotations` are minimized, `plate_fill`, `coverage` and
-    `fill_axis` are maximized (stored negated in the ranking key).
+    and `ink_bbox` and `rotations` are minimized, `plate_fill`, `coverage`,
+    `fill_axis`, `head_fill` and `head_coverage` are maximized (stored negated
+    in the ranking key).
+
+    `plate_fill`, `coverage` and `fill_axis` read the *least*-filled plate, so
+    they score balanced fill: spreading labels onto the emptiest plate scores
+    best. `head_fill` / `head_coverage` read the *first* plate instead, which is
+    the greedy objective a shop that runs full sheets and one short one wants
+    (fill plate 1 to the brim, then spill). Put a head term at the head of the
+    priority to make that decide; at the tail it only breaks exact ties, because
+    plate 1 is already the first entry of the plate-vector comparison.
 
     Attributes:
         MATERIAL: Nominal plate area consumed (plate area x plates used). The
             plate list is fixed and paid for, so this stays first by default.
             Band unit: fraction of one plate's area.
+        HEAD_FILL: How far along the fill axis the *first* plate reaches - the
+            greedy counterpart of `plate_fill`, which reads the least-filled
+            plate. Use it at the head of the priority to fill plate 1 to the
+            brim and spill onto the rest. Band unit: fraction of the fill axis.
+        HEAD_COVERAGE: Label area over plate area on the *first* plate - the
+            greedy counterpart of `coverage`. Band unit: fraction of one
+            plate's area.
         PLATE_FILL: How far along the fill axis the *least*-filled plate reaches
             (plate 1 saturates first -- the shop runs full sheets and one short
             one). Band unit: fraction of the fill axis.
@@ -440,6 +456,8 @@ class PackingTerm(str, Enum):
     """
 
     MATERIAL = "material"
+    HEAD_FILL = "head_fill"
+    HEAD_COVERAGE = "head_coverage"
     PLATE_FILL = "plate_fill"
     COVERAGE = "coverage"
     FILL_AXIS = "fill_axis"
@@ -468,6 +486,13 @@ DEFAULT_PACKING_PRIORITY: tuple[PackingTerm, ...] = (
 # layout' and 'the 18in-wide rotated layout' tie and fall through to coverage
 # and rotations. See docs/packing_priority_exploration.md.
 DEFAULT_MATERIAL_BAND: float = 0.0
+# The greedy head terms are loose by default: they gate on "is plate 1
+# essentially full" (a tenth of the fill axis / a twentieth of the plate area),
+# which is what makes a plan that closes plate 1's last inch win without
+# trading away real coverage. Provisional until re-swept over the example
+# specs (the sweep harness is being ported to the shipped ranking key).
+DEFAULT_HEAD_FILL_BAND: float = 0.1
+DEFAULT_HEAD_COVERAGE_BAND: float = 0.05
 DEFAULT_PLATE_FILL_BAND: float = 0.25
 DEFAULT_COVERAGE_BAND: float = 0.15
 DEFAULT_FILL_AXIS_BAND: float = 0.15
@@ -491,6 +516,8 @@ DEFAULT_ROTATION_ARMS: int = 0
 # vocabulary order). Shop-level overrides live in `job-config.json`.
 DEFAULT_PACKING_BANDS: Dict[PackingTerm, float] = {
     PackingTerm.MATERIAL: DEFAULT_MATERIAL_BAND,
+    PackingTerm.HEAD_FILL: DEFAULT_HEAD_FILL_BAND,
+    PackingTerm.HEAD_COVERAGE: DEFAULT_HEAD_COVERAGE_BAND,
     PackingTerm.PLATE_FILL: DEFAULT_PLATE_FILL_BAND,
     PackingTerm.COVERAGE: DEFAULT_COVERAGE_BAND,
     PackingTerm.FILL_AXIS: DEFAULT_FILL_AXIS_BAND,
@@ -501,6 +528,8 @@ DEFAULT_PACKING_BANDS: Dict[PackingTerm, float] = {
 
 PACKING_BAND_FIELDS: tuple[str, ...] = (
     "material_band",
+    "head_fill_band",
+    "head_coverage_band",
     "plate_fill_band",
     "coverage_band",
     "fill_axis_band",
@@ -513,6 +542,8 @@ PACKING_BAND_FIELDS: tuple[str, ...] = (
 # a policy keyed by term; this is the field <-> term bridge.
 PACKING_BAND_FIELDS_BY_TERM: dict[PackingTerm, str] = {
     PackingTerm.MATERIAL: "material_band",
+    PackingTerm.HEAD_FILL: "head_fill_band",
+    PackingTerm.HEAD_COVERAGE: "head_coverage_band",
     PackingTerm.PLATE_FILL: "plate_fill_band",
     PackingTerm.COVERAGE: "coverage_band",
     PackingTerm.FILL_AXIS: "fill_axis_band",
@@ -3157,6 +3188,24 @@ class PlateSpec(BaseModel):
             "`material_band`."
         ),
     )
+    head_fill_band: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Per-plate override for the 'head_fill' band (fraction of the fill "
+            "axis, measured on the FIRST plate). See the job-level "
+            "`head_fill_band`."
+        ),
+    )
+    head_coverage_band: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Per-plate override for the 'head_coverage' band (fraction of one "
+            "plate's area, measured on the FIRST plate). See the job-level "
+            "`head_coverage_band`."
+        ),
+    )
     plate_fill_band: Optional[float] = Field(
         default=None,
         ge=0.0,
@@ -3709,6 +3758,27 @@ class JobSpec(LabelAttributes):
             "two plans whose plate material differs by at most this tie, and "
             "the next term decides. 0.0 (default) is exact -- a plan never buys "
             "a preference with extra plate material."
+        ),
+    )
+    head_fill_band: ExprFloat = Field(
+        default=DEFAULT_HEAD_FILL_BAND,
+        ge=0.0,
+        description=(
+            "Slack on the 'head_fill' term, as a fraction of the fill axis "
+            "(0.1 default), measured on the FIRST plate: plans whose head plate "
+            "fills within a tenth of the axis of each other tie, so the term gates "
+            "on 'is plate 1 essentially full' instead of trading inches of head "
+            "fill. Only decides when 'head_fill' is in `packing_priority`; 0.0 is "
+            "exact."
+        ),
+    )
+    head_coverage_band: ExprFloat = Field(
+        default=DEFAULT_HEAD_COVERAGE_BAND,
+        ge=0.0,
+        description=(
+            "Slack on the 'head_coverage' term, as a fraction of one plate's area "
+            "(0.05 default), measured on the FIRST plate. Only decides when "
+            "'head_coverage' is in `packing_priority`; 0.0 is exact."
         ),
     )
     plate_fill_band: ExprFloat = Field(

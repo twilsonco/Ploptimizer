@@ -298,6 +298,8 @@ _CONFIG_GROUP_FIELDS: dict[str, tuple[str, ...]] = {
         "packing_priority",
         "rotation_arms",
         "material_band",
+        "head_fill_band",
+        "head_coverage_band",
         "plate_fill_band",
         "coverage_band",
         "fill_axis_band",

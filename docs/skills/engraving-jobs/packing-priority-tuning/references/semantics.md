@@ -32,12 +32,17 @@ keep it short" in the other.
 ## Band semantics
 
 A band is slack. Two plans whose quantized term values land in the same band are
-equal on that term, and the next term gets to decide. Concretely, a term is
+equal on that term, and the next term gets to decide. The boundary is exclusive: a
+difference *below* one band ties, a difference of a whole band separates — read a
+band as "how much of this term I give away for free", one step short of a full band.
+That is what makes the list read the way it does: `rotations_band: 1.0` means one
+rotation is already a point, so a plan that ties on every measure above it loses to
+the upright plan. Concretely, a term is
 quantized in steps of
 
 ```
-band × (one plate's area   for material and ink_bbox
-        the plate's fill-axis extent for plate_fill and fill_axis
+band × (one plate's area   for material, ink_bbox and head_coverage
+        the plate's fill-axis extent for plate_fill, head_fill and fill_axis
         the plate's cross-axis extent for cross_axis
         1.0                 for coverage (the value is already a ratio)
         1 label             for rotations)
@@ -69,17 +74,32 @@ deterministically, so a spec keeps producing byte-identical output run after run
 Never treat the tail as a tuning surface: it exists for reproducibility, and any
 term you want to matter belongs in the priority list.
 
-## The seven terms, in shop English
+## The nine terms, in shop English
 
 | Term | What it measures | Direction | Band unit | Shop reading |
 |---|---|---|---|---|
 | `material` | plate area consumed (plates used × plate area) | less | one plate's area | "How many sheets did I buy?" Fixed, paid-for inventory — first by default. |
-| `plate_fill` | how far the *least*-filled plate reaches along the fill axis, plate 1 first | more | the fill axis | "Did I engrave full sheets and leave one short plate?" The saturate-plate-1 goal. |
-| `coverage` | label area over plate area on the least-covered plate | more | one plate's area | "Is there ink on it, or is it stretched thin?" The measure that tolerates a partly-filled last plate, which a raw extent punishes. |
+| `head_fill` | how far the **first** plate reaches along the fill axis | more | the fill axis | "Is plate 1 engraved full before anything spills?" The saturate-plate-1 goal, and the only term that scores it. Off the default list — see the note below. |
+| `head_coverage` | label area over plate area on the **first** plate | more | one plate's area | "Is plate 1 packed with ink?" The area version of `head_fill`: it prefers dense over merely tall. |
+| `plate_fill` | how far the *least*-filled plate reaches along the fill axis | more | the fill axis | "Is any plate left short?" A **minimum** across plates, so it rewards spreading labels onto the emptiest sheet — the opposite of filling plate 1 first. |
+| `coverage` | label area over plate area on the least-covered plate | more | one plate's area | "Is there ink on it, or is it stretched thin?" Also a minimum: it tolerates a partly-filled last plate, which a raw extent punishes. |
 | `fill_axis` | the least-filled plate's reach on the fill axis | more | the fill axis | The raw, area-blind version of `plate_fill`. |
 | `cross_axis` | that plate's reach the other way | less | the cross axis | "Does this plate's right edge stick out past its neighbours?" The anti-overhang term. |
 | `ink_bbox` | total ink envelope across plates | less | one plate's area | What the plate really occupies, gaps included. |
 | `rotations` | labels turned 90° | less | labels | Hand setup. Every turned label is a re-fixture on the plotter. |
+
+Four of the nine (`plate_fill`, `coverage`, `fill_axis`, `cross_axis`) read the
+**worst** plate, which is what a balanced, no-plate-left-short packing wants. Two
+(`head_fill`, `head_coverage`) read the **first** plate, which is what a shop that
+runs full sheets and one short one wants. They are not the same objective and the
+difference is not small: on a job that fills two plates to 0.974 / 0.453, the plan
+that fills plate 1 harder (0.997 / 0.430) *loses* to `plate_fill` and `coverage`
+and *wins* on `head_fill` / `head_coverage`. The default list keeps the worst-plate
+reading; put the head terms ahead of `plate_fill` to ask for full sheets first:
+
+```yaml
+packing_priority: [material, head_fill, head_coverage, plate_fill, coverage, fill_axis, cross_axis, ink_bbox, rotations]
+```
 
 A term left out of the list never decides anything. Dropping `rotations` is how a
 shop says *rotation may win whenever it pays*; keeping it last — the default — says
@@ -103,6 +123,8 @@ defaults and the shop defaults are the same numbers today:
 |---|---|---|
 | `packing_priority` | `material, plate_fill, coverage, fill_axis, cross_axis, ink_bbox, rotations` | The order the packer has always effectively used, with rotation promoted from "first, at every cost" to last-but-present. |
 | `material_band` | `0.0` | Exact. No layout is ever accepted for paying more plate. |
+| `head_fill_band` | `0.1` | A tenth of the fill axis of head fill is noise — the term gates on "is plate 1 essentially full", not on trading inches. |
+| `head_coverage_band` | `0.05` | A twentieth of a sheet of head ink is noise. |
 | `plate_fill_band` | `0.25` | A quarter of the fill axis is noise. |
 | `coverage_band` | `0.15` | Fifteen points of one plate's ink is noise. |
 | `fill_axis_band` | `0.15` | Same slack on the area-blind extent. |

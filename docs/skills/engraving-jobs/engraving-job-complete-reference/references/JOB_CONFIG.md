@@ -209,9 +209,11 @@ the docs byte-pin; everything above is derived purely from the model.
 
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
-| `packing_priority` | list[PackingTerm] \| null | null (unset) | — | Default packing ranking order (job layer): the measures a layout plan is judged by, most important first (material, plate_fill, coverage, fill_axis, cross_axis, ink_bbox, rotations). A term left out never decides anything. |
+| `packing_priority` | list[PackingTerm] \| null | null (unset) | — | Default packing ranking order (job layer): the measures a layout plan is judged by, most important first (material, head_fill, head_coverage, plate_fill, coverage, fill_axis, cross_axis, ink_bbox, rotations). A term left out never decides anything. |
 | `rotation_arms` | ? \| null | null (unset) | >=0 | Default rotation-arm count (job layer): how many sizes of the rotation-arm ladder the packing ensemble tries (0 = off, the default; 4 = try arms of 1, 2, 3 and 5 labels). Each arm pre-rotates the largest labels and re-runs the ensemble, and an arm's plan only wins if the ranking prefers it, so arms add plans and never remove one -- at the cost of roughly one extra ensemble sweep per arm. Raise it when a job would pack better with a few specific labels standing up. See the packing-priority-tuning skill. |
 | `material_band` | ? \| null | null (unset) | — | Default material slack (job layer), the material band: plans whose material difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
+| `head_fill_band` | ? \| null | null (unset) | — | Default head_fill slack (job layer), the head_fill band: plans whose head_fill difference (fill of the FIRST plate, along the fill axis) fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Fractions of the fill axis. |
+| `head_coverage_band` | ? \| null | null (unset) | — | Default head_coverage slack (job layer), the head_coverage band: plans whose head_coverage difference (label area over plate area on the FIRST plate) fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Fractions of one plate's area. |
 | `plate_fill_band` | ? \| null | null (unset) | — | Default plate_fill slack (job layer), the plate_fill band: plans whose plate_fill difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
 | `coverage_band` | ? \| null | null (unset) | — | Default coverage slack (job layer), the coverage band: plans whose coverage difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
 | `fill_axis_band` | ? \| null | null (unset) | — | Default fill_axis slack (job layer), the fill_axis band: plans whose fill_axis difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
@@ -383,12 +385,23 @@ decision falls through to the next term, so a preference only wins ties
 that are genuinely close instead of buying the preference with real cost.
 
 Directions are all 'smaller wins' after sign: `material` and `cross_axis`
-and `ink_bbox` and `rotations` are minimized, `plate_fill`, `coverage` and
-`fill_axis` are maximized (stored negated in the ranking key).
+and `ink_bbox` and `rotations` are minimized, `plate_fill`, `coverage`,
+`fill_axis`, `head_fill` and `head_coverage` are maximized (stored negated
+in the ranking key).
+
+`plate_fill`, `coverage` and `fill_axis` read the *least*-filled plate, so
+they score balanced fill: spreading labels onto the emptiest plate scores
+best. `head_fill` / `head_coverage` read the *first* plate instead, which is
+the greedy objective a shop that runs full sheets and one short one wants
+(fill plate 1 to the brim, then spill). Put a head term at the head of the
+priority to make that decide; at the tail it only breaks exact ties, because
+plate 1 is already the first entry of the plate-vector comparison.
 
 | Value | Description |
 |---|---|
 | `material` | Nominal plate area consumed (plate area x plates used). The plate list is fixed and paid for, so this stays first by default. plate list is fixed and paid for, so this stays first by default. Band unit: fraction of one plate's area. Band unit: fraction of one plate's area. |
+| `head_fill` | How far along the fill axis the *first* plate reaches - the greedy counterpart of `plate_fill`, which reads the least-filled plate. Use it at the head of the priority to fill plate 1 to the brim and spill onto the rest. Band unit: fraction of the fill axis. |
+| `head_coverage` | Label area over plate area on the *first* plate - the greedy counterpart of `coverage`. Band unit: fraction of one plate's area. |
 | `plate_fill` | How far along the fill axis the *least*-filled plate reaches (plate 1 saturates first -- the shop runs full sheets and one short one). Band unit: fraction of the fill axis. |
 | `coverage` | Label area over plate area on the least-covered plate; the 'engrave a full sheet, keep the scrap' measure. It tolerates a 'engrave a full sheet, keep the scrap' measure. It tolerates a partly-filled last plate, which a raw extent measure punishes. partly-filled last plate, which a raw extent measure punishes. Band unit: fraction of one plate's area. Band unit: fraction of one plate's area. |
 | `fill_axis` | Extent along the fill axis on the least-filled plate (the raw version of `plate_fill`, no area weighting). Band unit: fraction of the fill axis. |
@@ -499,6 +512,8 @@ excluded from the docs byte-pin.
 | `packing_priority` | list[PackingTerm] \| null | — | **set** | packing-priority-tuning |
 | `rotation_arms` | ? \| null | — | unset | packing-priority-tuning |
 | `material_band` | ? \| null | — | unset | packing-priority-tuning |
+| `head_fill_band` | ? \| null | — | unset | packing-priority-tuning |
+| `head_coverage_band` | ? \| null | — | unset | packing-priority-tuning |
 | `plate_fill_band` | ? \| null | — | **set** | packing-priority-tuning |
 | `coverage_band` | ? \| null | — | **set** | packing-priority-tuning |
 | `fill_axis_band` | ? \| null | — | **set** | packing-priority-tuning |

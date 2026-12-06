@@ -321,6 +321,49 @@ named set: it buys the same envelope at 58 extra rotations, so it is the
 reasonable "tolerate less slack, keep rotation cheaper" alternative — not the
 default.
 
+## Post-ship: the two greedy terms (added after the seer job)
+
+The shipped vocabulary reads four of its terms (`plate_fill`, `coverage`,
+`fill_axis`, `cross_axis`) as the **minimum across plates**, which is a balanced
+objective: raise the emptiest sheet. A shop that runs full sheets and one short
+one wants the opposite for the head sheet, and the seer job (147 `kw` labels + 5
+`kwuv` labels, 24x16 sheets, `layout: columns`) is the case that showed it. The
+all-rotation plan fills plate 1 to 0.997 and plate 2 to 0.430; the shipped plan
+gives 0.974 / 0.453 and *wins*, because the min-plate terms read plate 2. The
+ranking was anti-greedy, not mis-tuned.
+
+Two terms now read the FIRST plate: `head_fill` (its fill-axis ratio) and
+`head_coverage` (its label-area coverage), with `head_fill_band: 0.1` and
+`head_coverage_band: 0.05`. They are opt-in — the default priority is unchanged —
+and the shop default bands are deliberately loose, because the term gates on "is
+plate 1 essentially full": the measured head-fill gap between the greedy and the
+shipped plan is 0.023 (0.37in of a 16in axis), far below a tenth of the axis. The
+decision is made by what is *in* the priority list, not by its bands:
+
+| Priority (head terms first) | Winner | Plate fills | Rotations |
+|---|---|---|---|
+| `material, plate_fill, coverage, …` (default) | shipped plan | 0.974 / 0.453 | 0 |
+| `material, head_fill, head_coverage, …` | greedy plan | 0.997 / 0.430 | 133 |
+
+Both plans pay the same plate material, so `material` cannot choose; the head
+terms are the only measure that scores "fill plate 1 before spilling". Measured
+behaviour is pinned in `tests/test_packing_policy.py` (`TestHeadTerms`,
+`test_head_bands_cascade_and_a_plate_can_override_them`).
+
+### Band boundary, settled
+
+Making a band mean "slack a preference must fit inside to tie" at the boundary (a
+difference of exactly one band ties) was implemented and backed out. It is monotone,
+it matches the wording of the field descriptions, and on integer terms it is the
+reading that makes `rotations_band: 1.0` mean "one rotation is free" — but it flips
+two fixtures that pin opposite sides of the same near-tie: `tests/test_layout.py
+::TestFillOrderRotation::test_lone_label_turns_only_for_a_fill_gain_over_one_band`
+(wants one rotation to LOSE a tie) and `tests/test_layout_ink_containment.py`
+(wants one rotation to WIN a near-tie on a relief fixture). The shipped reading is
+the exclusive one — a difference below one band ties, a whole band separates — and
+`_truncate` now says so. Changing it is a shop decision with a fixture cost, not a
+bug fix.
+
 ## Phase 2 hand-off
 
 The knobs to ship, with the names agreed for this work:
