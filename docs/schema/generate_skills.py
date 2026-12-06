@@ -1481,7 +1481,8 @@ THEMES: Tuple[Theme, ...] = (
         name="packing-priority-tuning",
         title="Tuning How Candidate Layouts Are Ranked",
         core="`packing_priority` orders the measures a packing competes on; each term "
-        "has a `<term>_band` of slack so a preference only wins ties that are close.",
+        "has a `<term>_band` of slack so a preference only wins ties that are close, "
+        "and `rotation_arms` widens the field of layouts the ranking gets to judge.",
         use_when=(
             "a packing is efficient but the wrong shape",
             "labels rotate when they should stay upright",
@@ -1499,6 +1500,7 @@ THEMES: Tuple[Theme, ...] = (
             "cross_axis_band",
             "ink_bbox_band",
             "rotations_band",
+            "rotation_arms",
             "rotation",
             "ranking",
             "band",
@@ -1517,6 +1519,7 @@ THEMES: Tuple[Theme, ...] = (
             "cross_axis_band",
             "ink_bbox_band",
             "rotations_band",
+            "rotation_arms",
         ),
         enums=("PackingTerm",),
         pitfalls=(
@@ -1550,6 +1553,20 @@ THEMES: Tuple[Theme, ...] = (
             "Rotation is a hand operation: every turned label is a re-fixture on the "
             "plotter. That is why the rotation term is in the list at all, and why it is "
             "the cheapest term to move.",
+            "The ranking can only choose among layouts it is SHOWN. The ensemble offers "
+            "two rotation shapes -- every label free to turn, and every label locked "
+            "upright -- so a job where standing exactly two labels up lets all the rest "
+            "stay upright has no layout that says so. `rotation_arms: n` adds candidates "
+            "that do: it pre-rotates the largest 1, 2, 3, 5, ... labels (the first `n` "
+            "sizes) and re-runs the ensemble, and each arm competes against the same "
+            "incumbent, so an arm can only ever ADD a layout, never remove one. The cost "
+            "is packing time -- one extra ensemble sweep per arm, about 9x at "
+            "`rotation_arms: 4` (0.05s -> 0.45s on a 434-label job), which is noise next "
+            "to rendering. It is 0 (off) by default because the gain is shape, not "
+            "material: measured over the shop's specs, `rotation_arms: 4` tightened the "
+            "ink envelope on the jobs that needed it (a 23.1in plate edge down to "
+            "14.1in) and cut the rotation count, at no plate-count cost. Raise it on a "
+            "job whose plate has a ragged right edge, and measure with the harness.",
             "Measure a change before shipping it: "
             "`uv run python scripts/packing_policy_report.py --policy <list> --all-specs` "
             "prints plates, material, ink envelope, coverage, the widest plate and its "
@@ -1593,6 +1610,21 @@ THEMES: Tuple[Theme, ...] = (
                     "  ink_bbox_band: 0.02\n"
                     "  content:\n"
                     '    - text: "TRIM TO SHAPE"\n'
+                ),
+            ),
+            Fragment(
+                slug="stand-the-wide-labels-up",
+                comment=(
+                    "A plate with a ragged right edge: let the ensemble try standing the "
+                    "widest labels up, so the rest can stay upright."
+                ),
+                yaml_text=(
+                    "job:\n"
+                    '  name: "Square The Edge"\n'
+                    "  font: helv1\n"
+                    "  rotation_arms: 4\n"
+                    "  content:\n"
+                    '    - text: "SQUARE THE EDGE"\n'
                 ),
             ),
         ),

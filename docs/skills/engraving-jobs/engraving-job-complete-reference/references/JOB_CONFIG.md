@@ -210,6 +210,7 @@ the docs byte-pin; everything above is derived purely from the model.
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
 | `packing_priority` | list[PackingTerm] \| null | null (unset) | — | Default packing ranking order (job layer): the measures a layout plan is judged by, most important first (material, plate_fill, coverage, fill_axis, cross_axis, ink_bbox, rotations). A term left out never decides anything. |
+| `rotation_arms` | ? \| null | null (unset) | >=0 | Default rotation-arm count (job layer): how many sizes of the rotation-arm ladder the packing ensemble tries (0 = off, the default; 4 = try arms of 1, 2, 3 and 5 labels). Each arm pre-rotates the largest labels and re-runs the ensemble, and an arm's plan only wins if the ranking prefers it, so arms add plans and never remove one -- at the cost of roughly one extra ensemble sweep per arm. Raise it when a job would pack better with a few specific labels standing up. See the packing-priority-tuning skill. |
 | `material_band` | ? \| null | null (unset) | — | Default material slack (job layer), the material band: plans whose material difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
 | `plate_fill_band` | ? \| null | null (unset) | — | Default plate_fill slack (job layer), the plate_fill band: plans whose plate_fill difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
 | `coverage_band` | ? \| null | null (unset) | — | Default coverage slack (job layer), the coverage band: plans whose coverage difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
@@ -496,6 +497,7 @@ excluded from the docs byte-pin.
 | `text_chunk_mode` | `line` \| `word` \| null | — | unset | plates-layout-and-packing |
 | `layout` | LayoutMode \| null | — | **set** | plates-layout-and-packing |
 | `packing_priority` | list[PackingTerm] \| null | — | **set** | packing-priority-tuning |
+| `rotation_arms` | ? \| null | — | unset | packing-priority-tuning |
 | `material_band` | ? \| null | — | unset | packing-priority-tuning |
 | `plate_fill_band` | ? \| null | — | **set** | packing-priority-tuning |
 | `coverage_band` | ? \| null | — | **set** | packing-priority-tuning |

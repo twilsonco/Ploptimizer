@@ -138,7 +138,7 @@ specs to copy; `../engraving-job-complete-reference/references/JOB_SPEC.md` is t
 - [Compression and Cutter Downsizing](../compression-and-cutter-downsize/SKILL.md) — Squeeze long text horizontally; swap to a finer cutter when squeezed.
 - [Drill Holes and Collision Avoidance](../holes-and-collision/SKILL.md) — Mounting-hole placement, sizes, and text/hole clearance rules.
 - [Plates, Layout and Bin-Packing](../plates-layout-and-packing/SKILL.md) — Pack labels onto material plates: layout, rotation, clearances.
-- [Tuning How Candidate Layouts Are Ranked](../packing-priority-tuning/SKILL.md) — `packing_priority` orders the measures a packing competes on; each term has a `<term>_band` of slack so a preference only wins ties that are close.
+- [Tuning How Candidate Layouts Are Ranked](../packing-priority-tuning/SKILL.md) — `packing_priority` orders the measures a packing competes on; each term has a `<term>_band` of slack so a preference only wins ties that are close, and `rotation_arms` widens the field of layouts the ranking gets to judge.
 - [Tool Options (HPGL Header Commands)](../tool-options/SKILL.md) — Engraver velocity, spindle, dwell and Z via `tool_options`.
 - [Running the CLI and Fixing Failures](../running-and-troubleshooting/SKILL.md) — Generate command, outputs, validation entry, error taxonomy.
 - [Validating Jobs, Configs and Cutter Inventories](../validating-jobs/SKILL.md) — pre-flight checks via the skill's own `scripts/validate_*.py`.

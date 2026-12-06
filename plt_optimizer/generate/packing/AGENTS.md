@@ -159,20 +159,17 @@ already knows each toolpath's kind, the `Profiler` is skipped entirely.
 packer test both orientations (0°/90°) for every label instance.
 
 - `_pack_best()` (layout.py) evaluates every packing config twice (rotation
-  off, then on) and ranks full-fit candidates by
-  `(footprint, fill-axis fill, cross-axis fill, rotated_count)`
-  (`_fill_rank_key`): used bounding-box area **first**, so rotation never costs
-  material; then how far the layout's fill axis is filled, measured by
-  `_fill_axis_extents` in the **plate** frame (columns packs transposed, so
-  packer X is the plate height) as the *smallest*
-  used-extent/plate-extent ratio over the non-empty plates — the least-filled
-  plate is what a fill order has left to give; then the cross-axis ratio; then
-  the rotation count. Labels therefore rotate when rotation is material-free and
-  standing them up fills the axis the layout fills first (`columns` = height,
-  `rows` = width); at equal footprint *and* equal fill ratios the all-horizontal
-  layout wins. The ratio (not the raw span) is what keeps the metric
-  comparable across plate sizes: an unbounded pack runs on the default 24x16
-  bins, which *is* a real sheet, so the fill axis is meaningful there too.
+  off, then on) and ranks full-fit candidates by the packing ranking policy
+  below (`_plan_rank_key`). Material is never bought with rotation at the
+  default policy: `material` leads the ranking, and the `rotations` term sits
+  last with a one-label band, so a label turns only when the turn is free of
+  plate cost and wins a real preference behind it. Fill extents are measured in
+  the **plate** frame (columns packs transposed, so packer X is the plate
+  height) as the *smallest* used-extent/plate-extent ratio over the non-empty
+  plates — the least-filled plate is what a fill order has left to give. The
+  ratio (not the raw span) is what keeps the metric comparable across plate
+  sizes: an unbounded pack runs on the default 24x16 bins, which *is* a real
+  sheet, so the fill axis is meaningful there too.
 - Rotation is detected in `_extract_packed_plates()` by comparing
   `rect.width` against the *packing* width carried in the `rid` payload
   (rendered bounds in `generate_layout_with_bounds`, nominal otherwise) —
@@ -208,85 +205,82 @@ integration-test call sites, passed as a keyword into
 `vectorize.export_per_cutter_plts` → `layout.generate_layout*` → `_pack_best`);
 it is a global packing concern and never enters `ResolvedLabel`.
 
-### Rotation Ranking Preference (`rotation_preference`)
-`JobSpec.rotation_preference` (str-Enum `RotationPreference`, default
-`fill_axis`) decides what breaks the tie between packings that **fit**.
-`_fill_rank_key` leads with used plate material in both settings, so a label
-is never rotated to buy material — the preference only reorders the terms
-*behind* footprint:
+### Packing Ranking Policy (`packing_priority`, `<term>_band`, `rotation_arms`)
+A layout plan is judged by `PackingPolicy` (`layout.py`: `priority`, `bands`,
+`rotation_arms`), built from the spec by `policy_from_spec` — the single bridge
+from schema fields to a policy, used by every caller so a spec's knobs reach
+packing whatever route it takes (`_pack_best`, `_pack_group`, `generate_layout*`,
+the plate-group pool, the jobset's shared-material pool, and
+`vectorize.export_per_cutter_plts`).
 
-- `fill_axis` (historical, bit-identical): `(footprint, -fill_axis, cross_axis,
-  rotations)` — the fill order of `layout` wins, rotation is a tool of it.
-- `minimize`: `(footprint, rotations, -fill_axis, cross_axis)` — the fewest
-  rotated labels wins at equal material, so a job engraves upright whenever
-  that is free. The fill-order ratios stay on the tail of the key, so the
-  anti-fragmentation preference (a plate filled to the bottom beats two
-  half-filled plates) still separates equally-rotated layouts.
-
-Cascades job → plate → layout plan exactly like `layout`
-(`PlateSpec.rotation_preference`, `None` = inherit; a plate pool whose plates
-disagree falls back to the job value via `_group_rotation_preference`, because
-one packing pass ranks by exactly one policy). Explicit
-`rotation_preference: fill_axis` is **rejected** on a `*-simple` layout (the
-grid fill never rotates, so it asks for the impossible); `minimize` is not,
-because it is what the grid fill already does — which is what lets a
-shop-level default of `minimize` inject cleanly into a simple-layout job. The
-knob is inert for round (ellipse-packed) labels, which never rotate.
-
-Measured on the 78 real specs in `examples/job_specs/` (U1 gate): the ensemble
-widening plus this knob change **no** plate count, fill, rotation count, or
-per-plate bbox anywhere, and every emitted PLT is byte-identical under
-`fill_axis`. rectpack's own tie-breaking dominates these small rect sets, so
-ranking changes are invisible on today's jobs; the knob exists to make the
-ranking expressible (and `minimize` is the shop default in `job-config.json`).
-
-### Plate Fill Ranking (`plate_fill`)
-`JobSpec.plate_fill` (str-Enum `PlateFill`, default `plate_major`) decides
-which layout wins among plans that cost the **same plate material**. Both
-policies rank sheet area first, so a saturated plate 1 never buys an extra
-sheet — the disagreement is the tie behind material:
-
-- `global` (the historical ranking, bit-identical): `_fill_rank_key` ranks the
-  layout as one whole, `(footprint, -fill_axis, cross_axis, rotations)`, where
-  `fill_axis` is the **least-filled** plate's ratio — a max-min that lifts the
-  weakest plate, so it will accept a 99 % plate 1 with a 7-label tail when the
-  tail lets the last sheet pack tighter.
-- `plate_major` (default): `_plate_fill_rank_key(metrics, rotation_preference)`
-  = `(sheet_area, -fill_bands…, bbox, rotations)` — the per-plate fill vector
-  walked plate by plate, so the plan whose **first** plate is fullest wins and
-  plate 2 is only consulted on a plate-1 tie. `rotation_preference: minimize`
-  promotes the rotation count (mirroring `_fill_rank_key`): `(sheet,
-  rotations, fills, bbox)`.
-
-Both keys are built from one measurement pair so the two kinds of plan compare
-on identical terms: `_plan_metrics_from_packer` (a `rectpack` result, bins in
-declaration order) and `_plan_metrics_from_plates` (a produced plate list, the
-flush-grid path). Per-plate used area is banded to
-`PLATE_FILL_BAND_SQ_IN` so sub-band differences tie and keep the incumbent
-(the ranking must not churn on noise, and the shop re-engraves identical
-files). `_pack_best` measures every full-fit candidate under `plate_major`;
-`global` skips that measurement and is the only mode that reproduces the
-pre-knob search exactly.
-
-Under `plate_major`, `_pack_group` additionally admits the **matching flush
-grid** (`columns` → `columns-simple`, `rows` → `rows-simple`, via
-`pack_simple_grid`) as a whole-plan candidate. Content order that tiles a plate
-exactly — a leading run of same-size labels — is optimal by construction, and
-`rectpack`'s fragmentation can miss it (`docs/plans/packing-quality.md`
-Measurement 5: 121 of 128 3x1 tags on a 24x16 sheet). A grid plan that leaves
-any label unpacked is dropped, and ties go to `rectpack`, so a job whose content
-order does not tile a plate keeps its historical layout. The knob is inert on
-the `*-simple` layouts (they already grid-fill) and on the ellipse (round-label)
-path.
-
-Measured (U2 gate): a 62-spec sweep of `examples/job_specs/`, `plate_major`
-against `--set plate_fill=global`, changes **nothing** — identical plate counts,
-per-plate coverage, rotations and total sheet area on all 62 runs. Today's jobs
-already saturate plate 1 under both rankings; the mechanism shows up on mixed
-rect sets, where `plate_major` takes a 3-sheet plan (front sheets 99.7 % full)
-over the historical 4-sheet plan that keeps plate 1 at exactly 100 %
-(`tests/test_plate_fill.py::TestPackGroupPlateFill`). Pin `global` to reproduce
-an older plate map.
+- **The vocabulary** is `PackingTerm` (`schema.py`), shop words with a fixed
+  direction: `material` (nominal plate area consumed, want short), `plate_fill`
+  (the per-plate fill-ratio vector **along the layout's fill axis**, plate 1
+  first, want long — the anti-fragmentation term: a saturated plate 1 never buys
+  an extra sheet), `coverage` (label area over plate area per plate, want long),
+  `fill_axis` (the least-filled plate's reach on the fill axis, want long),
+  `cross_axis` (the same plate on the other axis, want short), `ink_bbox` (the
+  used envelope, what the plate really occupies, want short), `rotations` (labels
+  turned, want short). A term left out of `packing_priority` never decides.
+- **A band is slack, not a target.** Two plans whose difference on a term fits
+  inside one band tie and the next term decides; `0.0` compares at float
+  resolution (`_RANK_RESOLUTION`), not literally zero. Bands are authored as a
+  fraction of one plate's area (`material`, `coverage`, `ink_bbox`), a fraction of
+  the plate's extent on that axis (`plate_fill`, `fill_axis`, `cross_axis`), or a
+  label count (`rotations`). `DEFAULT_PACKING_BANDS` are measured over the shop's
+  specs — see `docs/packing-ranking-defaults.md`.
+- **Band arithmetic is reference-RELATIVE and sign-sensitive** (the two bugs that
+  cost the most here): `_term_reading` negates a want-long term so every
+  comparison is "smaller wins", and `_delta` must therefore measure
+  `value - anchor` for *every* term and `_truncate` toward zero. A double
+  negation (`anchor - value` for want-long) inverts the preference at any
+  non-zero band, and quantizing on an absolute grid (`int(value / step)`), as an
+  earlier revision did, absorbs only differences that land in the same bucket —
+  a 0.2 fill-axis difference is not absorbed by a 0.3 band, so the band looked
+  configurable and did nothing. The reference is the first plan measured per
+  group (`reset_plan_reference()`), which is deterministic because plan order is.
+- One key builder, `_plan_rank_key(metrics, policy, reference)`, serves every
+  comparison: packer candidates and produced plate lists measure through the
+  matched pair `_plan_metrics_from_packer` / `_plan_metrics_from_plates`, so
+  global and plate-major style rankings, the flush-grid comparison in
+  `_pack_group`, the ensemble arms and the Phase 1 harness all compare plans on
+  identical terms (`_fill_rank_key` / `_plate_fill_rank_key` are gone; do not
+  reintroduce a second key).
+- **Cascade** is job → plate → layout plan, exactly like `layout`. One packing
+  pass ranks by exactly one policy, so a plate pool whose plates disagree falls
+  back to the job value (`_group_packing_policy`), a jobset's shared-material
+  pool warns (`_member_policy` in `jobset.py`, which covers the term order, every
+  band and the arms budget), and a pack of `*-simple` plates carries no policy at
+  all (the grid fill never rotates). Packing knobs are packer input, never label
+  identity: `packing_priority`, the bands and `rotation_arms` are all in
+  `_LABEL_ID_EXCLUDED_FIELDS` (`resolution.py`) so turning them does not re-key a
+  usage/accounting row.
+- **The flush grid competes** when the policy asks for plate-1 saturation (the
+  default): `_pack_group` admits the matching grid (`columns` → `columns-simple`,
+  `rows` → `rows-simple`, via `pack_simple_grid`) as a whole-plan candidate, so
+  content order that tiles a plate exactly — which `rectpack`'s fragmentation can
+  miss (`docs/plans/packing-quality.md` Measurement 5: 121 of 128 3x1 tags on a
+  24x16 sheet) — is not ranked away. A grid plan that leaves any label unpacked is
+  dropped, and ties go to `rectpack`.
+- **`rotation_arms` widens the candidate field, not the ranking.** The ensemble
+  offers two rotation shapes (every label free to turn, every label locked
+  upright), so "turn exactly these two" has no candidate. `_rotation_arm_subsets`
+  takes the first `n` sizes of `ROTATION_ARM_LADDER` (1, 2, 3, 5, 8, 13, 21, 34)
+  of the area-ranked labels and `_pre_rotate` swaps those rects' dimensions in
+  packer space while leaving the `rid` payload's pack width alone — which is what
+  makes `_count_rotated`, `_plan_metrics_from_packer` and
+  `_extract_packed_plates` report the arm's labels as rotated with no special
+  case. Every arm competes against the same incumbent, so an arm can only ADD a
+  plan. Groups above `_ROTATION_ARM_MAX_RECTS` (400) and `allow_rotation: false`
+  jobs get no arms; the list is always seeded with the unmodified group, so the
+  sweep runs at least once. Default 0: the gain is shape, not material (measured:
+  a 23.1in plate edge down to 14.1in, rotations 30 → 23, at 9x packing time =
+  0.05s → 0.45s on a 434-label job).
+- Measure a policy change before shipping it:
+  `scripts/packing_policy_report.py` (ranking shim over the real pipeline; a
+  per-spec plate/gap table plus a `--policy` sweep and a plate-map
+  `--check-equivalence`), and `scripts/packing_benchmark.py`, which forwards the
+  job's policy exactly as production does.
 
 - `rectpack` cannot be *sorted* into column-major: for identical rectangles
   every `SORT_*` is a stable no-op and the emergent fill order is purely the
@@ -294,12 +288,12 @@ an older plate map.
   fill the plate's **long axis** first regardless of frame, so transposing
   alone leaves the real-space order unchanged (verified empirically).
 - **The ensemble is widened, and that is not a licence to widen it further
-  casually.** `PACK_CONFIGS` carries 13 candidates and
-  `PACK_CONFIGS_COLUMNS` 5 (see `PACK_CONFIGS` in `layout.py` for the pinned
+  casually.** `PACK_CONFIGS` carries 11 candidates and
+  `PACK_CONFIGS_COLUMNS` 4 (see `PACK_CONFIGS` in `layout.py` for the pinned
   list); `test_ensemble_size_is_pinned` fails on any change. Every added
   candidate is measured over all `examples/job_specs/` for fill, plate count,
   rotations and emitted-PLT geometry before it lands, and the runtime is
-  O(configs × search) — the list is the packing pass's budget.
+  O(configs × search × arms) — the list is the packing pass's budget.
 - `columns` therefore packs in a **transposed frame** (bins `(W,H)→(H,W)`,
   rects `(w,h)→(h,w)` via `_transpose_entries`) paired with
   `PACK_CONFIGS_COLUMNS` = `SkylineBl`, whose bottom-row fitness always fills

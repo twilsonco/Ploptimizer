@@ -5235,6 +5235,23 @@
           "description": "Per-plate packing-ranking override (None = inherit the job value): the ordered list of measures a packing is judged by, most important first. See the job-level `packing_priority`. One packing pass ranks by exactly one policy, so a pool of plates must agree.",
           "title": "Packing Priority"
         },
+        "rotation_arms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per-plate override for the job-level `rotation_arms`: how many rotation-arm sizes the ensemble tries for this plate's group. See the job-level `rotation_arms`.",
+          "title": "Rotation Arms"
+        },
         "material_band": {
           "anyOf": [
             {
@@ -7906,6 +7923,16 @@
       },
       "title": "Packing Priority",
       "type": "array"
+    },
+    "rotation_arms": {
+      "default": 0,
+      "description": "How many sizes of the rotation-arm ladder the packing ensemble tries (0 = off, the default; 4 = try arms of 1, 2, 3 and 5 labels). The ensemble's rotation candidates are all-or-nothing -- everything upright, or everything free to turn -- so a plan that stands a couple of specific labels upright has no candidate. An arm pre-rotates the largest labels and re-runs the ensemble; its plan only wins if this policy's ranking prefers it, so arms can add a plan and never remove one. Each arm costs roughly one extra ensemble sweep, so this is a packing-time-for-packing-quality dial, and raising it can only change a job's layout for the better. See the packing-priority-tuning skill.",
+      "minimum": 0,
+      "title": "Rotation Arms",
+      "type": [
+        "integer",
+        "string"
+      ]
     },
     "material_band": {
       "default": 0.0,

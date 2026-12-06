@@ -30,3 +30,12 @@ trim-the-plate:
       ink_bbox_band: 0.02
       content:
         - text: "TRIM TO SHAPE"
+stand-the-wide-labels-up:
+  # A plate with a ragged right edge: let the ensemble try standing the widest labels up, so the rest can stay upright.
+  yaml: |
+    job:
+      name: "Square The Edge"
+      font: helv1
+      rotation_arms: 4
+      content:
+        - text: "SQUARE THE EDGE"

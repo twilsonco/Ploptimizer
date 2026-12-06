@@ -217,6 +217,14 @@ expose, in the order worth trying (all job-level, all cascading job → plate,
 all shop-defaultable in `job-config.json`; contracts in
 `plt_optimizer/generate/packing/AGENTS.md`):
 
+> **The two ranking rows below are superseded.** `plate_fill` and
+> `rotation_preference` were replaced by one ranking surface: `packing_priority`
+> (the term order), a `<term>_band` of slack per term, and `rotation_arms` (how
+> many selective-rotation candidates the ensemble tries). See the
+> `packing-priority-tuning` skill and `docs/packing-ranking-defaults.md` for the
+> measured defaults; the sweeps recorded here are history, not the current
+> surface. The rectpack-internal knobs above are unaffected.
+
 | Knob | Values | What it turns | Measured on the shop corpus |
 |---|---|---|---|
 | `layout` | `rows` / `columns` / `*-simple` | Which plate axis the fill order runs along. The single biggest lever on rotations and on how much of a sheet a run of same-size labels can saturate. | 62-spec sweep (`scripts/packing_benchmark.py --modes all`): rotations swing by hundreds on one job (`ADK CPR 111261`: 131 → 0 rows→columns), fills move by double-digit points. |
