@@ -77,10 +77,14 @@ from plt_optimizer.generate.job_prep import (
 )
 from plt_optimizer.generate.line_content import apply_line_content_reflow
 from plt_optimizer.generate.list_layout import apply_list_marker_layout
-from plt_optimizer.generate.packing.layout import PackedPlate, generate_layout_with_bounds
+from plt_optimizer.generate.packing.layout import (
+    DEFAULT_LABEL_SPACING,
+    PackedPlate,
+    generate_layout_with_bounds,
+)
 from plt_optimizer.generate.relief.export import relief_pen_layers
 from plt_optimizer.generate.resolution import build_cutter_pen_map
-from plt_optimizer.generate.schema import LayoutMode
+from plt_optimizer.generate.schema import LayoutMode, PlateFill, RotationPreference
 
 #: Every layout mode ``--modes all`` sweeps (the :class:`LayoutMode` values).
 SWEEP_MODES: tuple[str, ...] = tuple(mode.value for mode in LayoutMode)
@@ -334,6 +338,10 @@ def pack(
 ) -> list[PackedPlate]:
     """Run the production pre-passes and pack, in ``mode`` (optional override).
 
+    The job's own ``rotation_preference``, ``plate_fill`` and ``label_spacing``
+    are forwarded to the packer exactly as ``export_per_cutter_plts`` forwards
+    them, so a spec that sets one at the job level is measured with it in force.
+
     Args:
         prepared: A prepared job from :func:`prepare`.
         mode: A :class:`~plt_optimizer.generate.schema.LayoutMode` value, or
@@ -373,6 +381,13 @@ def pack(
         layout=job.layout,
         default_plate_size=_config_plate_size(config_path),
         default_plate_clearance=default_plate_clearance(job),
+        # The same job-level forwarding `export_per_cutter_plts` does. These are
+        # the knobs this harness measures, so a spec that sets one at the job
+        # level (with no per-plate override) must not silently measure as the
+        # schema default.
+        rotation_preference=job.rotation_preference or RotationPreference.FILL_AXIS,
+        plate_fill=job.plate_fill or PlateFill.PLATE_MAJOR,
+        label_spacing=DEFAULT_LABEL_SPACING if job.label_spacing is None else job.label_spacing,
     )
     return packed
 

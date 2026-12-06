@@ -155,6 +155,10 @@ lint.ignore = [
 # (measure any spec from any cwd, with repo-root-relative tools.json /
 # job-config.json defaults), so its pipeline imports follow the bootstrap.
 "scripts/packing_benchmark.py" = ["E402"]
+# packing_policy_report.py bootstraps the repo root and scripts/ onto sys.path
+# (so packing_benchmark's harness and the repo-root-relative defaults work from
+# any cwd), so its pipeline imports follow the bootstrap.
+"scripts/packing_policy_report.py" = ["E402"]
 
 [dependency-groups]
 dev = [
