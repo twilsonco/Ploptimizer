@@ -60,12 +60,13 @@ Example:
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, Mapping, Optional
+from typing import Any, List, Literal, Mapping, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
@@ -77,14 +78,14 @@ from plt_optimizer.generate.font_registry import (
 from plt_optimizer.generate.preview_colors import normalize_preview_background_color
 from plt_optimizer.generate.proof_composite import PROOF_PANEL_DPI, parse_collage_args
 from plt_optimizer.generate.schema import (
+    PACKING_CONFIG_FIELDS,
     BalancedCenteringHoleTextMode,
     BordersHolesOutput,
     CounterStyle,
     HoleSpec,
     LabelShape,
     LayoutMode,
-    PlateFill,
-    RotationPreference,
+    PackingTerm,
     TextHAlignment,
     _validate_replacement_delimiter_value,
 )
@@ -278,6 +279,20 @@ class JobDefaults(BaseModel):
     """
 
     model_config = ConfigDict(extra="forbid")
+
+    def packing_policy_block(self) -> dict[str, Any]:
+        """The configured packing ranking fields as a job-spec-shaped mapping.
+
+        Returns:
+            Mapping of ``packing_priority`` and each ``<term>_band`` name to the
+            configured value; terms the config does not set are omitted, so the
+            job spec (then the schema defaults) fill them.
+        """
+        return {
+            name: copy.deepcopy(getattr(self, name))
+            for name in PACKING_CONFIG_FIELDS
+            if getattr(self, name) is not None
+        }
 
     schema_ref: Optional[str] = Field(
         default=None,
@@ -992,21 +1007,90 @@ class JobDefaults(BaseModel):
     layout: Optional[LayoutMode] = Field(
         default=None, description="Default plate fill order (job layer)."
     )
-    rotation_preference: Optional[RotationPreference] = Field(
+    packing_priority: Optional[List[PackingTerm]] = Field(
         default=None,
         description=(
-            "Default rotation ranking (job layer): 'fill_axis' lets the fill "
-            "order rotate labels, 'minimize' takes the fewest rotated labels "
-            "at equal plate material."
+            "Default packing ranking order (job layer): the measures a layout "
+            "plan is judged by, most important first (material, plate_fill, "
+            "coverage, fill_axis, cross_axis, ink_bbox, rotations). A term "
+            "left out never decides anything."
         ),
     )
-    plate_fill: Optional[PlateFill] = Field(
+    material_band: Optional[ExprFloat] = Field(
         default=None,
+        ge=0.0,
         description=(
-            "Default plate-fill ranking (job layer): 'plate_major' saturates "
-            "the first plate at equal plate material (and lets the matching "
-            "flush grid compete as a layout candidate), 'global' ranks the "
-            "whole layout at once (the historical behaviour)."
+            "Default material slack (job layer), the material band: plans whose "
+            "material difference fits inside one band tie and the next ranking "
+            "term decides. 0.0 compares exactly. Inches for the axis terms, "
+            "fractions of a plate for the area terms, labels for the rotation "
+            "count."
+        ),
+    )
+    plate_fill_band: Optional[ExprFloat] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Default plate_fill slack (job layer), the plate_fill band: plans whose "
+            "plate_fill difference fits inside one band tie and the next ranking "
+            "term decides. 0.0 compares exactly. Inches for the axis terms, "
+            "fractions of a plate for the area terms, labels for the rotation "
+            "count."
+        ),
+    )
+    coverage_band: Optional[ExprFloat] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Default coverage slack (job layer), the coverage band: plans whose "
+            "coverage difference fits inside one band tie and the next ranking "
+            "term decides. 0.0 compares exactly. Inches for the axis terms, "
+            "fractions of a plate for the area terms, labels for the rotation "
+            "count."
+        ),
+    )
+    fill_axis_band: Optional[ExprFloat] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Default fill_axis slack (job layer), the fill_axis band: plans whose "
+            "fill_axis difference fits inside one band tie and the next ranking "
+            "term decides. 0.0 compares exactly. Inches for the axis terms, "
+            "fractions of a plate for the area terms, labels for the rotation "
+            "count."
+        ),
+    )
+    cross_axis_band: Optional[ExprFloat] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Default cross_axis slack (job layer), the cross_axis band: plans whose "
+            "cross_axis difference fits inside one band tie and the next ranking "
+            "term decides. 0.0 compares exactly. Inches for the axis terms, "
+            "fractions of a plate for the area terms, labels for the rotation "
+            "count."
+        ),
+    )
+    ink_bbox_band: Optional[ExprFloat] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Default ink_bbox slack (job layer), the ink_bbox band: plans whose "
+            "ink_bbox difference fits inside one band tie and the next ranking "
+            "term decides. 0.0 compares exactly. Inches for the axis terms, "
+            "fractions of a plate for the area terms, labels for the rotation "
+            "count."
+        ),
+    )
+    rotations_band: Optional[ExprFloat] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Default rotations slack (job layer), the rotations band: plans whose "
+            "rotations difference fits inside one band tie and the next ranking "
+            "term decides. 0.0 compares exactly. Inches for the axis terms, "
+            "fractions of a plate for the area terms, labels for the rotation "
+            "count."
         ),
     )
     label_spacing: Optional[ExprFloat] = Field(
@@ -1469,8 +1553,7 @@ _JOB_LAYER_FIELDS: tuple[str, ...] = (
     "allow_rotation",
     "text_chunk_mode",
     "layout",
-    "rotation_preference",
-    "plate_fill",
+    *PACKING_CONFIG_FIELDS,
     "label_spacing",
     "borders_holes_output",
     "replacement_text_delimiter",
@@ -1659,6 +1742,41 @@ def _spec_declares_replacement_file(job_data: Mapping[str, Any]) -> bool:
     return False
 
 
+def apply_packing_policy(
+    raw: dict[str, Any],
+    block: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Cascade a shop-level ``packing_priority`` block onto every plate.
+
+    Mirrors :meth:`~plt_optimizer.generate.schema.JobSpec._apply_job_level_packing_layout`:
+    the schema cascades the job-level defaults onto every plate, and
+    ``PackedPlate`` is what every downstream consumer reads, so the override has
+    to be written into each plate the same way.
+
+    Args:
+        raw: Raw job dict, mutated in place.
+        block: Mapping of ``packing_priority`` and ``<term>_band`` names to the
+            shop-level values (``None`` entries are ignored).
+
+    Returns:
+        The same dict, for chaining.
+    """
+    fields = {
+        key: copy.deepcopy(value)
+        for key, value in block.items()
+        if key in PACKING_CONFIG_FIELDS and value is not None
+    }
+    if not fields:
+        return raw
+    plate_dicts = raw.get("plates")
+    if not isinstance(plate_dicts, list):
+        return raw
+    for plate_dict in plate_dicts:
+        if isinstance(plate_dict, dict):
+            plate_dict.update(copy.deepcopy(fields))
+    return raw
+
+
 def apply_job_config_defaults(
     job_data: dict[str, Any],
     config: Optional[JobConfig],
@@ -1709,6 +1827,12 @@ def apply_job_config_defaults(
         value = getattr(defaults, field_name)
         if value is not None and filled.get(field_name) is None:
             filled[field_name] = value
+
+    # The packing ranking block cascades job -> plate (every plate carries its
+    # own policy fields), so a shop default has to land on each plate entry the
+    # same way the schema's job -> plate cascade would put a YAML job-level
+    # value there.
+    apply_packing_policy(filled, defaults.packing_policy_block())
 
     if defaults.holes is not None and filled.get("holes") is None:
         filled["holes"] = [_dump_hole_config(hole) for hole in defaults.holes]

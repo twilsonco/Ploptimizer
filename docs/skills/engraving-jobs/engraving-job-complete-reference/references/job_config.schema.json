@@ -94,22 +94,18 @@
       "title": "LayoutMode",
       "type": "string"
     },
-    "PlateFill": {
-      "description": "Enumeration of how a multi-plate layout is ranked once material ties.\n\nBoth policies rank total plate material first, so no layout is accepted for\nspreading labels over more plates. What they disagree about is the tie\nbetween layouts that cost the same material:\n\nAttributes:\n    GLOBAL: Rank the layout as one whole -- least-filled plate lifted\n        (max-min), then total ink bounding box. Fragments less material in\n        total, and will accept a 99 % first plate with a 7-label tail when\n        the tail lets the last plate pack tighter.\n    PLATE_MAJOR: Saturate the first plate, then the next (a banded\n        plate-major fill vector). The leading run of same-size labels fills\n        a sheet completely -- 128 3x1 tags on a 24x16 sheet, 100 % -- so one\n        full sheet is engraved and one short sheet is left, which is what the\n        shop runs. Plate material still leads the ranking, so a saturated\n        first plate never buys an extra sheet.",
+    "PackingTerm": {
+      "description": "One measure a packing plan is ranked by, in `packing_priority` order.\n\nThe packer generates a large ensemble of candidate layouts (every packing\nalgorithm/sort combination, both axis orientations) and keeps the best. The\npriority list says *which measure decides*, in order: the first term that\nseparates two candidates decides, and the terms below it only break the\nremaining ties. Each term has a matching `<term>_band` slack: two plans\nwhose difference on a term is within one band are treated as equal and the\ndecision falls through to the next term, so a preference only wins ties\nthat are genuinely close instead of buying the preference with real cost.\n\nDirections are all 'smaller wins' after sign: `material` and `cross_axis`\nand `ink_bbox` and `rotations` are minimized, `plate_fill`, `coverage` and\n`fill_axis` are maximized (stored negated in the ranking key).\n\nAttributes:\n    MATERIAL: Nominal plate area consumed (plate area x plates used). The\n        plate list is fixed and paid for, so this stays first by default.\n        Band unit: fraction of one plate's area.\n    PLATE_FILL: How far along the fill axis the *least*-filled plate reaches\n        (plate 1 saturates first -- the shop runs full sheets and one short\n        one). Band unit: fraction of the fill axis.\n    COVERAGE: Label area over plate area on the least-covered plate; the\n        'engrave a full sheet, keep the scrap' measure. It tolerates a\n        partly-filled last plate, which a raw extent measure punishes.\n        Band unit: fraction of one plate's area.\n    FILL_AXIS: Extent along the fill axis on the least-filled plate (the\n        raw version of `plate_fill`, no area weighting). Band unit:\n        fraction of the fill axis.\n    CROSS_AXIS: Extent along the *other* axis on the least-filled plate;\n        laterally compact plates, the anti-overhang term. Band unit:\n        fraction of the cross axis.\n    INK_BBOX: Total ink envelope across plates (bounding box of everything\n        that engraves). Band unit: fraction of one plate's area.\n    ROTATIONS: Number of rotated labels. A cosmetic tiebreak by default;\n        raise its band, or move it up, to prefer upright engraving.\n        Band unit: labels (1.0 = one rotation is a tie).",
       "enum": [
-        "global",
-        "plate_major"
-      ],
-      "title": "PlateFill",
-      "type": "string"
-    },
-    "RotationPreference": {
-      "description": "Enumeration of what breaks the tie between packings that fit.\n\nEvery packing candidate is ranked by used plate material first, so a label\nis never rotated to buy material. The preference decides the tie between\ncandidates that cost the same material:\n\nAttributes:\n    FILL_AXIS: Follow the `layout` fill order, so rotation is a tool of the\n        fill order (a label stands upright in `columns` and lies along the\n        width in `rows`). The historical behaviour.\n    MINIMIZE: Take the fewest rotated labels, so a job engraves upright\n        whenever that costs no extra material. The fill order still\n        separates equally-rotated layouts, so plates stay unfragmented.",
-      "enum": [
+        "material",
+        "plate_fill",
+        "coverage",
         "fill_axis",
-        "minimize"
+        "cross_axis",
+        "ink_bbox",
+        "rotations"
       ],
-      "title": "RotationPreference",
+      "title": "PackingTerm",
       "type": "string"
     },
     "TextHAlignment": {
@@ -1247,29 +1243,140 @@
       "default": null,
       "description": "Default plate fill order (job layer)."
     },
-    "rotation_preference": {
+    "packing_priority": {
       "anyOf": [
         {
-          "$ref": "#/$defs/RotationPreference"
+          "items": {
+            "$ref": "#/$defs/PackingTerm"
+          },
+          "type": "array"
         },
         {
           "type": "null"
         }
       ],
       "default": null,
-      "description": "Default rotation ranking (job layer): 'fill_axis' lets the fill order rotate labels, 'minimize' takes the fewest rotated labels at equal plate material."
+      "description": "Default packing ranking order (job layer): the measures a layout plan is judged by, most important first (material, plate_fill, coverage, fill_axis, cross_axis, ink_bbox, rotations). A term left out never decides anything.",
+      "title": "Packing Priority"
     },
-    "plate_fill": {
+    "material_band": {
       "anyOf": [
         {
-          "$ref": "#/$defs/PlateFill"
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
         },
         {
           "type": "null"
         }
       ],
       "default": null,
-      "description": "Default plate-fill ranking (job layer): 'plate_major' saturates the first plate at equal plate material (and lets the matching flush grid compete as a layout candidate), 'global' ranks the whole layout at once (the historical behaviour)."
+      "description": "Default material slack (job layer), the material band: plans whose material difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count.",
+      "title": "Material Band"
+    },
+    "plate_fill_band": {
+      "anyOf": [
+        {
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Default plate_fill slack (job layer), the plate_fill band: plans whose plate_fill difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count.",
+      "title": "Plate Fill Band"
+    },
+    "coverage_band": {
+      "anyOf": [
+        {
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Default coverage slack (job layer), the coverage band: plans whose coverage difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count.",
+      "title": "Coverage Band"
+    },
+    "fill_axis_band": {
+      "anyOf": [
+        {
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Default fill_axis slack (job layer), the fill_axis band: plans whose fill_axis difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count.",
+      "title": "Fill Axis Band"
+    },
+    "cross_axis_band": {
+      "anyOf": [
+        {
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Default cross_axis slack (job layer), the cross_axis band: plans whose cross_axis difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count.",
+      "title": "Cross Axis Band"
+    },
+    "ink_bbox_band": {
+      "anyOf": [
+        {
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Default ink_bbox slack (job layer), the ink_bbox band: plans whose ink_bbox difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count.",
+      "title": "Ink Bbox Band"
+    },
+    "rotations_band": {
+      "anyOf": [
+        {
+          "ge": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Default rotations slack (job layer), the rotations band: plans whose rotations difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count.",
+      "title": "Rotations Band"
     },
     "label_spacing": {
       "anyOf": [

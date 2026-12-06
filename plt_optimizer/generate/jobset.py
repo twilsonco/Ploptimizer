@@ -64,6 +64,7 @@ from plt_optimizer.generate.job_prep import (
 )
 from plt_optimizer.generate.resolution import ResolvedLabel
 from plt_optimizer.generate.schema import (
+    PACKING_BAND_FIELDS,
     JobSetSpec,
     JobSpec,
     LabelShape,
@@ -800,25 +801,25 @@ def _gate_pool_setting_warnings(contexts: Sequence[ResolvedJobContext]) -> list[
             f"'{first.record.display_name}' ({first.default_plate_clearance}) "
             "wins for auto-allocated sheets"
         )
-    if any(
-        ctx.spec.rotation_preference is not first.spec.rotation_preference for ctx in contexts[1:]
-    ):
+
+    # The packing ranking policy is job-level for the whole pool (one pool packs
+    # as one run), so members that rank it differently need to say so. The policy
+    # is the term order plus the per-term slack, and it is a list -- compared as
+    # JSON so an ordering change reads as the difference it is.
+    def _member_policy(context: ResolvedJobContext) -> str:
+        """The ranking policy this member asks for, as a comparable string."""
+        spec = context.spec
+        bands = ", ".join(f"{field}={getattr(spec, field)}" for field in PACKING_BAND_FIELDS)
+        return f"[{','.join(t.value for t in spec.packing_priority)}] {bands}"
+
+    first_policy = _member_policy(first)
+    if any(_member_policy(context) != first_policy for context in contexts[1:]):
         values = ", ".join(
-            f"{ctx.record.display_name}={ctx.spec.rotation_preference.value}" for ctx in contexts
+            f"{context.record.display_name}={_member_policy(context)}" for context in contexts
         )
         warnings.append(
-            f"rotation_preference differs across members ({values}); "
-            f"'{first.record.display_name}' ({first.spec.rotation_preference.value}) "
-            "wins for the whole pool"
-        )
-    if any(ctx.spec.plate_fill is not first.spec.plate_fill for ctx in contexts[1:]):
-        values = ", ".join(
-            f"{ctx.record.display_name}={ctx.spec.plate_fill.value}" for ctx in contexts
-        )
-        warnings.append(
-            f"plate_fill differs across members ({values}); "
-            f"'{first.record.display_name}' ({first.spec.plate_fill.value}) "
-            "wins for the whole pool"
+            f"packing_priority differs across members ({values}); "
+            f"'{first.record.display_name}' ({first_policy}) wins for the whole pool"
         )
 
     def _member_spacing(context: ResolvedJobContext) -> float:

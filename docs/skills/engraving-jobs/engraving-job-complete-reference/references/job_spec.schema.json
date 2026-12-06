@@ -4131,13 +4131,18 @@
       "title": "LayoutMode",
       "type": "string"
     },
-    "PlateFill": {
-      "description": "Enumeration of how a multi-plate layout is ranked once material ties.\n\nBoth policies rank total plate material first, so no layout is accepted for\nspreading labels over more plates. What they disagree about is the tie\nbetween layouts that cost the same material:\n\nAttributes:\n    GLOBAL: Rank the layout as one whole -- least-filled plate lifted\n        (max-min), then total ink bounding box. Fragments less material in\n        total, and will accept a 99 % first plate with a 7-label tail when\n        the tail lets the last plate pack tighter.\n    PLATE_MAJOR: Saturate the first plate, then the next (a banded\n        plate-major fill vector). The leading run of same-size labels fills\n        a sheet completely -- 128 3x1 tags on a 24x16 sheet, 100 % -- so one\n        full sheet is engraved and one short sheet is left, which is what the\n        shop runs. Plate material still leads the ranking, so a saturated\n        first plate never buys an extra sheet.",
+    "PackingTerm": {
+      "description": "One measure a packing plan is ranked by, in `packing_priority` order.\n\nThe packer generates a large ensemble of candidate layouts (every packing\nalgorithm/sort combination, both axis orientations) and keeps the best. The\npriority list says *which measure decides*, in order: the first term that\nseparates two candidates decides, and the terms below it only break the\nremaining ties. Each term has a matching `<term>_band` slack: two plans\nwhose difference on a term is within one band are treated as equal and the\ndecision falls through to the next term, so a preference only wins ties\nthat are genuinely close instead of buying the preference with real cost.\n\nDirections are all 'smaller wins' after sign: `material` and `cross_axis`\nand `ink_bbox` and `rotations` are minimized, `plate_fill`, `coverage` and\n`fill_axis` are maximized (stored negated in the ranking key).\n\nAttributes:\n    MATERIAL: Nominal plate area consumed (plate area x plates used). The\n        plate list is fixed and paid for, so this stays first by default.\n        Band unit: fraction of one plate's area.\n    PLATE_FILL: How far along the fill axis the *least*-filled plate reaches\n        (plate 1 saturates first -- the shop runs full sheets and one short\n        one). Band unit: fraction of the fill axis.\n    COVERAGE: Label area over plate area on the least-covered plate; the\n        'engrave a full sheet, keep the scrap' measure. It tolerates a\n        partly-filled last plate, which a raw extent measure punishes.\n        Band unit: fraction of one plate's area.\n    FILL_AXIS: Extent along the fill axis on the least-filled plate (the\n        raw version of `plate_fill`, no area weighting). Band unit:\n        fraction of the fill axis.\n    CROSS_AXIS: Extent along the *other* axis on the least-filled plate;\n        laterally compact plates, the anti-overhang term. Band unit:\n        fraction of the cross axis.\n    INK_BBOX: Total ink envelope across plates (bounding box of everything\n        that engraves). Band unit: fraction of one plate's area.\n    ROTATIONS: Number of rotated labels. A cosmetic tiebreak by default;\n        raise its band, or move it up, to prefer upright engraving.\n        Band unit: labels (1.0 = one rotation is a tie).",
       "enum": [
-        "global",
-        "plate_major"
+        "material",
+        "plate_fill",
+        "coverage",
+        "fill_axis",
+        "cross_axis",
+        "ink_bbox",
+        "rotations"
       ],
-      "title": "PlateFill",
+      "title": "PackingTerm",
       "type": "string"
     },
     "PlateSpec": {
@@ -5214,29 +5219,140 @@
           "default": null,
           "description": "Per-plate fill-order override (None = inherit the job layout). Simple modes ('columns-simple'/'rows-simple') grid-fill this plate without bin packing and never rotate labels."
         },
-        "rotation_preference": {
+        "packing_priority": {
           "anyOf": [
             {
-              "$ref": "#/$defs/RotationPreference"
+              "items": {
+                "$ref": "#/$defs/PackingTerm"
+              },
+              "type": "array"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "Per-plate rotation-ranking override (None = inherit the job value): 'fill_axis' lets the plate's fill order rotate labels, 'minimize' takes the fewest rotated labels at equal material. See the job-level `rotation_preference`."
+          "description": "Per-plate packing-ranking override (None = inherit the job value): the ordered list of measures a packing is judged by, most important first. See the job-level `packing_priority`. One packing pass ranks by exactly one policy, so a pool of plates must agree.",
+          "title": "Packing Priority"
         },
-        "plate_fill": {
+        "material_band": {
           "anyOf": [
             {
-              "$ref": "#/$defs/PlateFill"
+              "minimum": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "Per-plate-group fill-ranking override (None = inherit the job value): 'plate_major' saturates the first plate at equal plate material, 'global' ranks the whole layout (historical). See the job-level `plate_fill`. One packing pass ranks by exactly one policy, so a pool of plates must agree."
+          "description": "Per-plate override for the 'material' band: plans within this fraction of one plate's area tie on material. See the job-level `material_band`.",
+          "title": "Material Band"
+        },
+        "plate_fill_band": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per-plate override for the 'plate_fill' band: plans whose fill extents differ by at most this fraction of the fill axis tie. See the job-level `plate_fill_band`.",
+          "title": "Plate Fill Band"
+        },
+        "coverage_band": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per-plate override for the 'coverage' band: plans within this fraction of one plate's area tie on coverage. See the job-level `coverage_band`.",
+          "title": "Coverage Band"
+        },
+        "fill_axis_band": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per-plate override for the 'fill_axis' band (fraction of the fill axis). See the job-level `fill_axis_band`.",
+          "title": "Fill Axis Band"
+        },
+        "cross_axis_band": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per-plate override for the 'cross_axis' band (fraction of the cross axis). See the job-level `cross_axis_band`.",
+          "title": "Cross Axis Band"
+        },
+        "ink_bbox_band": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per-plate override for the 'ink_bbox' band: plans within this fraction of one plate's area tie on ink envelope. See the job-level `ink_bbox_band`.",
+          "title": "Ink Bbox Band"
+        },
+        "rotations_band": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per-plate override for the 'rotations' band, counted in labels: plans using at most this many more rotations tie. See the job-level `rotations_band`.",
+          "title": "Rotations Band"
         },
         "label_spacing": {
           "anyOf": [
@@ -5441,15 +5557,6 @@
       ],
       "title": "PlateSpec",
       "type": "object"
-    },
-    "RotationPreference": {
-      "description": "Enumeration of what breaks the tie between packings that fit.\n\nEvery packing candidate is ranked by used plate material first, so a label\nis never rotated to buy material. The preference decides the tie between\ncandidates that cost the same material:\n\nAttributes:\n    FILL_AXIS: Follow the `layout` fill order, so rotation is a tool of the\n        fill order (a label stands upright in `columns` and lies along the\n        width in `rows`). The historical behaviour.\n    MINIMIZE: Take the fewest rotated labels, so a job engraves upright\n        whenever that costs no extra material. The fill order still\n        separates equally-rotated layouts, so plates stay unfragmented.",
-      "enum": [
-        "fill_axis",
-        "minimize"
-      ],
-      "title": "RotationPreference",
-      "type": "string"
     },
     "TextColor": {
       "description": "Enumeration of stroke-color layer tags for text lines and labels.\n\nThe color carries no visual meaning in the emitted PLT: it is a layer\ntag that splits otherwise-identical text into separate toolpaths (one\nHPGL `SP` layer and one PLT file per color), so the cutter depth can\nbe changed between runs to expose a different material layer color on\n3-layer stock. This mirrors the EngraveLab/Vision Pro workflow where a\ndifferent stroke color forces a separate toolpath.\n\nValues may be written as the full name (`cyan`) or as the\nsingle-letter abbreviation (`c`); both forms are case-insensitive.\nThe inline `<tc:color>...</tc>` markup accepts exactly the same\nvalues and applies the split per character (the tag wins over the\n`text_color` field inside its span; see\n`plt_optimizer/generate/markup/AGENTS.md`).\n`none` is the implicit default for every line that does not declare\na color and must never be specified explicitly (see the `text_color`\nfield validator): users pick a real color name to force a toolpath\nsplit.\n\nAttributes:\n    CYAN: Cyan color layer. Abbreviation: `c`.\n    MAGENTA: Magenta color layer. Abbreviation: `m`.\n    YELLOW: Yellow color layer. Abbreviation: `y`.\n    BLACK: Black color layer. Abbreviation: `k`.\n    RED: Red color layer. Abbreviation: `r`.\n    GREEN: Green color layer. Abbreviation: `g`.\n    BLUE: Blue color layer. Abbreviation: `b`.\n    VIOLET: Violet color layer. Abbreviation: `v`.\n    ORANGE: Orange color layer. Abbreviation: `o`.\n    PINK: Pink color layer. Abbreviation: `p`.\n    TEAL: Teal color layer. Abbreviation: `t`.\n    NONE: No color layer.",
@@ -7792,15 +7899,83 @@
       "default": "columns",
       "description": "Preferential plate fill order: 'columns' (default) fills the plate height before extending rightward; 'rows' fills width before extending downward. With bin packing the fill order also picks the orientation: at equal used material a label stands upright in 'columns' and lies along the width in 'rows' (see `allow_rotation`). 'columns-simple'/'rows-simple' bypass bin packing with a flush grid fill in content order (no rotation; incompatible with an explicit `allow_rotation: true`)."
     },
-    "rotation_preference": {
-      "$ref": "#/$defs/RotationPreference",
-      "default": "fill_axis",
-      "description": "Ranking preference between packings that fit: 'fill_axis' (default) follows the `layout` fill order, so rotation is a tool of the fill order (a label stands upright in 'columns' and lies along the width in 'rows'); 'minimize' takes the fewest rotated labels, so the job engraves upright whenever that costs no extra plate material. Both rank used material first, so rotation never buys material. Cascades job -> plate -> layout plan, and is inert on the simple grid layouts (they never rotate)."
+    "packing_priority": {
+      "description": "The ordered list of measures a packing is judged by, most important first; each term has a `<term>_band` slack so a preference only wins ties that are genuinely close. Default: ['material', 'plate_fill', 'coverage', 'fill_axis', 'cross_axis', 'ink_bbox', 'rotations'] -- least plate material, then the most saturated plate, then loose fill/extent tolerance, then upright. The list must be non-empty and free of duplicates; terms left out never decide. 'material' first is the safe default: the plate list is fixed and paid for, so no layout should be accepted for paying more plate. Cascades job -> plate -> layout plan, and the 'rotations' term is inert on the simple grid layouts (they never rotate).",
+      "items": {
+        "$ref": "#/$defs/PackingTerm"
+      },
+      "title": "Packing Priority",
+      "type": "array"
     },
-    "plate_fill": {
-      "$ref": "#/$defs/PlateFill",
-      "default": "plate_major",
-      "description": "Ranking preference between layouts that cost the same plate material: 'plate_major' (default) saturates the first plate, then the next, so the leading run of same-size labels fills a sheet completely and the job engraves whole sheets; 'global' ranks the whole layout at once (lift the least-filled plate, then minimize the total ink bounding box) -- the historical behaviour. Both rank plate material first, so a saturated first plate never costs an extra sheet. Under 'plate_major' the matching flush grid ('columns' -> 'columns-simple', 'rows' -> 'rows-simple') also competes as a layout candidate, which is what turns an exact grid-fit run into a 100 % plate. Cascades job -> plate -> layout plan."
+    "material_band": {
+      "default": 0.0,
+      "description": "Slack on the 'material' term, as a fraction of one plate's area: two plans whose plate material differs by at most this tie, and the next term decides. 0.0 (default) is exact -- a plan never buys a preference with extra plate material.",
+      "minimum": 0.0,
+      "title": "Material Band",
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "plate_fill_band": {
+      "default": 0.25,
+      "description": "Slack on the 'plate_fill' term, as a fraction of the fill axis (0.25 default): plates filled to within a quarter of the axis of each other tie. 0.0 is exact.",
+      "minimum": 0.0,
+      "title": "Plate Fill Band",
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "coverage_band": {
+      "default": 0.15,
+      "description": "Slack on the 'coverage' term, as a fraction of one plate's area (0.15 default): plans covering within 15 points of one plate's area of each other tie. 0.0 is exact.",
+      "minimum": 0.0,
+      "title": "Coverage Band",
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "fill_axis_band": {
+      "default": 0.15,
+      "description": "Slack on the 'fill_axis' term, as a fraction of the fill axis (0.15 default). 0.0 is exact.",
+      "minimum": 0.0,
+      "title": "Fill Axis Band",
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "cross_axis_band": {
+      "default": 0.3,
+      "description": "Slack on the 'cross_axis' term, as a fraction of the cross axis (0.30 default): a plan up to 30 % wider on the least-filled plate still ties, which is what lets an upright plan win a narrow plate savings. 0.0 is exact.",
+      "minimum": 0.0,
+      "title": "Cross Axis Band",
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "ink_bbox_band": {
+      "default": 0.05,
+      "description": "Slack on the 'ink_bbox' term, as a fraction of one plate's area (0.05 default). 0.0 is exact.",
+      "minimum": 0.0,
+      "title": "Ink Bbox Band",
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "rotations_band": {
+      "default": 1.0,
+      "description": "Slack on the 'rotations' term, counted in labels (1.0 default): a plan using one more rotated label still ties, so rotation is a cosmetic tiebreak. Raise it (or move 'rotations' up the list) to prefer upright engraving. 0.0 is exact.",
+      "minimum": 0.0,
+      "title": "Rotations Band",
+      "type": [
+        "number",
+        "string"
+      ]
     },
     "label_spacing": {
       "default": 0.0,

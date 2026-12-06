@@ -1,6 +1,6 @@
 ---
 name: plates-layout-and-packing
-description: 'Pack labels onto material plates: layout, rotation, clearances. Use when: packing many labels onto stock; declaring plates and materials; pinning labels to one plate; choosing rows vs columns layout; getting a fully saturated first plate; spacing labels apart on a plate. Keywords: plates, layout, packing, rotation, rotation_preference, plate_fill, label_spacing, material, material_weight_per_square_inch, clearance, plate_id, order, text_chunk_mode.'
+description: 'Pack labels onto material plates: layout, rotation, clearances. Use when: packing many labels onto stock; declaring plates and materials; pinning labels to one plate; choosing rows vs columns layout; getting a fully saturated first plate; spacing labels apart on a plate. Keywords: plates, layout, packing, rotation, label_spacing, material, material_weight_per_square_inch, clearance, plate_id, order, text_chunk_mode.'
 version: 1.0.0
 metadata:
   hermes:
@@ -30,8 +30,6 @@ metadata:
 | `allow_rotation` | bool | `true` | — | job | Allow the bin packer to rotate labels 90 degrees (clockwise at assembly) for tighter layouts. Rotation also follows the `layout` fill order: at equal used material a label stands upright in 'columns' and lies along the width in 'rows'. Set false to keep every label horizontal. |
 | `text_chunk_mode` | `line` \| `word` | `"line"` | — | job | Plate-space text optimization granularity: 'line' routes each text line as one node (default); 'word' routes each whitespace-delimited word separately. |
 | `layout` | LayoutMode | `"columns"` | — | job | Preferential plate fill order: 'columns' (default) fills the plate height before extending rightward; 'rows' fills width before extending downward. With bin packing the fill order also picks the orientation: at equal used material a label stands upright in 'columns' and lies along the width in 'rows' (see `allow_rotation`). 'columns-simple'/'rows-simple' bypass bin packing with a flush grid fill in content order (no rotation; incompatible with an explicit `allow_rotation: true`). |
-| `rotation_preference` | RotationPreference | `"fill_axis"` | — | job | Ranking preference between packings that fit: 'fill_axis' (default) follows the `layout` fill order, so rotation is a tool of the fill order (a label stands upright in 'columns' and lies along the width in 'rows'); 'minimize' takes the fewest rotated labels, so the job engraves upright whenever that costs no extra plate material. Both rank used material first, so rotation never buys material. Cascades job -> plate -> layout plan, and is inert on the simple grid layouts (they never rotate). |
-| `plate_fill` | PlateFill | `"plate_major"` | — | job | Ranking preference between layouts that cost the same plate material: 'plate_major' (default) saturates the first plate, then the next, so the leading run of same-size labels fills a sheet completely and the job engraves whole sheets; 'global' ranks the whole layout at once (lift the least-filled plate, then minimize the total ink bounding box) -- the historical behaviour. Both rank plate material first, so a saturated first plate never costs an extra sheet. Under 'plate_major' the matching flush grid ('columns' -> 'columns-simple', 'rows' -> 'rows-simple') also competes as a layout candidate, which is what turns an exact grid-fit run into a 100 % plate. Cascades job -> plate -> layout plan. |
 | `label_spacing` | ? | `0.0` | >=0 | job | Air kept between neighbouring labels, and between the labels and the plate border, inches (default 0.0 = labels touch, the historical packing). Applies in both x and y, to every fill order, and to round labels (as a minimum edge gap: the ellipse packer separates borders by the width its cutters need and the declared spacing can only widen that). Neighbouring labels keep the full value edge-to-edge; the outermost labels sit half of it inside the plate's clearance rectangle, so the value also pushes the artwork away from the plate edge ON TOP OF the edge clearance (`plate_edge_clearance` / `left_clearance` / `top_clearance`), which it never shrinks. Air inside one label is its own `margin` / `h_margin` / `v_margin`. Cascades job -> plate; one packing pass packs with exactly one spacing, so a pool of plates (and a jobset's shared sheets) uses the largest declared value. |
 | `left_clearance` | ? \| null | null (unset) | — | job | Job-level default plate left-edge clearance in inches (cascades job -> plate; an explicit plate value, including 0.0, wins). |
 | `top_clearance` | ? \| null | null (unset) | — | job | Job-level default plate top-edge clearance in inches (cascades job -> plate; an explicit plate value, including 0.0, wins). |
@@ -39,8 +37,6 @@ metadata:
 | `left_clearance` | ? | `0.0` | >=0 | plate | Unused material width along the plate's left edge in inches (shifts the usable area rightward; must be >= 0). |
 | `top_clearance` | ? | `0.0` | >=0 | plate | Unused material height along the plate's top edge in inches (shifts the usable area downward; must be >= 0). |
 | `layout` | LayoutMode \| null | null (unset) | — | plate | Per-plate fill-order override (None = inherit the job layout). Simple modes ('columns-simple'/'rows-simple') grid-fill this plate without bin packing and never rotate labels. |
-| `rotation_preference` | RotationPreference \| null | null (unset) | — | plate | Per-plate rotation-ranking override (None = inherit the job value): 'fill_axis' lets the plate's fill order rotate labels, 'minimize' takes the fewest rotated labels at equal material. See the job-level `rotation_preference`. |
-| `plate_fill` | PlateFill \| null | null (unset) | — | plate | Per-plate-group fill-ranking override (None = inherit the job value): 'plate_major' saturates the first plate at equal plate material, 'global' ranks the whole layout (historical). See the job-level `plate_fill`. One packing pass ranks by exactly one policy, so a pool of plates must agree. |
 | `label_spacing` | ? \| null | null (unset) | — | plate | Per-plate inter-label spacing override in inches (None = inherit the job value): air kept between neighbouring labels, and between the labels and the plate border (the outermost labels sit half of it inside this plate's clearance rectangle, on top of its edge clearances). One packing pass packs with exactly one spacing, so a pool of plates must agree (a mixed pool packs at the largest value). See the job-level `label_spacing`. |
 | `material` | str \| null | null (unset) | — | plate | Stock material this plate is cut from (free-form, e.g. 'wk' or 'wk(uv)'); cascades job -> plate (an explicit plate value wins). A plate carries exactly one material: labels whose material matches pack onto it and no other material shares it. A plate that omits material (`null`) is claimed by one material group. Comparison trims whitespace and ignores case. |
 | `material_weight_per_square_inch` | ? \| null | null (unset) | — | plate | Material weight per square inch in pounds (lb/in2), used only to estimate the weight of the labels engraved on this plate; cascades job -> plate (an explicit plate value, including 0.0, wins) and is never label-level. 0.00260417 is the shop's 16x24 sheet (approx. 1 lb per sheet). Unset (`null`) everywhere means weight is not estimated (reported as null, never as 0). |
@@ -77,32 +73,6 @@ optimization regardless of mode.
 | `rows-simple` | Grid-fill each row left-to-right, then down. |
 | `columns-simple` | Grid-fill each column top-to-bottom, then right. |
 
-### `RotationPreference`
-
-Enumeration of what breaks the tie between packings that fit.
-
-Every packing candidate is ranked by used plate material first, so a label
-is never rotated to buy material. The preference decides the tie between
-candidates that cost the same material:
-
-| Value | Description |
-|---|---|
-| `fill_axis` |  |
-| `minimize` | Take the fewest rotated labels, so a job engraves upright whenever that costs no extra material. The fill order still separates equally-rotated layouts, so plates stay unfragmented. |
-
-### `PlateFill`
-
-Enumeration of how a multi-plate layout is ranked once material ties.
-
-Both policies rank total plate material first, so no layout is accepted for
-spreading labels over more plates. What they disagree about is the tie
-between layouts that cost the same material:
-
-| Value | Description |
-|---|---|
-| `global` | Rank the layout as one whole -- least-filled plate lifted (max-min), then total ink bounding box. Fragments less material in total, and will accept a 99 % first plate with a 7-label tail when the tail lets the last plate pack tighter. |
-| `plate_major` |  |
-
 ### `BordersHolesOutput`
 
 Enumeration of how a label's border and drill-hole strokes are written.
@@ -117,10 +87,10 @@ plate's proof image and packing always show both layers.
 
 | Value | Description |
 |---|---|
-| `combined` | One file with both layers, engraved in one run — the shipped behavior, and the historical spelling. |
-| `separate` | Two files, borders-only and holes-only, each carrying the same `borders_holes` tool options. The cutter is physically run twice. |
-| `borders_only` |  |
-| `holes_only` |  |
+| `combined` | One file with both layers, engraved in one run — the shipped behavior, and the historical spelling. behavior, and the historical spelling. |
+| `separate` | Two files, borders-only and holes-only, each carrying the same `borders_holes` tool options. The cutter is physically run twice. `borders_holes` tool options. The cutter is physically run twice. |
+| `borders_only` | The borders file alone; the label's drill holes are not written and the job logs a warning naming them. |
+| `holes_only` | The holes file alone; the label's borders are not written and the job logs a warning naming them. |
 
 ## Defaults
 
@@ -162,10 +132,8 @@ job:
 - `borders_holes_output` splits the plate-cut run, never the plate: a sheet is packed, cleared and proofed with its borders AND its drill holes under every mode, so asking for the two layers as separate files (or one layer alone) changes only the files the boundary/hole cutter writes. A one-layer mode logs one warning naming the layer it refuses to engrave.
 - With no `plates` declared, plates are auto-allocated at the configured size (default 24x16); declared plates are used exactly, so labels that do not fit fail the job.
 - `plate_id` pins a label to one plate; a plate fed by a replacement file accepts ONLY its pinned labels.
-- `layout: columns` (default) packs column-first, `rows` packs row-first; `allow_rotation: false` keeps labels upright and uses more plate space.
-- `rotation_preference: fill_axis` (default) lets a rotation that improves plate utilisation win; `minimize` treats rotation as a last resort, keeping labels upright wherever a plan without it matches the fill. Reads as engraved: every rotation is a hand setup change on the plotter.
-- `plate_fill: plate_major` (default) saturates plate 1, then plate 2, among layouts that cost the same plate material, so a run of same-size labels fills whole sheets; `global` ranks the whole layout at once (the historical behaviour, and the way to reproduce an older plate map). Plate material is ranked first in both, so a full plate 1 never costs an extra sheet.
-- `label_spacing` is the air between neighbouring labels AND between the labels and the plate border, inches (default 0.0 = labels touch): neighbours keep the full value edge-to-edge and the outermost labels sit half of it inside the plate's clearance rectangle, so it also widens the gap between the artwork and the plate edge, composing with `left_clearance` / `top_clearance` (a plate's keep-out edge) and a label's own `margin` (air inside the label) instead of replacing them. Every fill order honours it, so a `plate_fill` or `layout` change never loses the spacing, and a pool of plates declaring different values packs at the largest (one pass packs at one spacing). A job with round labels reads it as a MINIMUM edge gap: the ellipse packer already separates borders by the engraved border width its cutters need, and the declared spacing is added to that kerf, so it can only widen the gap, never cut into a cut.
+- `layout: columns` (default) packs column-first, `rows` packs row-first; `allow_rotation: false` keeps labels upright and uses more plate space. Which measures a layout is ranked on, and how much slack each gets, is `packing_priority` -- see the `packing-priority-tuning` skill.
+- `label_spacing` is the air between neighbouring labels AND between the labels and the plate border, inches (default 0.0 = labels touch): neighbours keep the full value edge-to-edge and the outermost labels sit half of it inside the plate's clearance rectangle, so it also widens the gap between the artwork and the plate edge, composing with `left_clearance` / `top_clearance` (a plate's keep-out edge) and a label's own `margin` (air inside the label) instead of replacing them. Every fill order honours it, so a `packing_priority` or `layout` change never loses the spacing, and a pool of plates declaring different values packs at the largest (one pass packs at one spacing). A job with round labels reads it as a MINIMUM edge gap: the ellipse packer already separates borders by the engraved border width its cutters need, and the declared spacing is added to that kerf, so it can only widen the gap, never cut into a cut.
 - `text_chunk_mode: word` routes each word as its own rapid-travel node (better travel, more chunk boundaries); `line` (default) is one node per line.
 - `left_clearance` / `top_clearance` are per-plate keep-out strips (e.g. a clamped edge), not margins around each label.
 - `order` decides which label is placed first, and it is honoured by the `*-simple` grid fills only: the lowest rank takes the head of plate 1, labels that omit it keep declaration order and place last, and a label's own `count` instances stay together. Bin packing (`columns` / `rows`) ranks layouts by used material and has no placement sequence, so declaring `order` there is rejected rather than ignored. It is also a rank, not an id: a jobset merges the ranks of every member's labels into one batch-wide sequence (ties fall back to merged declaration order), so a rank is a preference within the batch — unlike `plate_id`, which is namespaced per member and dropped by the jobset's pin normalization when its plate is absent.

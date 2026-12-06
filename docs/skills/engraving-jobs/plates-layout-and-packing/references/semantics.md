@@ -38,13 +38,18 @@
 
 ## Rotation
 
-`allow_rotation` (job → config, default `true`): a full-fit layout is ranked by
-used material area **first**, then by how far it fills the axis `layout` fills
-first (`columns` the plate height, `rows` the plate width), then by how many
-labels are rotated. A label therefore rotates 90° CW when rotation costs **no**
-extra material and standing it up fills that axis better; a rotation that would
-spend more material never happens. Set `false` when grain, hinge edges, or
-reading direction matter (uses more plate space).
+`allow_rotation` (job → config, default `true`) decides whether rotation is a
+candidate at all. Which layout wins among the candidates is `packing_priority`:
+by default a full-fit layout is ranked by plate material **first**, then by how
+full each plate is along the axis `layout` fills first (`columns` the plate
+height, `rows` the plate width), then by coverage and the two axis extents, and
+**last** by how many labels are rotated -- each term with its own slack, so a
+plan that is a few tenths fuller does not beat one that is inches narrower.
+A rotation that costs extra plate material never happens; a rotation that buys a
+materially tighter plate does. Set `allow_rotation: false` when grain, hinge
+edges, or reading direction matter (uses more plate space). Tuning the order and
+the slack is its own subject -- see the `packing-priority-tuning` skill and
+`docs/packing-ranking-defaults.md`.
 
 ## Material grouping
 

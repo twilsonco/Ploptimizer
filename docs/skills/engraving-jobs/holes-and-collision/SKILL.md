@@ -81,8 +81,8 @@ its gap to the opposite border hit a chosen split. This field picks how the
 
 | Value | Description |
 |---|---|
-| `closest_ink` |  |
-| `top_line` |  |
+| `closest_ink` | True ink-to-ink. The minimum distance from the hole's engraved edge to the closest stroke of any character in the hole-side line -- a glyph that reaches furthest toward the hole decides the gap. The shipped metric (the legacy behavior). |
+| `top_line` | Vertical face-to-face. The distance from the hole's engraved edge to the **edge of the text box** on the facing side: for a hole above the block, `(hole_center_y - hole_radius) - (top line's y_max)`; mirrored for a hole below. The box edge the user reasons about, independent of which glyph happens to be tallest. |
 
 ## Defaults
 

@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 from enum import Enum
 from pathlib import Path
-from typing import Annotated, Any, Literal, Optional, Union
+from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 
 import yaml
 
@@ -399,62 +399,120 @@ def is_simple_layout(layout: LayoutMode) -> bool:
     return layout in SIMPLE_LAYOUT_MODES
 
 
-class RotationPreference(str, Enum):
-    """Enumeration of what breaks the tie between packings that fit.
+class PackingTerm(str, Enum):
+    """One measure a packing plan is ranked by, in `packing_priority` order.
 
-    Every packing candidate is ranked by used plate material first, so a label
-    is never rotated to buy material. The preference decides the tie between
-    candidates that cost the same material:
+    The packer generates a large ensemble of candidate layouts (every packing
+    algorithm/sort combination, both axis orientations) and keeps the best. The
+    priority list says *which measure decides*, in order: the first term that
+    separates two candidates decides, and the terms below it only break the
+    remaining ties. Each term has a matching `<term>_band` slack: two plans
+    whose difference on a term is within one band are treated as equal and the
+    decision falls through to the next term, so a preference only wins ties
+    that are genuinely close instead of buying the preference with real cost.
+
+    Directions are all 'smaller wins' after sign: `material` and `cross_axis`
+    and `ink_bbox` and `rotations` are minimized, `plate_fill`, `coverage` and
+    `fill_axis` are maximized (stored negated in the ranking key).
 
     Attributes:
-        FILL_AXIS: Follow the `layout` fill order, so rotation is a tool of the
-            fill order (a label stands upright in `columns` and lies along the
-            width in `rows`). The historical behaviour.
-        MINIMIZE: Take the fewest rotated labels, so a job engraves upright
-            whenever that costs no extra material. The fill order still
-            separates equally-rotated layouts, so plates stay unfragmented.
+        MATERIAL: Nominal plate area consumed (plate area x plates used). The
+            plate list is fixed and paid for, so this stays first by default.
+            Band unit: fraction of one plate's area.
+        PLATE_FILL: How far along the fill axis the *least*-filled plate reaches
+            (plate 1 saturates first -- the shop runs full sheets and one short
+            one). Band unit: fraction of the fill axis.
+        COVERAGE: Label area over plate area on the least-covered plate; the
+            'engrave a full sheet, keep the scrap' measure. It tolerates a
+            partly-filled last plate, which a raw extent measure punishes.
+            Band unit: fraction of one plate's area.
+        FILL_AXIS: Extent along the fill axis on the least-filled plate (the
+            raw version of `plate_fill`, no area weighting). Band unit:
+            fraction of the fill axis.
+        CROSS_AXIS: Extent along the *other* axis on the least-filled plate;
+            laterally compact plates, the anti-overhang term. Band unit:
+            fraction of the cross axis.
+        INK_BBOX: Total ink envelope across plates (bounding box of everything
+            that engraves). Band unit: fraction of one plate's area.
+        ROTATIONS: Number of rotated labels. A cosmetic tiebreak by default;
+            raise its band, or move it up, to prefer upright engraving.
+            Band unit: labels (1.0 = one rotation is a tie).
     """
 
+    MATERIAL = "material"
+    PLATE_FILL = "plate_fill"
+    COVERAGE = "coverage"
     FILL_AXIS = "fill_axis"
-    MINIMIZE = "minimize"
+    CROSS_AXIS = "cross_axis"
+    INK_BBOX = "ink_bbox"
+    ROTATIONS = "rotations"
 
 
-# Default rotation ranking: the historical fill-order preference, so a job that
-# declares nothing packs exactly as it always did. Shop-level defaults live in
-# `job-config.json` (see JobConfig.rotation_preference).
-DEFAULT_ROTATION_PREFERENCE: RotationPreference = RotationPreference.FILL_AXIS
+# Default ranking: least material, then the most-saturated plate, then the
+# loose-fill bands that let an equally-good upright plan win a near-tie on
+# fill/extent (measured over the shipped job specs: no plate-count or material
+# regression, 22.7 sq ft less envelope and 86 fewer rotations than the
+# historical exact-tie ranking). Shop-level defaults live in `job-config.json`.
+DEFAULT_PACKING_PRIORITY: tuple[PackingTerm, ...] = (
+    PackingTerm.MATERIAL,
+    PackingTerm.PLATE_FILL,
+    PackingTerm.COVERAGE,
+    PackingTerm.FILL_AXIS,
+    PackingTerm.CROSS_AXIS,
+    PackingTerm.INK_BBOX,
+    PackingTerm.ROTATIONS,
+)
 
+# Default per-term slack. `material` is exact -- no plan is accepted for paying
+# more plate. The fill/extent terms are loose enough that 'the 12in-wide upright
+# layout' and 'the 18in-wide rotated layout' tie and fall through to coverage
+# and rotations. See docs/packing_priority_exploration.md.
+DEFAULT_MATERIAL_BAND: float = 0.0
+DEFAULT_PLATE_FILL_BAND: float = 0.25
+DEFAULT_COVERAGE_BAND: float = 0.15
+DEFAULT_FILL_AXIS_BAND: float = 0.15
+DEFAULT_CROSS_AXIS_BAND: float = 0.30
+DEFAULT_INK_BBOX_BAND: float = 0.05
+DEFAULT_ROTATIONS_BAND: float = 1.0
 
-class PlateFill(str, Enum):
-    """Enumeration of how a multi-plate layout is ranked once material ties.
+# The default band of every ranking term, keyed by term (the values above, in
+# vocabulary order). Shop-level overrides live in `job-config.json`.
+DEFAULT_PACKING_BANDS: Dict[PackingTerm, float] = {
+    PackingTerm.MATERIAL: DEFAULT_MATERIAL_BAND,
+    PackingTerm.PLATE_FILL: DEFAULT_PLATE_FILL_BAND,
+    PackingTerm.COVERAGE: DEFAULT_COVERAGE_BAND,
+    PackingTerm.FILL_AXIS: DEFAULT_FILL_AXIS_BAND,
+    PackingTerm.CROSS_AXIS: DEFAULT_CROSS_AXIS_BAND,
+    PackingTerm.INK_BBOX: DEFAULT_INK_BBOX_BAND,
+    PackingTerm.ROTATIONS: DEFAULT_ROTATIONS_BAND,
+}
 
-    Both policies rank total plate material first, so no layout is accepted for
-    spreading labels over more plates. What they disagree about is the tie
-    between layouts that cost the same material:
+PACKING_BAND_FIELDS: tuple[str, ...] = (
+    "material_band",
+    "plate_fill_band",
+    "coverage_band",
+    "fill_axis_band",
+    "cross_axis_band",
+    "ink_bbox_band",
+    "rotations_band",
+)
 
-    Attributes:
-        GLOBAL: Rank the layout as one whole -- least-filled plate lifted
-            (max-min), then total ink bounding box. Fragments less material in
-            total, and will accept a 99 % first plate with a 7-label tail when
-            the tail lets the last plate pack tighter.
-        PLATE_MAJOR: Saturate the first plate, then the next (a banded
-            plate-major fill vector). The leading run of same-size labels fills
-            a sheet completely -- 128 3x1 tags on a 24x16 sheet, 100 % -- so one
-            full sheet is engraved and one short sheet is left, which is what the
-            shop runs. Plate material still leads the ranking, so a saturated
-            first plate never buys an extra sheet.
-    """
+# The vocabulary term each band field tunes, in vocabulary order. Packing reads
+# a policy keyed by term; this is the field <-> term bridge.
+PACKING_BAND_FIELDS_BY_TERM: dict[PackingTerm, str] = {
+    PackingTerm.MATERIAL: "material_band",
+    PackingTerm.PLATE_FILL: "plate_fill_band",
+    PackingTerm.COVERAGE: "coverage_band",
+    PackingTerm.FILL_AXIS: "fill_axis_band",
+    PackingTerm.CROSS_AXIS: "cross_axis_band",
+    PackingTerm.INK_BBOX: "ink_bbox_band",
+    PackingTerm.ROTATIONS: "rotations_band",
+}
 
-    GLOBAL = "global"
-    PLATE_MAJOR = "plate_major"
-
-
-# Default plate ranking: saturate the leading plate. `GLOBAL` reproduces the
-# historical whole-layout ranking; the shop's currency is whole plates, and a
-# layout that fills plate 1 completely engraves one full sheet plus one short
-# one. Shop-level defaults live in `job-config.json` (see
-# JobConfig.plate_fill); pin `global` to reproduce an older plate map.
-DEFAULT_PLATE_FILL: PlateFill = PlateFill.PLATE_MAJOR
+# The tunable packing ranking fields (the ranking order plus the per-term
+# slack), in vocabulary order. Used by the job -> plate cascade and by config
+# plumbing.
+PACKING_CONFIG_FIELDS: tuple[str, ...] = ("packing_priority",) + PACKING_BAND_FIELDS
 
 
 # Default air kept between neighbouring labels on a plate, inches. `0.0` is
@@ -3057,23 +3115,74 @@ class PlateSpec(BaseModel):
             "plate without bin packing and never rotate labels."
         ),
     )
-    rotation_preference: Optional[RotationPreference] = Field(
+    packing_priority: Optional[List[PackingTerm]] = Field(
         default=None,
         description=(
-            "Per-plate rotation-ranking override (None = inherit the job "
-            "value): 'fill_axis' lets the plate's fill order rotate labels, "
-            "'minimize' takes the fewest rotated labels at equal material. "
-            "See the job-level `rotation_preference`."
+            "Per-plate packing-ranking override (None = inherit the job "
+            "value): the ordered list of measures a packing is judged by, most "
+            "important first. See the job-level `packing_priority`. One packing "
+            "pass ranks by exactly one policy, so a pool of plates must agree."
         ),
     )
-    plate_fill: Optional[PlateFill] = Field(
+    material_band: Optional[float] = Field(
         default=None,
+        ge=0.0,
         description=(
-            "Per-plate-group fill-ranking override (None = inherit the job "
-            "value): 'plate_major' saturates the first plate at equal plate "
-            "material, 'global' ranks the whole layout (historical). See the "
-            "job-level `plate_fill`. One packing pass ranks by exactly one "
-            "policy, so a pool of plates must agree."
+            "Per-plate override for the 'material' band: plans within this "
+            "fraction of one plate's area tie on material. See the job-level "
+            "`material_band`."
+        ),
+    )
+    plate_fill_band: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Per-plate override for the 'plate_fill' band: plans whose fill "
+            "extents differ by at most this fraction of the fill axis tie. See "
+            "the job-level `plate_fill_band`."
+        ),
+    )
+    coverage_band: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Per-plate override for the 'coverage' band: plans within this "
+            "fraction of one plate's area tie on coverage. See the job-level "
+            "`coverage_band`."
+        ),
+    )
+    fill_axis_band: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Per-plate override for the 'fill_axis' band (fraction of the fill "
+            "axis). See the job-level `fill_axis_band`."
+        ),
+    )
+    cross_axis_band: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Per-plate override for the 'cross_axis' band (fraction of the cross "
+            "axis). See the job-level `cross_axis_band`."
+        ),
+    )
+    ink_bbox_band: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Per-plate override for the 'ink_bbox' band: plans within this "
+            "fraction of one plate's area tie on ink envelope. See the job-level "
+            "`ink_bbox_band`."
+        ),
+    )
+    rotations_band: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "Per-plate override for the 'rotations' band, counted in labels: "
+            "plans using at most this many more rotations tie. See the job-level "
+            "`rotations_band`."
         ),
     )
     label_spacing: Optional[ExprFloat] = Field(
@@ -3535,34 +3644,85 @@ class JobSpec(LabelAttributes):
             "`allow_rotation: true`)."
         ),
     )
-    rotation_preference: RotationPreference = Field(
-        default=DEFAULT_ROTATION_PREFERENCE,
+    packing_priority: list[PackingTerm] = Field(
+        default_factory=lambda: list(DEFAULT_PACKING_PRIORITY),
         description=(
-            "Ranking preference between packings that fit: 'fill_axis' "
-            "(default) follows the `layout` fill order, so rotation is a tool "
-            "of the fill order (a label stands upright in 'columns' and lies "
-            "along the width in 'rows'); 'minimize' takes the fewest rotated "
-            "labels, so the job engraves upright whenever that costs no extra "
-            "plate material. Both rank used material first, so rotation never "
-            "buys material. Cascades job -> plate -> layout plan, and is inert "
-            "on the simple grid layouts (they never rotate)."
+            "The ordered list of measures a packing is judged by, most "
+            "important first; each term has a `<term>_band` slack so a "
+            "preference only wins ties that are genuinely close. Default: "
+            "['material', 'plate_fill', 'coverage', 'fill_axis', 'cross_axis', "
+            "'ink_bbox', 'rotations'] -- least plate material, then the most "
+            "saturated plate, then loose fill/extent tolerance, then upright. "
+            "The list must be non-empty and free of duplicates; terms left out "
+            "never decide. 'material' first is the safe default: the plate list "
+            "is fixed and paid for, so no layout should be accepted for paying "
+            "more plate. Cascades job -> plate -> layout plan, and the "
+            "'rotations' term is inert on the simple grid layouts (they never "
+            "rotate)."
         ),
     )
-    plate_fill: PlateFill = Field(
-        default=DEFAULT_PLATE_FILL,
+    material_band: ExprFloat = Field(
+        default=DEFAULT_MATERIAL_BAND,
+        ge=0.0,
         description=(
-            "Ranking preference between layouts that cost the same plate "
-            "material: 'plate_major' (default) saturates the first plate, then "
-            "the next, so the leading run of same-size labels fills a sheet "
-            "completely and the job engraves whole sheets; 'global' ranks the "
-            "whole layout at once (lift the least-filled plate, then minimize "
-            "the total ink bounding box) -- the historical behaviour. Both "
-            "rank plate material first, so a saturated first plate never costs "
-            "an extra sheet. Under 'plate_major' the matching flush grid "
-            "('columns' -> 'columns-simple', 'rows' -> 'rows-simple') also "
-            "competes as a layout candidate, which is what turns an exact "
-            "grid-fit run into a 100 % plate. Cascades job -> plate -> layout "
-            "plan."
+            "Slack on the 'material' term, as a fraction of one plate's area: "
+            "two plans whose plate material differs by at most this tie, and "
+            "the next term decides. 0.0 (default) is exact -- a plan never buys "
+            "a preference with extra plate material."
+        ),
+    )
+    plate_fill_band: ExprFloat = Field(
+        default=DEFAULT_PLATE_FILL_BAND,
+        ge=0.0,
+        description=(
+            "Slack on the 'plate_fill' term, as a fraction of the fill axis "
+            "(0.25 default): plates filled to within a quarter of the axis of "
+            "each other tie. 0.0 is exact."
+        ),
+    )
+    coverage_band: ExprFloat = Field(
+        default=DEFAULT_COVERAGE_BAND,
+        ge=0.0,
+        description=(
+            "Slack on the 'coverage' term, as a fraction of one plate's area "
+            "(0.15 default): plans covering within 15 points of one plate's "
+            "area of each other tie. 0.0 is exact."
+        ),
+    )
+    fill_axis_band: ExprFloat = Field(
+        default=DEFAULT_FILL_AXIS_BAND,
+        ge=0.0,
+        description=(
+            "Slack on the 'fill_axis' term, as a fraction of the fill axis "
+            "(0.15 default). 0.0 is exact."
+        ),
+    )
+    cross_axis_band: ExprFloat = Field(
+        default=DEFAULT_CROSS_AXIS_BAND,
+        ge=0.0,
+        description=(
+            "Slack on the 'cross_axis' term, as a fraction of the cross axis "
+            "(0.30 default): a plan up to 30 % wider on the least-filled plate "
+            "still ties, which is what lets an upright plan win a narrow plate "
+            "savings. 0.0 is exact."
+        ),
+    )
+    ink_bbox_band: ExprFloat = Field(
+        default=DEFAULT_INK_BBOX_BAND,
+        ge=0.0,
+        description=(
+            "Slack on the 'ink_bbox' term, as a fraction of one plate's area "
+            "(0.05 default). 0.0 is exact."
+        ),
+    )
+    rotations_band: ExprFloat = Field(
+        default=DEFAULT_ROTATIONS_BAND,
+        ge=0.0,
+        description=(
+            "Slack on the 'rotations' term, counted in labels (1.0 default): a "
+            "plan using one more rotated label still ties, so rotation is a "
+            "cosmetic tiebreak. Raise it (or move 'rotations' up the list) to "
+            "prefer upright engraving. 0.0 is exact."
         ),
     )
     label_spacing: ExprFloat = Field(
@@ -3813,52 +3973,30 @@ class JobSpec(LabelAttributes):
         return self
 
     @model_validator(mode="after")
-    def _apply_job_level_rotation_preference(self) -> JobSpec:
-        """Cascade the job-level rotation preference onto plates that omit it.
+    def _apply_job_level_packing_priority(self) -> JobSpec:
+        """Cascade the job-level packing ranking onto plates that omit it.
 
         Mirrors :meth:`_apply_job_level_materials`: an explicit plate value
         always wins (an explicit `null` counts as unset, see
         :meth:`PlateSpec._drop_null_clearances`); plates that omit
-        `rotation_preference` inherit the job-level value. The job packs one
-        rotation policy per plate, so the packer reads the plate value and
-        never has to look the job value up.
+        `packing_priority` (or any individual band) inherit the job-level
+        value. The job packs one ranking policy per plate, so the packer reads
+        the plate value and never has to look the job value up.
 
         Returns:
             Self for method chaining.
         """
-        if self.plates is None or self.rotation_preference is None:
+        if self.plates is None:
             return self
+        cascaded = PACKING_CONFIG_FIELDS
         updated_plates: list[PlateSpec] = []
         for plate in self.plates:
-            if "rotation_preference" not in plate.model_fields_set:
-                updated_plates.append(
-                    plate.model_copy(update={"rotation_preference": self.rotation_preference})
-                )
-            else:
-                updated_plates.append(plate)
-        self.plates = updated_plates
-        return self
-
-    @model_validator(mode="after")
-    def _apply_job_level_plate_fill(self) -> JobSpec:
-        """Cascade the job-level plate-fill preference onto plates that omit it.
-
-        Mirrors :meth:`_apply_job_level_rotation_preference`: an explicit plate
-        value always wins, plates that omit `plate_fill` inherit the job-level
-        value, so a packing pass reads the plate value and never has to look the
-        job value up.
-
-        Returns:
-            Self for method chaining.
-        """
-        if self.plates is None or self.plate_fill is None:
-            return self
-        updated_plates: list[PlateSpec] = []
-        for plate in self.plates:
-            if "plate_fill" not in plate.model_fields_set:
-                updated_plates.append(plate.model_copy(update={"plate_fill": self.plate_fill}))
-            else:
-                updated_plates.append(plate)
+            updates = {
+                field: getattr(self, field)
+                for field in cascaded
+                if field not in plate.model_fields_set
+            }
+            updated_plates.append(plate.model_copy(update=updates) if updates else plate)
         self.plates = updated_plates
         return self
 
@@ -3866,7 +4004,7 @@ class JobSpec(LabelAttributes):
     def _apply_job_level_label_spacing(self) -> JobSpec:
         """Cascade the job-level inter-label spacing onto plates that omit it.
 
-        Mirrors :meth:`_apply_job_level_plate_fill`: an explicit plate value
+        Mirrors :meth:`_apply_job_level_packing_priority`: an explicit plate value
         always wins, plates that omit `label_spacing` inherit the job-level
         value, so a packing pass reads the plate value and never has to look
         the job value up (one pass packs with exactly one spacing).
@@ -3888,20 +4026,20 @@ class JobSpec(LabelAttributes):
         return self
 
     @model_validator(mode="after")
-    def _warn_fill_axis_preference_with_simple_layout(self) -> JobSpec:
-        """Warn (do not reject) a `rotation_preference` a simple layout ignores.
+    def _warn_rotation_term_with_simple_layout(self) -> JobSpec:
+        """Warn (do not reject) a `packing_priority` a simple layout partly ignores.
 
         The simple grid-fill modes place every label unrotated by definition,
-        so a fill-order rotation preference is inert there -- nothing is asked
-        for that cannot happen, the preference simply has no effect. That is
-        why this case only warns while its sibling
-        :meth:`_reject_rotation_with_simple_layout` rejects: `allow_rotation:
-        true` *contradicts* a simple layout, a preference does not.
+        so a `rotations` term is inert there -- nothing is asked for that cannot
+        happen, the term simply has no effect. That is why this case only warns
+        while its sibling :meth:`_reject_rotation_with_simple_layout` rejects:
+        `allow_rotation: true` *contradicts* a simple layout, a ranking term
+        does not.
 
         Warning instead of rejecting is also what makes a shop-wide default
-        usable. `rotation_preference` is a `job-config.json` default that every
-        job inherits, so rejecting it here failed every `*-simple` job in the
-        shop for a preference its author never declared for that job.
+        usable. `packing_priority` is a `job-config.json` default that every job
+        inherits, so rejecting it here would fail every `*-simple` job in the
+        shop for a ranking its author never declared for that job.
 
         Returns:
             Self for method chaining.
@@ -3911,15 +4049,14 @@ class JobSpec(LabelAttributes):
         if not layouts:
             return self
         if (
-            "rotation_preference" in self.model_fields_set
-            and self.rotation_preference is RotationPreference.FILL_AXIS
+            "packing_priority" in self.model_fields_set
+            and PackingTerm.ROTATIONS in self.packing_priority
         ):
             simple = ", ".join(sorted(mode.value for mode in layouts))
             logger.warning(
                 "layout '%s' never rotates labels (simple grid fill), so the "
-                "'fill_axis' rotation preference is ignored for this job. Set "
-                "`rotation_preference: minimize` for this job, or switch its "
-                "`layout` to a packing mode ('rectpack') that honours it.",
+                "'rotations' term of `packing_priority` never decides anything "
+                "for this job. The other terms still apply.",
                 simple,
             )
         return self

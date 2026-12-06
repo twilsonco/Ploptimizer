@@ -147,7 +147,7 @@ consumption can be tracked run over run.
   content: same content, same key, in any process and on any machine. Nothing in
   the report is random per run.
 - **Same label = same content.** Renaming a job (`name`), asking for more copies
-  (`count`), changing the sheet (`plates`, `plate_fill`, `layout`,
+  (`count`), changing the sheet (`plates`, `packing_priority`, `layout`,
   `label_spacing`, `allow_rotation`, the clearance fields) or the density behind
   the weight estimate re-keys nothing — a copy count adds rows, a plate-size
   edit moves the label on the sheet, and neither is a new label. Editing what the
@@ -201,9 +201,9 @@ label that migrates to another sheet moves it even when its own slot is identica
 (which is exactly what makes `by_plate` non-comparable). Two labels of identical
 size trading places moves it too: their slots are byte-identical and their travel
 has swapped. A plate row's fingerprint covers that plate's slots and deliberately
-NOT its number, size, stock, clearance strips, or the `plate_fill` that draws them:
+NOT its number, size, stock, clearance strips, or the `packing_priority` that ranks them:
 none of those moves a slot, so including them would flag joins that are valid. The
-exclusion is measured, not assumed — changing `plate_fill.material` on a four-plate
+exclusion is measured, not assumed — changing `packing_priority` on a four-plate
 job moves **none** of its 31 fingerprints, while a sheet 1 inch wider moves all 27
 slot rows. Re-running an unchanged job always reproduces both values.
 
@@ -263,7 +263,7 @@ roll-up as `time.by_spec`, in inches. The job totals carry the same split as
 `distance.total.rapid_intra` / `.rapid_tour` / `.travel_normalized_in`, and
 `summary.txt` prints the job's normalized travel on its own line. Measured on a
 23-design production job: every design row is **identical** under a plate-size,
-`label_spacing`, `margin`, `allow_rotation`, stock and `plate_fill` change, while
+`label_spacing`, `margin`, `allow_rotation`, stock and `packing_priority` change, while
 the raw `rapid` of the same rows moves 2.3–4.3 in; only a real design change (a
 `count` edit) moves `own_cutting`. On a job whose copies are packed touching, the
 same fields move `own_cutting` because the emitted art changes — see the caveat
@@ -278,7 +278,7 @@ relief label's pocket-routing. `distance.by_label` is per **placed copy**, so th
 per-copy comparison a shop can run is
 `python -m scripts.usage_relayout_harness --spec <job.yaml>`: it runs the job
 under the layout mutations a shop actually makes (plate size, spacing, margin,
-rotation, stock, `plate_fill`, `count`) and prints which rows drifted.
+rotation, stock, `packing_priority`, `count`) and prints which rows drifted.
 
 ## The tour a design would cost on its own: `tour_model_in`
 
@@ -304,7 +304,7 @@ neighbour moved.** Measured over the re-layout harness's shipped cases on
 `tests_deps/expr_twin_decimal_spec.yaml`, every case that moved a copy's model also
 moved that copy's `own_cutting` and/or `rapid_intra` — the art moved first, and the
 model moved second, on the same row. This fixture's copies are packed touching, so
-spacing, margin, plate size and `plate_fill` all rewrite the art at the sweep and
+spacing, margin, plate size and `packing_priority` all rewrite the art at the sweep and
 merge pass; the stock case rewrites it too, because a different material engraves a
 different cutter set (one copy's own cutting: 17.1140 → 13.6140 in), and the model follows the
 art down in every one of them. At `label_spacing: 0.25 → 0.5` the design row moves

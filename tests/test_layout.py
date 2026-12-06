@@ -403,13 +403,15 @@ class TestRotationEnabled:
 
 
 class TestFillOrderRotation:
-    """Rotation follows the fill order: at equal material, the fill axis wins.
+    """Rotation follows the fill order -- by a margin, not by a hair.
 
     ``columns`` fills each plate top-to-bottom, so it prefers the orientation
     that spends the most plate height (and the least plate width); ``rows``
-    fills left-to-right, so it prefers the most plate width. The footprint
-    stays the primary metric, so this never costs material (see
-    :meth:`test_material_economy_beats_the_fill_axis`).
+    fills left-to-right, so it prefers the most plate width. The margin is the
+    term's band: an orientation that fills the axis better by less than one band
+    is "equally full", and the ranking's rotation term below keeps the label
+    upright. The footprint stays the primary metric, so this never costs material
+    (see :meth:`test_material_economy_beats_the_fill_axis`).
     """
 
     def test_columns_stand_labels_upright(self) -> None:
@@ -493,20 +495,45 @@ class TestFillOrderRotation:
         assert all(not pl.rotated for pl in tall)
         assert math.isclose(max(pl.y + pl.height for pl in tall), 8.4, abs_tol=0.01)
 
-    def test_lone_label_follows_the_fill_axis(self) -> None:
-        """A single label is oriented by the fill order too (uniform rule).
+    @pytest.mark.parametrize(
+        ("width", "height", "layout", "turns"),
+        [
+            (6.0, 4.0, LayoutMode.COLUMNS, False),
+            (6.0, 4.0, LayoutMode.ROWS, False),
+            (2.0, 10.0, LayoutMode.ROWS, True),
+            (2.0, 16.0, LayoutMode.ROWS, True),
+        ],
+    )
+    def test_lone_label_turns_only_for_a_fill_gain_over_one_band(
+        self,
+        width: float,
+        height: float,
+        layout: LayoutMode,
+        turns: bool,
+    ) -> None:
+        """A lone label turns when the fill axis gains more than one band.
 
-        One 6x4 label on a 24x16 sheet costs the same material either way, so
-        the layout's fill axis decides: upright in a column job, lying down in
-        a row job.
+        One label costs the same plate material either way, so orientation
+        competes on the fill axis -- and the ranking competes on it in bands, the
+        shop's definition of "equally full". Measured on a 24x16 sheet:
+
+        * 6x4 in a column job -- turning LOSES the fill axis (4" of 16" instead
+          of 6"), so the label stays upright.
+        * 6x4 in a row job -- turning gains 0.083 of the axis, inside the default
+          ``fill_axis_band`` of 0.15: both packings are "equally full", and the
+          rotation term below keeps the label upright. This is the whole point of
+          the setting: the old exact comparison rotated for fractions of an inch.
+        * 2x10 in a row job -- turning gains 0.333 of the axis, over two bands:
+          a real gain, and it buys the rotation.
         """
         plates = [PlateSpec(id="p", width=24.0, height=16.0)]
-        columns = generate_layout(
-            [_make_label(width=6.0, height=4.0)], plates, layout=LayoutMode.COLUMNS
+        plates_out = generate_layout(
+            [_make_label(width=width, height=height)],
+            plates,
+            layout=layout,
+            allow_rotation=True,
         )
-        assert columns[0].labels[0].rotated is True
-        rows = generate_layout([_make_label(width=6.0, height=4.0)], plates, layout=LayoutMode.ROWS)
-        assert rows[0].labels[0].rotated is False
+        assert plates_out[0].labels[0].rotated is turns
 
 
 class TestRotationDemoExample:

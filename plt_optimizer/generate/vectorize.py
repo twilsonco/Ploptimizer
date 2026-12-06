@@ -55,8 +55,11 @@ from plt_optimizer.generate.label_renderer import (
 )
 from plt_optimizer.generate.output_dirs import reset_pdf_dir, reset_plt_dir
 from plt_optimizer.generate.packing.layout import (
+    DEFAULT_PACKING_POLICY,
     PackedPlate,
+    PackingPolicy,
     placement_content_shift,
+    policy_from_spec,
 )
 from plt_optimizer.generate.plate_optimizer import (
     PlateOptimization,
@@ -90,9 +93,7 @@ from plt_optimizer.generate.schema import (
     TEXT_COLOR_ABBREVIATIONS,
     BordersHolesOutput,
     LayoutMode,
-    PlateFill,
     PlateSpec,
-    RotationPreference,
     TextColor,
     material_key,
 )
@@ -1765,8 +1766,7 @@ def export_per_cutter_plts(
     layout: LayoutMode = DEFAULT_LAYOUT_MODE,
     default_plate_size: Optional[tuple[float, float]] = None,
     default_plate_clearance: Optional[tuple[float, float]] = None,
-    rotation_preference: Optional[RotationPreference] = None,
-    plate_fill: Optional[PlateFill] = None,
+    policy: Optional[PackingPolicy] = None,
     label_spacing: Optional[float] = None,
     job_spec: Optional[JobSpec] = None,
     job_config: Optional[JobConfig] = None,
@@ -1879,18 +1879,11 @@ def export_per_cutter_plts(
             applied to every auto-allocated unbounded bin (from
             ``job-config.json`` ``left_clearance`` / ``top_clearance``).
             Ignored when plates are given (their own clearances apply).
-        rotation_preference: Ranking preference between packings that fit --
-            the ``layout`` fill order, or the fewest rotated labels (see
-            :func:`plt_optimizer.generate.packing.layout._fill_rank_key`).
-            ``None`` (the default) reads
-            :attr:`JobSpec.rotation_preference` from ``job_spec``, falling
-            back to the historical ``fill_axis`` when no spec is given.
-        plate_fill: Which layout wins between packings of equal material -- the
-            plate-major (greedy) fill vector, or the historical whole-layout
-            ranking (see
-            :func:`plt_optimizer.generate.packing.layout._plate_fill_rank_key`).
-            ``None`` (the default) reads :attr:`JobSpec.plate_fill` from
-            ``job_spec``, falling back to the default when no spec is given.
+        policy: Ranking policy (term order + per-term slack) for the layout pass.
+            ``None`` (the default) reads it from :attr:`job_spec`'s
+            ``packing_priority`` and ``<term>_band`` fields -- see
+            :func:`plt_optimizer.generate.packing.layout.policy_from_spec` and
+            :attr:`~plt_optimizer.generate.schema.JobSpec.packing_priority`.
         label_spacing: Air kept between neighbouring labels on a plate, inches
             (see :attr:`JobSpec.label_spacing`). ``None`` (the default) reads
             :attr:`JobSpec.label_spacing` from ``job_spec`` -- which already
@@ -2132,17 +2125,11 @@ def export_per_cutter_plts(
             layout=layout,
             default_plate_size=default_plate_size,
             default_plate_clearance=default_plate_clearance,
-            rotation_preference=(
-                rotation_preference
-                if rotation_preference is not None
-                else (job_spec.rotation_preference if job_spec is not None else None)
-                or RotationPreference.FILL_AXIS
-            ),
-            plate_fill=(
-                plate_fill
-                if plate_fill is not None
-                else (job_spec.plate_fill if job_spec is not None else None)
-                or PlateFill.PLATE_MAJOR
+            policy=(
+                policy
+                if policy is not None
+                else (policy_from_spec(job_spec) if job_spec is not None else None)
+                or DEFAULT_PACKING_POLICY
             ),
             label_spacing=(
                 label_spacing

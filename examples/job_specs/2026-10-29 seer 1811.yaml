@@ -2,6 +2,10 @@ job:
   name: seer 1811
   material: kw
   font: helv1
+  # Both plans fill the sheet, so prefer labels engraved upright: the ranking the
+  # old ``rotation_preference: minimize`` asked for, in the vocabulary that
+  # replaced it (rotations ranked second, above the fill extents).
+  packing_priority: [material, rotations, plate_fill, coverage, fill_axis, cross_axis, ink_bbox]
 
   labels:
     - id: "1x3"

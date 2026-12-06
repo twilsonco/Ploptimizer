@@ -568,7 +568,7 @@ class TestHarnessCases:
         """
         label_box = {"width": 6.0, "height": 4.0, "labels": [{"content": "x"}]}
         assert resolve_knobs(label_box, (("plates.0.width", 14.0),)) == {}
-        assert resolve_knobs(label_box, (("plate_fill.strategy", "grid"),)) == {}
+        assert resolve_knobs(label_box, (("plates.0.packing_priority", ["material"]),)) == {}
 
     def test_a_knob_binds_inside_a_block_the_spec_declares(self) -> None:
         """``label_spacing`` on an existing plate is a real knob, defaulted."""
@@ -577,9 +577,9 @@ class TestHarnessCases:
 
     def test_a_removed_knob_is_deleted_not_nulled(self) -> None:
         """A case that drops a field writes a spec the schema accepts."""
-        base = {"name": "job", "plate_fill": {"strategy": "grid"}}
-        assert mutate(base, {"plate_fill.strategy": None}) == {"name": "job"}
-        assert base == {"name": "job", "plate_fill": {"strategy": "grid"}}
+        base = {"name": "job", "packing_priority": ["material"]}
+        assert mutate(base, {"packing_priority": None}) == {"name": "job"}
+        assert base == {"name": "job", "packing_priority": ["material"]}
 
     def test_the_summary_separates_the_invariant_from_the_tour_number(self) -> None:
         """The rig prints both numbers, so a move reads as layout or consumption.
@@ -668,7 +668,7 @@ class TestShippedBaselineCarriesTheTourModel:
         nothing else, so a layout edit that leaves the copy's art alone cannot move
         it. The cases where the model DOES move are the cases where the sweep and
         merge pass rewrote the art (this fixture's copies are packed touching, so
-        spacing, margin, plate size and `plate_fill` all rewrite it) - and each of
+        spacing, margin, plate size and `packing_priority` all rewrite it) - and each of
         those moves `own_cutting` or `rapid_intra` on the same row, which is the
         art moving. A model that moved on a row whose art sat still would be an
         apportionment wearing a measurement's clothes.

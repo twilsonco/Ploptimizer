@@ -116,6 +116,7 @@ _CONFIG_THEME_ORDER = (
     "compression-and-cutter-downsize",
     "holes-and-collision",
     "plates-layout-and-packing",
+    "packing-priority-tuning",
     "tool-options",
     "running-and-troubleshooting",
 )
@@ -139,6 +140,7 @@ _CONFIG_GROUP_TITLES = {
     "holes-and-collision": "Holes and Collision",
     "imported-toolpaths": "Imported Toolpaths",
     "plates-layout-and-packing": "Plates, Layout and Packing",
+    "packing-priority-tuning": "Packing Priority Tuning",
     "tool-options": "Tool Options",
     "running-and-troubleshooting": "Running and Troubleshooting",
 }
@@ -282,8 +284,6 @@ _CONFIG_GROUP_FIELDS: dict[str, tuple[str, ...]] = {
     ),
     "plates-layout-and-packing": (
         "allow_rotation",
-        "rotation_preference",
-        "plate_fill",
         "label_spacing",
         "borders_holes_output",
         "text_chunk_mode",
@@ -293,6 +293,16 @@ _CONFIG_GROUP_FIELDS: dict[str, tuple[str, ...]] = {
         "left_clearance",
         "top_clearance",
         "material_weight_per_square_inch",
+    ),
+    "packing-priority-tuning": (
+        "packing_priority",
+        "material_band",
+        "plate_fill_band",
+        "coverage_band",
+        "fill_axis_band",
+        "cross_axis_band",
+        "ink_bbox_band",
+        "rotations_band",
     ),
     "tool-options": ("tool_options", "rapid_velocity"),
 }
@@ -939,17 +949,25 @@ def _enum_value_descriptions(node: dict[str, Any]) -> dict[str, str]:
     block = description.split("Attributes:", 1)[1]
     result: dict[str, str] = {}
     current: Optional[str] = None
+    # Member names are matched against enum VALUES, and the two conventions
+    # differ: `TOP_LEFT` is spelled `top-left` by some enums and `top_left` by
+    # others (the packing terms). Register both spellings so neither renders as
+    # a blank table row.
+    aliases: list[str] = []
     for line in block.splitlines():
         match = re.match(r"^    (\w+): (.+)$", line)
         if match:
             # Local `key`: `current` is declared Optional[str] for the
             # continuation branch below, and a loop-carried Optional is not a
             # dict key as far as the type checker is concerned.
-            key = match.group(1).lower().replace("_", "-")
-            current = key
-            result[key] = match.group(2)
+            base = match.group(1).lower()
+            aliases = [base, base.replace("_", "-")]
+            current = base
+            for alias in aliases:
+                result[alias] = match.group(2)
         elif current and re.match(r"^        \S", line):
-            result[current] += " " + line.strip()
+            for alias in aliases:
+                result[alias] += " " + line.strip()
     return result
 
 

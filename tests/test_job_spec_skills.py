@@ -149,17 +149,60 @@ def _frontmatter(skill_md: Path) -> Dict[str, Any]:
     return data
 
 
+def _schema_enum_values(*schemas: Dict[str, Any]) -> Set[str]:
+    """Collect every string enum value a JSON schema declares.
+
+    Prose names ranking terms and layout modes by their YAML spelling
+    (`plate_fill`, `fill_axis`, `ink_bbox`), which are enum VALUES rather than
+    field names — the audit needs to accept them the same way it accepts field
+    names. Single-word values never reach the audit (its token pattern requires
+    an underscore), so this only ever widens it to real identifiers.
+
+    Args:
+        *schemas: Parsed JSON schemas (job spec, job config, jobset).
+
+    Returns:
+        The set of enum values, skipping color literals.
+    """
+
+    def walk(node: Any) -> Set[str]:
+        found: Set[str] = set()
+        if isinstance(node, dict):
+            enum = node.get("enum")
+            if isinstance(enum, list):
+                found |= {
+                    item for item in enum if isinstance(item, str) and not item.startswith("#")
+                }
+            for value in node.values():
+                found |= walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                found |= walk(value)
+        return found
+
+    values: Set[str] = set()
+    for schema in schemas:
+        values |= walk(schema)
+    return values
+
+
 def _allowed_tokens() -> Set[str]:
     """Build the set of snake_case identifiers prose may name.
 
     Returns:
-        Schema fields + job-config keys + tool-option names + allowlist.
+        Schema fields + schema enum values + job-config keys + tool-option
+        names + allowlist.
     """
     allowed = set(gen.all_field_names(_schema()))
     config = json.loads(
         (REFERENCE_SKILL_REFERENCES / "job_config.schema.json").read_text(encoding="utf-8")
     )
     allowed |= set(config.get("properties", {}))
+    allowed |= _schema_enum_values(
+        _schema(),
+        config,
+        json.loads((REFERENCE_SKILL_REFERENCES / "jobset.schema.json").read_text(encoding="utf-8")),
+    )
     allowed |= set(gen._ai._load_tool_options())
     allowed |= _EXTRA_ALLOWED
     return allowed

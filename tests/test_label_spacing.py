@@ -13,7 +13,7 @@ sizes.
 The suite covers, in order: the geometry contract on both engines, the
 spacing monotonicity a shop expects, the round-shape gates (schema + packing
 API), the job -> plate cascade, cross-engine parity (a ``layout`` /
-``plate_fill`` change never loses the spacing), and the mixed-pool rule a
+``packing_priority`` change never loses the spacing), and the mixed-pool rule a
 jobset's shared sheets rely on.
 """
 
@@ -43,9 +43,10 @@ from plt_optimizer.generate.packing.simple_grid import pack_simple_grid
 from plt_optimizer.generate.resolution import ResolvedLabel, ResolvedTextLine
 from plt_optimizer.generate.schema import (
     DEFAULT_LABEL_SPACING,
+    DEFAULT_PACKING_PRIORITY,
+    PACKING_BAND_FIELDS,
     JobSpec,
     LayoutMode,
-    PlateFill,
     PlateSpec,
 )
 
@@ -101,7 +102,6 @@ def _pack(
     layout: LayoutMode = LayoutMode.ROWS,
     allow_rotation: bool = False,
     label_spacing: float = 0.0,
-    plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
 ) -> list[PackedPlate]:
     """Pack with the plain (nominal) engine and return the plates."""
     return generate_layout(
@@ -109,7 +109,6 @@ def _pack(
         list(plates) or None,
         allow_rotation=allow_rotation,
         layout=layout,
-        plate_fill=plate_fill,
         label_spacing=label_spacing,
     )
 
@@ -442,7 +441,7 @@ class TestSimpleGridGeometry:
 
 
 class TestCrossEngineParity:
-    """A ``layout`` / ``plate_fill`` change never loses the spacing."""
+    """A ``layout`` / ``packing_priority`` change never loses the spacing."""
 
     @pytest.mark.parametrize(
         ("bin_layout", "simple_layout"),
@@ -468,13 +467,11 @@ class TestCrossEngineParity:
         assert _min_pair_gap(packer[0]) == pytest.approx(1.0)
         assert _min_pair_gap(grid[0]) == pytest.approx(1.0)
 
-    @pytest.mark.parametrize("plate_fill", list(PlateFill))
-    def test_plate_fill_modes_keep_the_spacing(self, plate_fill: PlateFill) -> None:
+    def test_ranking_modes_keep_the_spacing(self) -> None:
         """Every ranking mode honours the spacing (no engine special-cases it)."""
         plates = _pack(
             [_make_label("a", 2.0, 2.0, count=4)],
             [_plate("p0"), _plate("p1")],
-            plate_fill=plate_fill,
             label_spacing=1.0,
         )
         assert _placed_count(plates) == 4
@@ -490,7 +487,6 @@ class TestCrossEngineParity:
         plates = _pack(
             [_make_label("a", 3.0, 1.0, count=12)],
             [_plate(f"p{i}") for i in range(4)],
-            plate_fill=PlateFill.PLATE_MAJOR,
             label_spacing=1.0,
         )
         assert _placed_count(plates) == 12
@@ -759,15 +755,12 @@ class TestJobsetPoolGate:
     def _context(display_name: str, label_spacing: float) -> Any:
         from types import SimpleNamespace
 
-        from plt_optimizer.generate.schema import PlateFill, RotationPreference
-
         return SimpleNamespace(
             record=SimpleNamespace(display_name=display_name),
             spec=SimpleNamespace(
-                rotation_preference=RotationPreference.FILL_AXIS,
-                plate_fill=PlateFill.PLATE_MAJOR,
+                packing_priority=list(DEFAULT_PACKING_PRIORITY),
+                **dict.fromkeys(PACKING_BAND_FIELDS, 0.0),
                 label_spacing=label_spacing,
-                plates=None,
             ),
             allow_rotation=True,
             default_plate_clearance=None,

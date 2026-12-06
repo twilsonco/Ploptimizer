@@ -33,6 +33,7 @@ from typing import (
     Any,
     Callable,
     Iterator,
+    List,
     Mapping,
     Optional,
     Protocol,
@@ -52,11 +53,13 @@ from plt_optimizer.generate.packing.ellipse_packer import ScrapDirection as Scra
 from plt_optimizer.generate.resolution import ResolvedLabel
 from plt_optimizer.generate.schema import (
     DEFAULT_LAYOUT_MODE,
+    DEFAULT_PACKING_BANDS,
+    DEFAULT_PACKING_PRIORITY,
+    PACKING_BAND_FIELDS_BY_TERM,
     LabelShape,
     LayoutMode,
-    PlateFill,
+    PackingTerm,
     PlateSpec,
-    RotationPreference,
     is_simple_layout,
     material_key,
 )
@@ -70,6 +73,205 @@ from plt_optimizer.generate.tool_options import (
 )
 
 logger = logging.getLogger(__name__)
+
+# --------------------------------------------------------------- ranking policy
+
+
+@dataclass(frozen=True)
+class PackingPolicy:
+    """The ranking policy one packing pass uses: term order plus per-term slack.
+
+    Built from the job/plate ``packing_priority`` and ``<term>_band`` fields (the
+    schema cascades them onto every plate, so one pass has exactly one policy --
+    see :func:`_group_packing_policy`). Frozen and hashable: a pool of plates
+    compares policies by equality to prove one pass has one policy, so the slack
+    is carried as a sorted tuple of pairs (a mapping is unhashable).
+
+    Attributes:
+        priority: The measures to rank plans by, most important first. A term
+            left out of the list never decides anything.
+        bands: Per-term slack as ``(term, band)`` pairs. Plans whose difference on
+            a term fits inside one band tie and the decision falls through to the
+            next term; ``0.0`` compares exactly (at float resolution, not zero).
+    """
+
+    priority: Tuple[PackingTerm, ...] = DEFAULT_PACKING_PRIORITY
+    bands: Tuple[Tuple[PackingTerm, float], ...] = tuple(
+        sorted((term, float(band)) for term, band in DEFAULT_PACKING_BANDS.items())
+    )
+
+    def band_of(self, term: PackingTerm) -> float:
+        """The slack this policy allows on ``term`` (0.0 when it declares none)."""
+        for named, band in self.bands:
+            if named is term:
+                return band
+        return 0.0
+
+    @property
+    def saturates(self) -> bool:
+        """Whether plans are ranked by the per-plate fill vector (whole sheets).
+
+        True when ``plate_fill`` is in the priority list: saturating plate 1 is
+        then a ranking goal, and the matching flush grid competes as a plan.
+        """
+        return PackingTerm.PLATE_FILL in self.priority
+
+
+# Resolution floors of the band quantizer: the granularity a band of 0.0 compares
+# at. Square-inch terms match the historical ``round(x, 4)``, ratio terms the
+# historical ``round(x, 6)``, rotations are whole labels.
+_AREA_RESOLUTION: float = 1e-4
+_RATIO_RESOLUTION: float = 1e-6
+
+#: The plan the current ranking scope bands its terms against -- the first plan
+#: measured for the group (see :func:`_plan_rank_key`).
+_PLAN_REFERENCE: Optional[_PlanMetrics] = None
+
+
+def reset_plan_reference() -> None:
+    """Start a new ranking scope: the next plan measured becomes the anchor.
+
+    Call at the top of each group's candidate sweep so every plan of a group is
+    banded against the same plan and plans of different groups never anchor each
+    other (packing is single-threaded and one group's sweep never interleaves
+    with another's).
+    """
+    global _PLAN_REFERENCE  # noqa: PLW0603 - scope anchor, reset per group.
+    _PLAN_REFERENCE = None
+
+
+def _band_reference(metrics: _PlanMetrics) -> _PlanMetrics:
+    """The plan ``metrics`` bands against, adopting it when the scope is empty."""
+    global _PLAN_REFERENCE  # noqa: PLW0603 - the scope's first plan becomes the anchor.
+    if _PLAN_REFERENCE is None:
+        _PLAN_REFERENCE = metrics
+    return _PLAN_REFERENCE
+
+
+def _truncate(ratio: float) -> float:
+    """Round toward zero, so a difference below one band lands in band ``0.0``."""
+    return math.floor(ratio) if ratio >= 0.0 else math.ceil(ratio)
+
+
+#: One policy built from the schema defaults, used as the argument default so
+#: callers can omit it (the dataclass is frozen, so sharing it is safe).
+DEFAULT_PACKING_POLICY = PackingPolicy()
+
+
+def _term_reading(
+    term: PackingTerm, metrics: _PlanMetrics, plate_area: float
+) -> Optional[Tuple[float, float, float, bool]]:
+    """Read one ranking term off a plan, ready for band quantization.
+
+    A ratio term's band is already a fraction of that axis, so its scale is 1: a
+    band of 0.1 absorbs a tenth of the fill axis whatever the plate size (the
+    plate's own extents ride on the metrics for reports, not for scaling).
+
+    Args:
+        term: The vocabulary term to read.
+        metrics: The plan's measured metrics.
+        plate_area: One plate's area -- the scale of the area terms.
+
+    Returns:
+        ``(value, band_scale, resolution, want_long)``, where ``value`` is
+        oriented so smaller is better (a span term the shop wants LONGER arrives
+        negated), ``band_scale`` is what one band of this term is worth in the
+        value's own units (one plate's area for an area term, one unit for a ratio
+        term, one label for the rotation count), ``resolution`` is the floor an
+        exact comparison uses, and ``want_long`` records which way the shop reads
+        the term, for reports. ``None`` when the plan cannot measure the term at
+        all.
+    """
+    if term is PackingTerm.MATERIAL:
+        return metrics.sheet_area, plate_area, _AREA_RESOLUTION, False
+    if term is PackingTerm.PLATE_FILL:
+        if not metrics.fill_ratios:
+            return None
+        return -min(metrics.fill_ratios), 1.0, _RATIO_RESOLUTION, True
+    if term is PackingTerm.COVERAGE:
+        if not metrics.area_fills:
+            return None
+        return -min(metrics.area_fills), 1.0, _RATIO_RESOLUTION, True
+    if term is PackingTerm.FILL_AXIS:
+        return -metrics.fill_axis, 1.0, _RATIO_RESOLUTION, True
+    if term is PackingTerm.CROSS_AXIS:
+        return metrics.cross_axis, 1.0, _RATIO_RESOLUTION, False
+    if term is PackingTerm.INK_BBOX:
+        return metrics.bbox_area, plate_area, _AREA_RESOLUTION, False
+    return float(metrics.rotations), 1.0, 1.0, False
+
+
+def _plan_rank_key(
+    metrics: _PlanMetrics,
+    policy: PackingPolicy = DEFAULT_PACKING_POLICY,
+    reference: Optional[_PlanMetrics] = None,
+) -> Tuple[Any, ...]:
+    """Build the ranking key of a complete layout plan under ``policy``.
+
+    The priority list decides in order and each term is quantized to its own
+    band: two plans whose difference on a term fits inside one band tie, and the
+    next term decides. That is what makes a preference cheap. Under an exact
+    comparison a plan that squeezes a few extra tenths out of the fill axis
+    outranks one that is inches shorter across the plate -- six 3x1 labels on a
+    24x16 sheet, a rotated plan filling the width to 24.00" beat a flush two-row
+    plan at 23.20" and paid 4" of plate height plus six rotations for the 3.3 %.
+    With the default bands both plans are "full", so the cross-axis extent, the
+    ink box and the rotation count decide -- and a plan a real label row short is
+    still separated, because a row is wider than a band.
+
+    A band is measured from ``reference``, the group's reference plan: a
+    difference of less than one band lands in band ``0.0`` for both plans.
+    Quantizing each plan on its own against an absolute grid would not do that --
+    on a real job's plate 2 a 0.136 coverage difference landed in bands 2 and 3,
+    so nothing below the term ever got to speak. Measuring from one anchor keeps
+    the mapping monotone, so a band can only absorb a shipped difference, never
+    invert one. With no reference the terms fall back to the absolute grid.
+
+    Behind the banded prefix sits an exact tail (the plate fill vector, the plate
+    coverage vector, the two axis ratios, the ink box), so a plan that ties on
+    every declared term is still ordered deterministically and identically-ranked
+    layouts keep producing byte-identical output.
+
+    Args:
+        metrics: The plan's measured metrics.
+        policy: Term order and per-term slack to rank by.
+        reference: Plan the bands are measured from -- the group's first plan, from
+            :func:`_band_reference`. ``None`` compares on an absolute grid.
+
+    Returns:
+        The lexicographically comparable ranking tuple (smaller is better).
+    """
+    plates = len(metrics.fill_ratios)
+    plate_area = metrics.sheet_area / plates if plates else 0.0
+    prefix: List[int] = []
+    for term in policy.priority:
+        reading = _term_reading(term, metrics, plate_area)
+        if reading is None:
+            continue
+        value, band_scale, resolution, want_long = reading
+        step = band_scale * policy.band_of(term)
+        if step <= 0.0:
+            # No band: compare exactly, at the term's resolution floor.
+            prefix.append(int(value / resolution) if value >= 0 else -int(-value / resolution))
+            continue
+        anchor = 0.0
+        if reference is not None:
+            ref_reading = _term_reading(term, reference, plate_area)
+            if ref_reading is not None:
+                anchor = ref_reading[0]
+        # ``value`` is already oriented so smaller is better (a span term the
+        # shop wants longer arrives negated), so the banded step count away from
+        # the anchor is monotone in badness for every term.
+        prefix.append(int(_truncate((value - anchor) / step)))
+    tail = (
+        tuple(-round(fill, 6) for fill in metrics.fill_ratios),
+        tuple(-round(area, 6) for area in metrics.area_fills),
+        -round(metrics.fill_axis, 6),
+        round(metrics.cross_axis, 6),
+        round(metrics.bbox_area, 4),
+    )
+    return (tuple(prefix), tail)
+
 
 # ---------------------------------------------------------------------------
 # Default plate dimensions for unbounded mode
@@ -179,7 +381,7 @@ class LayoutFitError(Exception):
 # with the smallest total plate footprint so packing quality never regresses.
 #
 # The list is deliberately wide. Every candidate is ranked by the same key
-# (:func:`_fill_rank_key`), so adding a candidate can only ever produce a layout
+# (:func:`_plan_rank_key`), so adding a candidate can only ever produce a layout
 # that ranks equal or better -- the cost is time, never quality. The layouts a
 # narrow list cannot reach are exactly the ones that need no label rotation: on
 # the shop specs the widened pool takes 107-133 rotated labels down to 0-2 at
@@ -815,8 +1017,7 @@ def _pack_best(
     bin_specs: list[tuple[float, float, str]],
     allow_rotation: bool = True,
     layout: LayoutMode = LayoutMode.ROWS,
-    rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-    plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    policy: PackingPolicy = DEFAULT_PACKING_POLICY,
     label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> _Packer:
     """Run several packing heuristics and return the packer with the best fit.
@@ -866,28 +1067,6 @@ def _pack_best(
             ``vectorize.assemble_plt_from_rendered_labels``).
         layout: Preferential fill order (see above). Defaults to the
             historical row-major frame.
-        rotation_preference: Ranking preference among layouts that fit --
-            the fill order of ``layout``, or the fewest rotated labels (see
-            :func:`_fill_rank_key` and
-            :attr:`plt_optimizer.generate.schema.JobSpec.rotation_preference`).
-            The default reproduces the historical ranking exactly.
-        plate_fill: Which layout wins among plans of equal material -- the
-            plate-major (greedy) fill vector, or the historical whole-layout
-            ranking (see :func:`_plate_fill_rank_key` and
-            :attr:`plt_optimizer.generate.schema.JobSpec.plate_fill`).
-            ``PlateFill.GLOBAL`` reproduces the historical ranking exactly, and
-            is the only mode that skips the per-candidate plan measurement.
-        label_spacing: Air kept between neighbouring labels, inches
-            (see :attr:`plt_optimizer.generate.schema.JobSpec.label_spacing`).
-            The pack runs in an INFLATED frame: every rectangle is offered
-            ``label_spacing`` wider/taller and every bin is grown by S/2 (the air
-            at the plate's outer edge), so the air a label needs becomes real
-            free space a guillotine packer cannot slide through. Neighbour gaps
-            come out exactly S; plate-edge gaps come out S/2, and ink stays
-            inside the declared plate.
-            Every geometry ranking metric measures the inflated plan, so
-            "cheaper material" means the material the job really consumes.
-            0.0 (the default) is the identity: bit-identical packing.
 
     Returns:
         The best-performing configured ``rectpack.Packer`` that successfully
@@ -922,6 +1101,7 @@ def _pack_best(
     best_packer: Optional[_Packer] = None
     best_packed: int = -1
     best_key: Optional[Tuple[Any, ...]] = None
+    reset_plan_reference()
 
     for pack_algo, sort_algo in configs:
         for rotation in orientations:
@@ -948,31 +1128,15 @@ def _pack_best(
             packer.pack()
 
             total_packed = sum(len(b) for b in packer)
-            footprint = _plate_footprint(packer, pad)
-            rotations = _count_rotated(packer, pad)
-            height_fill, width_fill = _fill_axis_extents(packer, transpose)
-            # ``columns`` fills each plate top-to-bottom, so its fill axis is the
-            # plate height; ``rows`` fills left-to-right, so it is the plate
-            # width. (The simple-grid modes never reach this function.)
-            if transpose:
-                fill_axis, cross_axis = height_fill, width_fill
-            else:
-                fill_axis, cross_axis = width_fill, height_fill
 
-            # Rank: full fits first; among equals, ``plate_fill`` decides which
-            # plan wins (plate-major fill, or the historical whole-layout
-            # footprint/fill ranking). Partials rank by packed count only (ties
-            # keep the incumbent); they only matter for error reporting.
+            # Rank: full fits first; among equals the policy's ranking decides
+            # which plan wins. Partials rank by packed count only (ties keep the
+            # incumbent); they only matter for error reporting.
             full_fit = total_packed == len(rectangles_with_rid)
             best_full = best_packer is not None and best_packed == len(rectangles_with_rid)
-            candidate_key: Tuple[Any, ...] = (
-                _plate_fill_rank_key(
-                    _plan_metrics_from_packer(packer, transpose, pad), rotation_preference
-                )
-                if plate_fill is PlateFill.PLATE_MAJOR
-                else _fill_rank_key(
-                    footprint, fill_axis, cross_axis, rotations, rotation_preference
-                )
+            candidate_metrics = _plan_metrics_from_packer(packer, transpose, pad)
+            candidate_key: Tuple[Any, ...] = _plan_rank_key(
+                candidate_metrics, policy, _band_reference(candidate_metrics)
             )
             if best_packer is None:
                 take = True
@@ -1004,8 +1168,7 @@ def _rectpack_plates(
     materials: Optional[Mapping[str, Optional[str]]],
     tool_options: Optional[ToolOptionBlock] = None,
     tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
-    rotation_preference: RotationPreference,
-    plate_fill: PlateFill,
+    policy: PackingPolicy,
     label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> list[PackedPlate]:
     """Pack rectangles with the ``rectpack`` ensemble and extract plates.
@@ -1025,10 +1188,6 @@ def _rectpack_plates(
         tool_options: Tool-option block stamped onto every produced plate.
         tool_options_map: Optional bin-id to plate block mapping (falls back to
             ``tool_options``).
-        rotation_preference: Ranking preference for rotation counts.
-        plate_fill: Ranking policy for plate saturation.
-        label_spacing: Air between neighbouring labels, inches (forwarded to
-            the pack and the extraction that maps it back).
 
     Returns:
         The non-empty ``PackedPlate`` objects, in plate order.
@@ -1041,9 +1200,8 @@ def _rectpack_plates(
         bin_specs,
         allow_rotation=allow_rotation,
         layout=layout,
-        rotation_preference=rotation_preference,
-        plate_fill=plate_fill,
         label_spacing=label_spacing,
+        policy=policy,
     )
     return _extract_packed_plates(
         packer,
@@ -1067,8 +1225,7 @@ def _pack_group(
     materials: Optional[Mapping[str, Optional[str]]] = None,
     tool_options: Optional[ToolOptionBlock] = None,
     tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
-    rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-    plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    policy: PackingPolicy = DEFAULT_PACKING_POLICY,
     label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> list[PackedPlate]:
     """Pack rectangles onto one group of same-mode plates and extract plates.
@@ -1104,20 +1261,6 @@ def _pack_group(
         tool_options_map: Optional bin-id to plate block mapping (falls back to
             ``tool_options``); lets constrained-mode passes keep each plate's
             own merged block.
-        rotation_preference: Ranking preference forwarded to
-            :func:`_pack_best` (ignored by the simple grid modes, which never
-            rotate).
-        plate_fill: Layout ranking forwarded to :func:`_pack_best`. Under
-            :attr:`~plt_optimizer.generate.schema.PlateFill.PLATE_MAJOR` the
-            matching flush grid also competes as a whole-plan candidate,
-            completed by a ``rectpack`` tail: content order that tiles a plate
-            exactly (a run of same-size labels) wins those plates outright and
-            the awkward remainder is optimized per plate, while mixed-size jobs
-            whose order tiles nothing keep the ``rectpack`` plan because the
-            ranking decides.
-        label_spacing: Air between neighbouring labels, inches. Forwarded to
-            the pack, the flush-grid path (which lays the air out as real row
-            and column gaps) and the plan ranking.
 
     Returns:
         The non-empty ``PackedPlate`` objects produced by this packing pass.
@@ -1144,9 +1287,8 @@ def _pack_group(
         bin_specs,
         allow_rotation=allow_rotation,
         layout=layout,
-        rotation_preference=rotation_preference,
-        plate_fill=plate_fill,
         label_spacing=label_spacing,
+        policy=policy,
     )
     rect_plates = _extract_packed_plates(
         packer,
@@ -1160,7 +1302,7 @@ def _pack_group(
     )
 
     grid_plates: list[PackedPlate] = []
-    if plate_fill is PlateFill.PLATE_MAJOR:
+    if policy.saturates:
         # Plate-major ranking: the matching flush grid competes as a whole-plan
         # candidate. Content order that tiles a plate exactly -- a leading run of
         # same-size labels -- is optimal by construction, and ``rectpack``'s
@@ -1207,9 +1349,8 @@ def _pack_group(
                 materials=materials,
                 tool_options=tool_options,
                 tool_options_map=tool_options_map,
-                rotation_preference=rotation_preference,
-                plate_fill=plate_fill,
                 label_spacing=label_spacing,
+                policy=policy,
             )
             grid_plates = [*grid_plates, *tail_plates]
 
@@ -1218,14 +1359,13 @@ def _pack_group(
     fill_is_height = layout is LayoutMode.COLUMNS
     # Both plans are measured in the inflated frame (their placements/plates are
     # the real geometry), so the ranking sees the air they consume.
-    grid_key = _plate_fill_rank_key(
+    rect_metrics = _plan_metrics_from_plates(rect_plates, fill_is_height=fill_is_height)
+    grid_key = _plan_rank_key(
         _plan_metrics_from_plates(grid_plates, fill_is_height=fill_is_height),
-        rotation_preference,
+        policy,
+        rect_metrics,
     )
-    rect_key = _plate_fill_rank_key(
-        _plan_metrics_from_plates(rect_plates, fill_is_height=fill_is_height),
-        rotation_preference,
-    )
+    rect_key = _plan_rank_key(rect_metrics, policy, rect_metrics)
     return grid_plates if grid_key < rect_key else rect_plates
 
 
@@ -1569,31 +1709,67 @@ def _material_bin_prefix(
     return "_".join(parts) + "_"
 
 
-def _group_rotation_preference(
-    plates: Sequence[PlateSpec], fallback: RotationPreference
-) -> RotationPreference:
-    """Return the rotation preference a pool of plates agrees on.
+def policy_from_spec(
+    spec: Any,
+    fallback: PackingPolicy = DEFAULT_PACKING_POLICY,
+) -> PackingPolicy:
+    """Read a ranking policy off any model that carries the ranking fields.
 
-    The schema cascade fills every plate's ``rotation_preference`` from the
-    job, so a pool normally has one answer, and that is what its packing pass
-    ranks by. Plates that disagree -- an explicit per-plate override mixed
-    into a pool with plates that inherited the job value -- fall back to
-    ``fallback``, because one packing pass can rank by exactly one policy and
-    the job-level value is the shop's knob.
+    ``packing_priority`` and the ``<term>_band`` fields live on ``JobSpec``,
+    ``PlateSpec`` and ``PackedPlate`` alike (the schema cascade fills them from the
+    job down to every plate), so a job-level default, a per-plate override and a
+    produced plate all read through here identically.
+
+    Args:
+        spec: Object with ``packing_priority`` and ``<term>_band`` attributes; a
+            field left unset (``None``) falls back per term.
+        fallback: Policy supplying every field ``spec`` leaves unset.
+
+    Returns:
+        The policy those fields describe.
+    """
+    priority = tuple(getattr(spec, "packing_priority", None) or fallback.priority)
+    bands: List[Tuple[PackingTerm, float]] = []
+    for term, field_name in PACKING_BAND_FIELDS_BY_TERM.items():
+        declared = getattr(spec, field_name, None)
+        bands.append((term, fallback.band_of(term) if declared is None else float(declared)))
+    return PackingPolicy(priority=priority, bands=tuple(bands))
+
+
+def _group_packing_policy(plates: Sequence[PlateSpec], fallback: PackingPolicy) -> PackingPolicy:
+    """Return the ranking policy a pool of plates agrees on.
+
+    The schema cascade fills every plate's ``packing_priority`` and bands from the
+    job, so a pool normally has one answer; plates that disagree fall back to
+    ``fallback`` because one packing pass ranks by exactly one policy.
 
     Args:
         plates: The plates of one packing pool.
-        fallback: Preference to use when the pool has no unanimous answer.
+        fallback: Policy to use when the pool has no unanimous answer.
 
     Returns:
-        The pool's rotation preference.
+        The pool's ranking policy.
     """
-    declared = {plate.rotation_preference for plate in plates}
-    if len(declared) == 1:
-        (only,) = declared
-        if only is not None:
-            return only
+    policies = {_plate_packing_policy(plate, fallback) for plate in plates}
+    if len(policies) == 1:
+        (only,) = policies
+        return only
     return fallback
+
+
+def _plate_packing_policy(plate: PlateSpec, fallback: PackingPolicy) -> PackingPolicy:
+    """Build the ranking policy declared on one plate, falling back per field.
+
+    Args:
+        plate: The plate whose ``packing_priority`` and ``<term>_band`` fields are
+            read (the schema cascade fills them from the job, so a plate that
+            declares nothing carries the job's policy).
+        fallback: Policy supplying every field the plate leaves unset.
+
+    Returns:
+        The policy this plate's packing pass ranks with.
+    """
+    return policy_from_spec(plate, fallback)
 
 
 def _claim_plates_by_material(
@@ -1667,8 +1843,7 @@ def _pack_pinned_entries(
     allow_rotation: bool,
     layout: LayoutMode,
     clearances: Mapping[str, tuple[float, float]],
-    rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-    plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    policy: PackingPolicy = DEFAULT_PACKING_POLICY,
     label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> list[PackedPlate]:
     """Pack plate-pinned entries, one exclusive single-plate pass each.
@@ -1686,9 +1861,6 @@ def _pack_pinned_entries(
         layout: Job-level fill-order fallback for plates without an
             explicit ``layout``.
         clearances: Bin-id to ``(left, top)`` clearance mapping.
-        rotation_preference: Job-level ranking preference; each pinned plate
-            ranks by its own ``rotation_preference`` (the cascade fills it in
-            from the job when the plate declares none).
 
     Returns:
         The packed pinned plates (declaration order).
@@ -1772,8 +1944,7 @@ def _pack_pinned_entries(
             clearances,
             material=plate.material,
             tool_options=pinned_tool_options,
-            rotation_preference=plate.rotation_preference or rotation_preference,
-            plate_fill=plate.plate_fill or plate_fill,
+            policy=_plate_packing_policy(plate, policy),
             # A pinned pass is exactly one plate, so its own declaration wins.
             label_spacing=_group_label_spacing([plate], label_spacing),
         )
@@ -1797,8 +1968,7 @@ def _pack_entries_with_pinners(
     layout: LayoutMode,
     default_plate_size: Optional[tuple[float, float]],
     default_plate_clearance: Optional[tuple[float, float]],
-    rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-    plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    policy: PackingPolicy = DEFAULT_PACKING_POLICY,
     label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> tuple[list[PackedPlate], list[_RectEntry]]:
     """Pack entries, dispatching round labels to the adjacent ellipse pipeline.
@@ -1843,9 +2013,8 @@ def _pack_entries_with_pinners(
         layout,
         default_plate_size,
         default_plate_clearance,
-        rotation_preference,
-        plate_fill,
-        label_spacing,
+        label_spacing=label_spacing,
+        policy=policy,
     )
     if not round_entries:
         # Rectangular-only job: the historical one-pipeline behavior,
@@ -1917,8 +2086,7 @@ def _pack_rect_entries_with_pinners(
     layout: LayoutMode,
     default_plate_size: Optional[tuple[float, float]],
     default_plate_clearance: Optional[tuple[float, float]],
-    rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-    plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    policy: PackingPolicy = DEFAULT_PACKING_POLICY,
     label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> tuple[list[PackedPlate], list[_RectEntry]]:
     """Pack entries honoring plate pinning, then material-partitioned packing.
@@ -1943,11 +2111,6 @@ def _pack_rect_entries_with_pinners(
         layout: Job-level fill-order mode.
         default_plate_size: Auto-allocated bin size override (unbounded).
         default_plate_clearance: Auto-allocated bin clearance (unbounded).
-        rotation_preference: Job-level ranking preference. Each pool ranks by
-            the preference its plates agree on (see
-            :func:`_group_rotation_preference`) and each pinned plate by its
-            own, so a per-plate override is honoured wherever a pass packs
-            exactly that plate's labels.
 
     Returns:
         ``(packed_plates, leftover)`` where packed plates are pinned
@@ -1973,9 +2136,8 @@ def _pack_rect_entries_with_pinners(
         allow_rotation,
         layout,
         all_clearances,
-        rotation_preference,
-        plate_fill,
-        label_spacing,
+        label_spacing=label_spacing,
+        policy=policy,
     )
 
     unpinned_entries = (
@@ -2049,8 +2211,7 @@ def _pack_rect_entries_with_pinners(
                 materials=pool_materials,
                 tool_options=group_tool_options,
                 tool_options_map=pool_tool_options,
-                rotation_preference=_group_rotation_preference(pool, rotation_preference),
-                plate_fill=_group_plate_fill(pool, plate_fill),
+                policy=_group_packing_policy(pool, policy),
                 label_spacing=_group_label_spacing(pool, label_spacing),
             )
             if group_leftover:
@@ -2089,9 +2250,8 @@ def _pack_rect_entries_with_pinners(
                 clearances=clearances,
                 material=display,
                 tool_options=group_tool_options,
-                rotation_preference=rotation_preference,
-                plate_fill=plate_fill,
                 label_spacing=label_spacing,
+                policy=policy,
             )
             unpinned_plates.extend(plates)
             leftover.extend(group_leftover)
@@ -2194,72 +2354,6 @@ def _fill_axis_extents(packer: _Packer, transpose: bool) -> tuple[float, float]:
     return (height_fill, width_fill)
 
 
-def _fill_rank_key(
-    footprint: float,
-    fill_axis: float,
-    cross_axis: float,
-    rotations: int,
-    rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-) -> tuple[float, ...]:
-    """Build the ranking key of a packing candidate that fits everything.
-
-    ``footprint`` (plate material used, see :func:`_plate_footprint`) leads in
-    both preferences: rotation never costs extra material, and material is the
-    shop's currency. The remaining terms follow ``rotation_preference``:
-
-    - :attr:`RotationPreference.FILL_AXIS` (the default, historical): the
-      fill-axis ratio and then the cross-axis ratio prefer the fill order of the
-      layout (see :func:`_fill_axis_extents`), and the rotation count decides
-      only when both ratios tie -- two layouts that are geometrically identical
-      keep producing the same output. The fill axis enters NEGATED (it is the
-      span we want long, while every other term is one we want short).
-    - :attr:`RotationPreference.MINIMIZE`: the rotation count moves to second,
-      so a layout that engraves labels upright wins whenever it costs no extra
-      material. The fill-order ratios stay on the tail of the key, so the
-      anti-fragmentation preference still separates equally-rotated layouts
-      (a plate filled to the bottom beats two half-filled plates).
-
-    Floats are rounded to the packing-unit precision (0.01 in), which makes
-    layouts that differ only by float noise compare exactly, while a genuine
-    1/16 in fill difference still separates them.
-
-    Args:
-        footprint: Total used material area from :func:`_plate_footprint`.
-        fill_axis: Least-filled plate's fill ratio along the axis the layout
-            fills first (see :func:`_fill_axis_extents`); larger is better.
-        cross_axis: The same plate's fill ratio along the other plate axis.
-        rotations: Rotated rectangle count from :func:`_count_rotated`.
-        rotation_preference: Which of the two is preferred, the fill order or
-            the fewest rotations (see
-            :attr:`plt_optimizer.generate.schema.JobSpec.rotation_preference`).
-
-    Returns:
-        The lexicographically comparable ranking tuple (smaller is better).
-    """
-    if rotation_preference is RotationPreference.MINIMIZE:
-        return (round(footprint, 4), float(rotations), -round(fill_axis, 4), round(cross_axis, 4))
-    return (round(footprint, 4), -round(fill_axis, 4), round(cross_axis, 4), rotations)
-
-
-# Fill band of the plate-major comparison, as a fraction of the plate's fill
-# axis. Two layouts whose plate is filled less than one band apart along that
-# axis are "the same plate" for the ranking, so float noise and sub-band nudges
-# cannot flip a shop's plate map (docs/plans/packing-quality.md, Proposed U2
-# item 1), while one real row or column of material always separates them.
-#
-# A tenth of the axis, not a fiftieth: the layout report quotes fill at whole
-# percentages, and a band this side of one label row makes the ranking decide on
-# differences the shop cannot see. Measured on six labels (3,3,3,10,10,6 x 1")
-# on a 24x16 sheet at ``layout=rows``: a rotated plan filling the width to
-# 24.00" beat a flush two-row plan at 23.20" -- 3.3 % of one axis -- and paid 4"
-# of plate height and six rotations for it. At 10 % both plans are "full"
-# (bands 10 and 10), so the cross-axis ratio and the ink box decide, which is
-# the ordering the complaint asked for. A plan that is one label row short is
-# still separated: 121 of 128 3x1 labels on a 24x16 sheet fills to 94.5 %,
-# band 9, and the flush grid that fits all 128 stays band 10.
-PLATE_FILL_BAND: float = 0.10
-
-
 @dataclass(frozen=True)
 class _PlanMetrics:
     """The ranking metrics of one complete layout plan (every plate it uses).
@@ -2267,9 +2361,9 @@ class _PlanMetrics:
     Attributes:
         sheet_area: Total sheet area of the non-empty plates, square inches --
             the material the shop buys, and the first term of the plan ranking.
-        fill_bands: Per-plate fill ratio **along the axis the layout fills
+        fill_ratios: Per-plate fill ratio **along the axis the layout fills
             first** (``columns`` the plate height, ``rows`` the plate width), in
-            :data:`PLATE_FILL_BAND` bands, in plate order (plate 1 first). This
+            plate order (plate 1 first). This
             is what a plate-major ranking walks: plate 1 saturating beats plate
             2 packing tighter. It is fill *along the axis*, not used area --
             used area is axis-blind and would let a plate filled the wrong way
@@ -2287,15 +2381,22 @@ class _PlanMetrics:
             -- the scrap term, ranked below fill so a saturated plate 1 may cost
             a looser tail sheet.
         rotations: Rotated label count in the plan.
+        plate_width: One plate's usable extent along the fill axis, inches -- the
+            scale a ``fill_axis`` / ``plate_fill`` band is measured in (a 0.1 band
+            is ten inches on a 100-inch plate, one inch on a 10-inch plate).
+        plate_height: One plate's usable extent along the cross axis, inches --
+            the same scale for a ``cross_axis`` band.
     """
 
     sheet_area: float
-    fill_bands: Tuple[int, ...]
+    fill_ratios: Tuple[float, ...]
     fill_axis: float
     cross_axis: float
     area_fills: Tuple[float, ...]
     bbox_area: float
     rotations: int
+    plate_width: float = 0.0
+    plate_height: float = 0.0
 
 
 def _plan_metrics_from_packer(
@@ -2331,7 +2432,8 @@ def _plan_metrics_from_packer(
     half = pad / 2.0
     sheet_area = 0.0
     bbox_area = 0.0
-    bands: list[int] = []
+    widths: list[float] = []
+    heights: list[float] = []
     fills: list[float] = []
     crosses: list[float] = []
     areas: list[float] = []
@@ -2352,8 +2454,9 @@ def _plan_metrics_from_packer(
         fill = right / plate_width if plate_width > 0.0 else 0.0
         sheet_area += plate_width * plate_height
         bbox_area += right * bottom
-        bands.append(int(round(fill / PLATE_FILL_BAND)))
         fills.append(fill)
+        widths.append(plate_width)
+        heights.append(plate_height)
         crosses.append(bottom / plate_height if plate_height > 0.0 else 0.0)
         usable = plate_width * plate_height
         areas.append(
@@ -2363,12 +2466,14 @@ def _plan_metrics_from_packer(
         )
     return _PlanMetrics(
         sheet_area=sheet_area,
-        fill_bands=tuple(bands),
+        fill_ratios=tuple(fills),
         fill_axis=min(fills) if fills else 0.0,
         cross_axis=min(crosses) if crosses else 0.0,
         area_fills=tuple(areas),
         bbox_area=bbox_area,
         rotations=_count_rotated(packer, label_spacing),
+        plate_width=max(widths) if widths else 0.0,
+        plate_height=max(heights) if heights else 0.0,
     )
 
 
@@ -2396,7 +2501,8 @@ def _plan_metrics_from_plates(
     """
     sheet_area = 0.0
     bbox_area = 0.0
-    bands: list[int] = []
+    widths: list[float] = []
+    heights: list[float] = []
     fills: list[float] = []
     crosses: list[float] = []
     areas: list[float] = []
@@ -2415,8 +2521,9 @@ def _plan_metrics_from_plates(
         cross = right / plate_width if fill_is_height else bottom / plate_height
         sheet_area += plate_width * plate_height
         bbox_area += right * bottom
-        bands.append(int(round(fill / PLATE_FILL_BAND)))
         fills.append(fill)
+        widths.append(plate_width)
+        heights.append(plate_height)
         crosses.append(cross)
         usable = plate_width * plate_height
         areas.append(
@@ -2427,82 +2534,15 @@ def _plan_metrics_from_plates(
         rotations += sum(1 for label in plate.labels if label.rotated)
     return _PlanMetrics(
         sheet_area=sheet_area,
-        fill_bands=tuple(bands),
+        fill_ratios=tuple(fills),
         fill_axis=min(fills) if fills else 0.0,
         cross_axis=min(crosses) if crosses else 0.0,
         area_fills=tuple(areas),
         bbox_area=bbox_area,
         rotations=rotations,
+        plate_width=max(widths) if widths else 0.0,
+        plate_height=max(heights) if heights else 0.0,
     )
-
-
-def _plate_fill_rank_key(
-    metrics: _PlanMetrics,
-    rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-) -> Tuple[Any, ...]:
-    """Build the plate-major ranking key of a complete layout plan.
-
-    Sheet area leads, so a layout that saturates plate 1 never costs an extra
-    sheet -- the shop's material is untouched by the fill preference. The fill
-    vector is then compared plate by plate (negated bands, larger fill first),
-    which is the greedy preference: at equal material, the plan whose first
-    plate is fullest wins, and only a tie on plate 1 looks at plate 2. Behind
-    the vector sit the historical whole-layout terms -- the least-filled plate's
-    fill-axis ratio, then its cross-axis ratio, then the ink bbox -- so a plan
-    that fills along the axis ``layout`` fills still beats one that fills it the
-    wrong way, and the "tighter total" preference now decides only what the
-    plate fills and fill order leave open. The rotation count closes the key
-    (``minimize`` promotes it, mirroring :func:`_fill_rank_key`).
-
-    The axis ratios are quantized to :data:`PLATE_FILL_BAND` (a tenth of the
-    axis), not compared exactly. An exact ratio lets a plan that squeezes a few
-    extra tenths out of the fill axis outrank one that is inches shorter across
-    the plate: six 3x1 labels on a 24x16 sheet, a rotated plan that fills the
-    width to 24.00" beat a flush two-row plan at 23.20" and paid 4" of plate
-    height plus six rotations for the 3.3 %. Measuring fill at the granularity
-    the shop reads makes near-full fills tie, so the cross-axis ratio, the ink
-    box and the rotation count decide -- which is the ordering the complaint
-    asked for.
-
-    Args:
-        metrics: The plan's measured metrics.
-        rotation_preference: Rotation ranking forwarded from the group.
-
-    Returns:
-        The lexicographically comparable ranking tuple (smaller is better).
-    """
-    sheet = round(metrics.sheet_area, 4)
-    fills = tuple(-band for band in metrics.fill_bands)
-    areas = tuple(-round(area, 6) for area in metrics.area_fills)
-    fill_axis = -int(round(metrics.fill_axis / PLATE_FILL_BAND))
-    cross_axis = int(round(metrics.cross_axis / PLATE_FILL_BAND))
-    bbox = round(metrics.bbox_area, 4)
-    if rotation_preference is RotationPreference.MINIMIZE:
-        return (sheet, metrics.rotations, fills, areas, fill_axis, cross_axis, bbox)
-    return (sheet, fills, areas, fill_axis, cross_axis, bbox, metrics.rotations)
-
-
-def _group_plate_fill(plates: Sequence[PlateSpec], fallback: PlateFill) -> PlateFill:
-    """Return the plate-fill preference a pool of plates agrees on.
-
-    Mirrors :func:`_group_rotation_preference`: the schema cascade fills every
-    plate's ``plate_fill`` from the job, so a pool normally has one answer;
-    plates that disagree fall back to ``fallback`` because one packing pass
-    ranks by exactly one policy.
-
-    Args:
-        plates: The plates of one packing pool.
-        fallback: Preference to use when the pool has no unanimous answer.
-
-    Returns:
-        The pool's plate-fill preference.
-    """
-    declared = {plate.plate_fill for plate in plates}
-    if len(declared) == 1:
-        (only,) = declared
-        if only is not None:
-            return only
-    return fallback
 
 
 def _group_label_spacing(plates: Sequence[PlateSpec], fallback: float) -> float:
@@ -2511,7 +2551,7 @@ def _group_label_spacing(plates: Sequence[PlateSpec], fallback: float) -> float:
     A spacing is a MINIMUM, so a pool that declares several uses the widest one:
     that satisfies every plate in the pool, while the narrowest would silently
     ignore the plate that asked for more air (this is why the rule differs from
-    :func:`_group_plate_fill`, where a mode has no "widest wins" reading). The
+    :func:`_group_packing_policy`, where a policy has no "widest wins" reading). The
     schema cascade fills every plate's ``label_spacing`` from the job, so a pool
     normally has one answer already; a pool with no declaration at all uses
     ``fallback``, the value the caller passed for the run.
@@ -2903,8 +2943,7 @@ def _pack_groups(
     materials: Optional[Mapping[str, Optional[str]]] = None,
     tool_options: Optional[ToolOptionBlock] = None,
     tool_options_map: Optional[Mapping[str, Optional[ToolOptionBlock]]] = None,
-    rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-    plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    policy: PackingPolicy = DEFAULT_PACKING_POLICY,
     label_spacing: float = DEFAULT_LABEL_SPACING,
 ) -> tuple[list[PackedPlate], list[_RectEntry]]:
     """Pack rectangles through sequential same-mode plate groups.
@@ -2931,8 +2970,6 @@ def _pack_groups(
             forwarded to :func:`_pack_group`.
         tool_options_map: Optional bin-id to plate block mapping forwarded to
             :func:`_pack_group`.
-        rotation_preference: Ranking preference forwarded to every group's
-            :func:`_pack_group` call.
 
     Returns:
         A tuple of ``(packed_plates, leftover_rectangles)`` where
@@ -2955,9 +2992,8 @@ def _pack_groups(
             materials,
             tool_options,
             tool_options_map,
-            rotation_preference=rotation_preference,
-            plate_fill=plate_fill,
             label_spacing=label_spacing,
+            policy=policy,
         )
         if not plates:
             continue
@@ -2975,8 +3011,7 @@ def generate_layout(
     layout: LayoutMode = DEFAULT_LAYOUT_MODE,
     default_plate_size: Optional[tuple[float, float]] = None,
     default_plate_clearance: Optional[tuple[float, float]] = None,
-    rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-    plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    policy: PackingPolicy = DEFAULT_PACKING_POLICY,
     label_spacing: Optional[float] = None,
 ) -> list[PackedPlate]:
     """Pack resolved labels onto physical plates.
@@ -3007,15 +3042,6 @@ def generate_layout(
         default_plate_clearance: ``(left, top)`` edge clearance (inches)
             applied to every auto-allocated unbounded bin (from
             ``job-config.json``); ignored when plates are provided.
-        rotation_preference: Ranking preference between packings that fit --
-            the ``layout`` fill order (default, historical) or the fewest
-            rotated labels (see :func:`_fill_rank_key`).
-        label_spacing: Air kept between neighbouring labels, inches
-            (``JobSpec.label_spacing``). ``None`` (the default) means the caller
-            declares no job-level value, so plates declaring their own
-            :attr:`~plt_optimizer.generate.schema.PlateSpec.label_spacing` keep
-            it; when set, a plate's own declaration still wins. 0.0 packs labels
-            edge to edge, the historical behaviour.
 
     Returns:
         A list of ``PackedPlate`` objects containing all successfully
@@ -3056,8 +3082,8 @@ def generate_layout(
         layout=layout,
         default_plate_size=default_plate_size,
         default_plate_clearance=default_plate_clearance,
-        rotation_preference=rotation_preference,
         label_spacing=(label_spacing if label_spacing is not None else DEFAULT_LABEL_SPACING),
+        policy=policy,
     )
 
     # Verify all labels were packed.
@@ -3092,8 +3118,7 @@ def generate_layout_with_bounds(
     layout: LayoutMode = DEFAULT_LAYOUT_MODE,
     default_plate_size: Optional[tuple[float, float]] = None,
     default_plate_clearance: Optional[tuple[float, float]] = None,
-    rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-    plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
+    policy: PackingPolicy = DEFAULT_PACKING_POLICY,
     tool_pens: Optional[Mapping[ToolPenKey, int]] = None,
     label_spacing: Optional[float] = None,
 ) -> tuple[list[PackedPlate], dict[str, RenderedLabel]]:
@@ -3135,14 +3160,6 @@ def generate_layout_with_bounds(
         default_plate_clearance: ``(left, top)`` edge clearance (inches)
             applied to every auto-allocated unbounded bin (from
             ``job-config.json``); ignored when plates are provided.
-        rotation_preference: Ranking preference between packings that fit --
-            the ``layout`` fill order (default, historical) or the fewest
-            rotated labels (see :func:`_fill_rank_key`). Round (ellipse)
-            labels are unaffected: they place through the ellipse packer,
-            which never rotates.
-        label_spacing: Air kept between neighbouring labels, inches
-            (``JobSpec.label_spacing``); a plate's own declaration wins over it.
-            0.0 packs edge to edge, the historical behaviour.
 
     Returns:
         A tuple of:
@@ -3189,9 +3206,8 @@ def generate_layout_with_bounds(
         layout=layout,
         default_plate_size=default_plate_size,
         default_plate_clearance=default_plate_clearance,
-        rotation_preference=rotation_preference,
-        plate_fill=plate_fill,
         label_spacing=(label_spacing if label_spacing is not None else DEFAULT_LABEL_SPACING),
+        policy=policy,
     )
 
     # Verify all labels were packed.

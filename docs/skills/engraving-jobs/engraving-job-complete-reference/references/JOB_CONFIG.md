@@ -195,8 +195,6 @@ the docs byte-pin; everything above is derived purely from the model.
 | Field | Type | Default | Constraints | Description |
 |---|---|---|---|---|
 | `allow_rotation` | bool \| null | null (unset) | — | Default bin-packing rotation permission (job layer). |
-| `rotation_preference` | RotationPreference \| null | null (unset) | — | Default rotation ranking (job layer): 'fill_axis' lets the fill order rotate labels, 'minimize' takes the fewest rotated labels at equal plate material. |
-| `plate_fill` | PlateFill \| null | null (unset) | — | Default plate-fill ranking (job layer): 'plate_major' saturates the first plate at equal plate material (and lets the matching flush grid compete as a layout candidate), 'global' ranks the whole layout at once (the historical behaviour). |
 | `label_spacing` | ? \| null | null (unset) | — | Default air kept between neighbouring labels, and between the labels and the plate border, inches (job layer; 0.0 packs labels flush). Cascades job -> plate. |
 | `borders_holes_output` | BordersHolesOutput \| null | null (unset) | — | Shop-wide default for how borders and drill holes are written to the per-cutter PLT files (job layer): 'combined' writes one borders-and-holes file engraved in one run, 'separate' writes a borders-only file and a holes-only file so the cutter runs twice, 'borders_only' omits the drill holes, 'holes_only' omits the borders (an omitted layer logs a warning). A job/label `borders_holes_output` overrides this; unset falls back to 'combined'. |
 | `text_chunk_mode` | `line` \| `word` \| null | null (unset) | — | Default plate-space text optimization granularity. |
@@ -206,6 +204,19 @@ the docs byte-pin; everything above is derived purely from the model.
 | `left_clearance` | ? \| null | null (unset) | — | Default plate left-edge clearance in inches (job layer; cascades onto plates that omit it). |
 | `top_clearance` | ? \| null | null (unset) | — | Default plate top-edge clearance in inches (same cascade as `left_clearance`). |
 | `material_weight_per_square_inch` | ? \| null | null (unset) | — | Default material weight per square inch in pounds (lb/in2; job layer, cascades onto plates that omit it, never label-level). Used only to estimate the weight of engraved labels in the usage report; unset disables the estimate. 0.00260417 is the shop's 16x24 sheet (approx. 1 lb per sheet). |
+
+### Packing Priority Tuning
+
+| Field | Type | Default | Constraints | Description |
+|---|---|---|---|---|
+| `packing_priority` | list[PackingTerm] \| null | null (unset) | — | Default packing ranking order (job layer): the measures a layout plan is judged by, most important first (material, plate_fill, coverage, fill_axis, cross_axis, ink_bbox, rotations). A term left out never decides anything. |
+| `material_band` | ? \| null | null (unset) | — | Default material slack (job layer), the material band: plans whose material difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
+| `plate_fill_band` | ? \| null | null (unset) | — | Default plate_fill slack (job layer), the plate_fill band: plans whose plate_fill difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
+| `coverage_band` | ? \| null | null (unset) | — | Default coverage slack (job layer), the coverage band: plans whose coverage difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
+| `fill_axis_band` | ? \| null | null (unset) | — | Default fill_axis slack (job layer), the fill_axis band: plans whose fill_axis difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
+| `cross_axis_band` | ? \| null | null (unset) | — | Default cross_axis slack (job layer), the cross_axis band: plans whose cross_axis difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
+| `ink_bbox_band` | ? \| null | null (unset) | — | Default ink_bbox slack (job layer), the ink_bbox band: plans whose ink_bbox difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
+| `rotations_band` | ? \| null | null (unset) | — | Default rotations slack (job layer), the rotations band: plans whose rotations difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
 
 ### Tool Options
 
@@ -318,8 +329,8 @@ its gap to the opposite border hit a chosen split. This field picks how the
 
 | Value | Description |
 |---|---|
-| `closest_ink` |  |
-| `top_line` |  |
+| `closest_ink` | True ink-to-ink. The minimum distance from the hole's engraved edge to the closest stroke of any character in the hole-side line -- a glyph that reaches furthest toward the hole decides the gap. The shipped metric (the legacy behavior). |
+| `top_line` | Vertical face-to-face. The distance from the hole's engraved edge to the **edge of the text box** on the facing side: for a hole above the block, `(hole_center_y - hole_radius) - (top line's y_max)`; mirrored for a hole below. The box edge the user reasons about, independent of which glyph happens to be tallest. |
 
 ### `BordersHolesOutput`
 
@@ -335,10 +346,10 @@ plate's proof image and packing always show both layers.
 
 | Value | Description |
 |---|---|
-| `combined` | One file with both layers, engraved in one run — the shipped behavior, and the historical spelling. |
-| `separate` | Two files, borders-only and holes-only, each carrying the same `borders_holes` tool options. The cutter is physically run twice. |
-| `borders_only` |  |
-| `holes_only` |  |
+| `combined` | One file with both layers, engraved in one run — the shipped behavior, and the historical spelling. behavior, and the historical spelling. |
+| `separate` | Two files, borders-only and holes-only, each carrying the same `borders_holes` tool options. The cutter is physically run twice. `borders_holes` tool options. The cutter is physically run twice. |
+| `borders_only` | The borders file alone; the label's drill holes are not written and the job logs a warning naming them. |
+| `holes_only` | The holes file alone; the label's borders are not written and the job logs a warning naming them. |
 
 ### `LabelShape`
 
@@ -357,31 +368,32 @@ and makes the collision checks measure the ellipse boundary.
 | `rect` | Rectangular label boundary. |
 | `round` | Elliptical (round) label boundary. |
 
-### `PlateFill`
+### `PackingTerm`
 
-Enumeration of how a multi-plate layout is ranked once material ties.
+One measure a packing plan is ranked by, in `packing_priority` order.
 
-Both policies rank total plate material first, so no layout is accepted for
-spreading labels over more plates. What they disagree about is the tie
-between layouts that cost the same material:
+The packer generates a large ensemble of candidate layouts (every packing
+algorithm/sort combination, both axis orientations) and keeps the best. The
+priority list says *which measure decides*, in order: the first term that
+separates two candidates decides, and the terms below it only break the
+remaining ties. Each term has a matching `<term>_band` slack: two plans
+whose difference on a term is within one band are treated as equal and the
+decision falls through to the next term, so a preference only wins ties
+that are genuinely close instead of buying the preference with real cost.
 
-| Value | Description |
-|---|---|
-| `global` | Rank the layout as one whole -- least-filled plate lifted (max-min), then total ink bounding box. Fragments less material in total, and will accept a 99 % first plate with a 7-label tail when the tail lets the last plate pack tighter. |
-| `plate_major` |  |
-
-### `RotationPreference`
-
-Enumeration of what breaks the tie between packings that fit.
-
-Every packing candidate is ranked by used plate material first, so a label
-is never rotated to buy material. The preference decides the tie between
-candidates that cost the same material:
+Directions are all 'smaller wins' after sign: `material` and `cross_axis`
+and `ink_bbox` and `rotations` are minimized, `plate_fill`, `coverage` and
+`fill_axis` are maximized (stored negated in the ranking key).
 
 | Value | Description |
 |---|---|
-| `fill_axis` |  |
-| `minimize` | Take the fewest rotated labels, so a job engraves upright whenever that costs no extra material. The fill order still separates equally-rotated layouts, so plates stay unfragmented. |
+| `material` | Nominal plate area consumed (plate area x plates used). The plate list is fixed and paid for, so this stays first by default. plate list is fixed and paid for, so this stays first by default. Band unit: fraction of one plate's area. Band unit: fraction of one plate's area. |
+| `plate_fill` | How far along the fill axis the *least*-filled plate reaches (plate 1 saturates first -- the shop runs full sheets and one short one). Band unit: fraction of the fill axis. |
+| `coverage` | Label area over plate area on the least-covered plate; the 'engrave a full sheet, keep the scrap' measure. It tolerates a 'engrave a full sheet, keep the scrap' measure. It tolerates a partly-filled last plate, which a raw extent measure punishes. partly-filled last plate, which a raw extent measure punishes. Band unit: fraction of one plate's area. Band unit: fraction of one plate's area. |
+| `fill_axis` | Extent along the fill axis on the least-filled plate (the raw version of `plate_fill`, no area weighting). Band unit: fraction of the fill axis. |
+| `cross_axis` | Extent along the *other* axis on the least-filled plate; laterally compact plates, the anti-overhang term. Band unit: fraction of the cross axis. |
+| `ink_bbox` | Total ink envelope across plates (bounding box of everything that engraves). Band unit: fraction of one plate's area. |
+| `rotations` | Number of rotated labels. A cosmetic tiebreak by default; raise its band, or move it up, to prefer upright engraving. raise its band, or move it up, to prefer upright engraving. Band unit: labels (1.0 = one rotation is a tie). Band unit: labels (1.0 = one rotation is a tie). |
 
 ## Required-when-unconfigured (job-config gate)
 
@@ -483,8 +495,14 @@ excluded from the docs byte-pin.
 | `align_margin_adjust_global` | bool \| null | `False` | **set** | holes-and-collision |
 | `text_chunk_mode` | `line` \| `word` \| null | — | unset | plates-layout-and-packing |
 | `layout` | LayoutMode \| null | — | **set** | plates-layout-and-packing |
-| `rotation_preference` | RotationPreference \| null | — | **set** | plates-layout-and-packing |
-| `plate_fill` | PlateFill \| null | — | **set** | plates-layout-and-packing |
+| `packing_priority` | list[PackingTerm] \| null | — | **set** | packing-priority-tuning |
+| `material_band` | ? \| null | — | unset | packing-priority-tuning |
+| `plate_fill_band` | ? \| null | — | **set** | packing-priority-tuning |
+| `coverage_band` | ? \| null | — | **set** | packing-priority-tuning |
+| `fill_axis_band` | ? \| null | — | **set** | packing-priority-tuning |
+| `cross_axis_band` | ? \| null | — | **set** | packing-priority-tuning |
+| `ink_bbox_band` | ? \| null | — | **set** | packing-priority-tuning |
+| `rotations_band` | ? \| null | — | unset | packing-priority-tuning |
 | `label_spacing` | ? \| null | — | **set** | plates-layout-and-packing |
 | `borders_holes_output` | BordersHolesOutput \| null | `<BordersHolesOutput.COMBINED: 'combined'>` | **set** | plates-layout-and-packing |
 | `replacement_text_delimiter` | str \| null | — | **set** | replacement-text |

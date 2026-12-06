@@ -65,6 +65,7 @@ from plt_optimizer.generate.markup import (
 )
 from plt_optimizer.generate.schema import (
     DEFAULT_BORDERS_HOLES_OUTPUT,
+    PACKING_BAND_FIELDS,
     BalancedCenteringHoleTextMode,
     BordersHolesOutput,
     ContentEntry,
@@ -6906,8 +6907,8 @@ LABEL_ID_SCHEME: str = "plt-label-identity/1"
 #:   copy adds a row and must not re-key the copies already accounted for.
 #: * ``order`` - report/presentation ordering only.
 #: * ``labels`` - sibling labels: editing one must not re-key the others.
-#: * ``plates`` / ``plate_fill`` / ``layout`` / ``label_spacing`` /
-#:   ``allow_rotation`` / ``rotation_preference`` / ``left_clearance`` /
+#: * ``plates`` / ``packing_priority`` + the ``<term>_band`` fields / ``layout``
+#:   / ``label_spacing`` / ``allow_rotation`` / ``left_clearance`` /
 #:   ``top_clearance`` - the sheet and the packer, not the label. Placement
 #:   coordinates are packer OUTPUT: keying identity to them re-imports exactly
 #:   the run-sensitivity the 2026-12-02 determinism fix removed (a plate-size
@@ -6927,12 +6928,13 @@ _LABEL_ID_EXCLUDED_FIELDS: FrozenSet[str] = frozenset(
         "order",
         "labels",
         "plates",
-        "plate_fill",
         "layout",
         "label_spacing",
         "allow_rotation",
-        "rotation_preference",
         "left_clearance",
+        # The packing ranking policy: packer input, not label content.
+        "packing_priority",
+        *PACKING_BAND_FIELDS,
         "top_clearance",
         "material_weight_per_square_inch",
     }
