@@ -79,12 +79,14 @@ from plt_optimizer.generate.line_content import apply_line_content_reflow
 from plt_optimizer.generate.list_layout import apply_list_marker_layout
 from plt_optimizer.generate.packing.layout import (
     DEFAULT_LABEL_SPACING,
+    DEFAULT_PACKING_POLICY,
     PackedPlate,
     generate_layout_with_bounds,
+    policy_from_spec,
 )
 from plt_optimizer.generate.relief.export import relief_pen_layers
 from plt_optimizer.generate.resolution import build_cutter_pen_map
-from plt_optimizer.generate.schema import LayoutMode, PlateFill, RotationPreference
+from plt_optimizer.generate.schema import LayoutMode
 
 #: Every layout mode ``--modes all`` sweeps (the :class:`LayoutMode` values).
 SWEEP_MODES: tuple[str, ...] = tuple(mode.value for mode in LayoutMode)
@@ -151,7 +153,7 @@ def apply_overrides(raw: dict[str, Any], overrides: Sequence[str]) -> dict[str, 
         raw: Parsed job-spec mapping (mutated in place and returned).
         overrides: ``"key.path=value"`` strings. A missing mapping key is
             created, so a cascade knob can be measured before it has a home in
-            the schema (``--set job.rotation_preference=minimize`` on a spec
+            the schema (``--set job.packing_priority=[material,ink_bbox]`` on a spec
             that never mentions it). Numeric segments index lists, so
             ``plates.0.plate_rotation=0`` edits the first plate; a list index
             must already exist. A later override of the same key wins.
@@ -338,7 +340,7 @@ def pack(
 ) -> list[PackedPlate]:
     """Run the production pre-passes and pack, in ``mode`` (optional override).
 
-    The job's own ``rotation_preference``, ``plate_fill`` and ``label_spacing``
+    The job's own ``packing_priority`` (plus the term bands) and ``label_spacing``
     are forwarded to the packer exactly as ``export_per_cutter_plts`` forwards
     them, so a spec that sets one at the job level is measured with it in force.
 
@@ -385,8 +387,7 @@ def pack(
         # the knobs this harness measures, so a spec that sets one at the job
         # level (with no per-plate override) must not silently measure as the
         # schema default.
-        rotation_preference=job.rotation_preference or RotationPreference.FILL_AXIS,
-        plate_fill=job.plate_fill or PlateFill.PLATE_MAJOR,
+        policy=policy_from_spec(job.spec, DEFAULT_PACKING_POLICY),
         label_spacing=DEFAULT_LABEL_SPACING if job.label_spacing is None else job.label_spacing,
     )
     return packed

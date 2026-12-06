@@ -36,13 +36,14 @@ from plt_optimizer.generate.job_config import JobConfigError, JobDefaults, load_
 from plt_optimizer.generate.packing import layout as packing_layout
 from plt_optimizer.generate.packing.layout import (
     DEFAULT_PACKING_POLICY,
+    PackedPlate,
     PackingPolicy,
     PackingTerm,
-    _PlanMetrics,
     _group_packing_policy,
     _pack_group,
     _plan_metrics_from_plates,
     _plan_rank_key,
+    _PlanMetrics,
     policy_from_spec,
 )
 from plt_optimizer.generate.schema import (
@@ -265,7 +266,9 @@ class TestPlanRanking:
         assert metrics.fill_ratios and max(metrics.fill_ratios) <= 1.0
         assert metrics.plate_width == pytest.approx(SHEET[0])
         assert metrics.plate_height == pytest.approx(SHEET[1])
-        assert metrics.rotations == sum(1 for plate in plates for lab in plate.labels if lab.rotated)
+        assert metrics.rotations == sum(
+            1 for plate in plates for lab in plate.labels if lab.rotated
+        )
 
 
 class TestPackingSearch:
@@ -299,9 +302,17 @@ class TestPackingSearch:
         entries = _entries(37, 3.0, 5.0)
         first = _pack(entries, _policy())
         second = _pack(entries, _policy())
-        assert [(p.plate_id, [(l.label_id, l.x, l.y, l.rotated) for l in p.labels]) for p in first] == [
-            (p.plate_id, [(l.label_id, l.x, l.y, l.rotated) for l in p.labels]) for p in second
-        ]
+
+        def fingerprint(plates: list[PackedPlate]) -> list[object]:
+            return [
+                (
+                    plate.plate_id,
+                    [(item.label_id, item.x, item.y, item.rotated) for item in plate.labels],
+                )
+                for plate in plates
+            ]
+
+        assert fingerprint(first) == fingerprint(second)
 
     def test_exact_bands_reproduce_the_shipped_granularity(self) -> None:
         """All bands at 0.0 is the ranking that shipped before bands existed."""
@@ -380,7 +391,6 @@ class TestPolicyPlumbing:
 
 class TestSchemaSurface:
     """The YAML surface: vocabulary, validation, cascade."""
-
 
     def test_job_default_is_the_canonical_vocabulary(self) -> None:
         assert _spec().packing_priority == list(DEFAULT_PACKING_PRIORITY)
@@ -497,7 +507,7 @@ class TestShopDefaults:
         path = tmp_path / "job-config.json"
         path.write_text(json.dumps({"packing_priority": ["sheets"]}), encoding="utf-8")
         with pytest.raises(JobConfigError, match="packing_priority"):
-            load_job_config(path).defaults
+            load_job_config(path)
 
     def test_the_repo_config_loads_and_cascades(self) -> None:
         """The shop file's ranking is a valid policy that reaches the plates."""
@@ -556,7 +566,9 @@ class TestJobsetPoolGate:
         from plt_optimizer.generate.jobset import _gate_pool_setting_warnings
 
         contexts = [self._context("a"), self._context("b", coverage_band=0.5)]
-        assert any("packing_priority differs" in text for text in _gate_pool_setting_warnings(contexts))
+        assert any(
+            "packing_priority differs" in text for text in _gate_pool_setting_warnings(contexts)
+        )
 
 
 DEFAULT_MATERIAL_BAND = DEFAULT_PACKING_BANDS[PackingTerm.MATERIAL]

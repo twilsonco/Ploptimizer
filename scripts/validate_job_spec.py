@@ -544,7 +544,7 @@ def _gate_views(spec: Any, members: Sequence[tuple[Path, JobSpec]]) -> list[Reso
     """Build the gate's member views from parsed specs.
 
     The gate reads only ``record.display_name``, ``layout``, ``allow_rotation``,
-    ``default_plate_clearance``, ``rotation_preference``, ``plates`` and
+    ``default_plate_clearance``, ``packing_priority``, ``plates`` and
     ``plate_count`` - all of which a parsed
     :class:`~plt_optimizer.generate.schema.JobSpec` provides. The
     remaining context fields (``prepared``, ``resolved_labels``) belong to the

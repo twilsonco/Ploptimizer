@@ -129,7 +129,7 @@ def mutate(base: Mapping[str, Any], changes: Mapping[str, Any]) -> Dict[str, Any
         changes: Dotted paths to values, e.g. ``{"plates.0.width": 14}`` (an
             all-digit path segment indexes a list). A ``None`` value REMOVES the
             key, and prunes every container the removal leaves empty: a spec left
-            with ``plate_fill: {}`` is not a spec with the block removed, and the
+            with ``tool_options: {}`` is not a spec with the block removed, and the
             schema reads an emptied block as an explicit defaulted one - which
             measures the case the caller thought it dropped.
 
@@ -310,7 +310,20 @@ _CASE_KNOBS: Dict[str, Tuple[Tuple[str, Any], ...]] = {
     "spacing_0p5": (("label_spacing", 0.5),),
     "margin_1p0": (("plates.0.h_margin", 1.0),),
     "no_rotation": (("allow_rotation", False),),
-    "plate_fill_global": (("plate_fill", "global"),),
+    "packing_priority_rotations_last": (
+        (
+            "packing_priority",
+            [
+                "material",
+                "plate_fill",
+                "coverage",
+                "fill_axis",
+                "cross_axis",
+                "ink_bbox",
+                "rotations",
+            ],
+        ),
+    ),
     "count_2": (("count", 2),),
     "material_acrylic": (("plates.0.material", "acrylic"), ("material", "acrylic")),
 }
@@ -319,7 +332,7 @@ _CASE_KNOBS: Dict[str, Tuple[Tuple[str, Any], ...]] = {
 #: `count` on the label, the plate, or the job, and a mutation must land on the
 #: level THIS spec uses (see :func:`resolve_knobs`). A knob not listed here is
 #: mutated at exactly the path the case names - plate geometry, `label_spacing`,
-#: `allow_rotation` and `plate_fill` are not level-ambiguous in a way that
+#: `allow_rotation` and `packing_priority` are not level-ambiguous in a way that
 #: changes what is measured.
 _KNOB_ALIASES: Dict[str, Tuple[str, ...]] = {
     "count": ("count", "labels.0.count", "content.0.count"),
@@ -425,7 +438,7 @@ def resolve_knobs(spec: Mapping[str, Any], knobs: Sequence[Tuple[str, Any]]) -> 
     """
     resolved: Dict[str, Any] = {}
     for path, value in knobs:
-        # A dotted knob (``plate_fill.strategy``) names its own node; only a bare
+        # A dotted knob (``plates.0.width``) names its own node; only a bare
         # knob (``count``) needs a level picked for it.
         candidates = _declaration_paths(spec, path) if "." not in path else (path,)
         for candidate in candidates:

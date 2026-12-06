@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
-"""Dev-only ranking-policy shim: measure a customizable packing priority.
+"""Dev-only packing-policy harness: A/B a ranking policy over the shop's specs.
 
-The shipped plan ranking (:func:`plt_optimizer.generate.packing.layout._plate_fill_rank_key`)
-hard-codes one term order and one tolerance band (:data:`PLATE_FILL_BAND`). This
-module reproduces that ranking with an *arbitrary* term order and *per-term*
-bands so candidate policies can be measured over the shop's real job specs
-before any of it is promoted into the schema. Nothing under ``plt_optimizer/``
-is modified: the shim is injected into the running process by
-:func:`policy_scope` (and :func:`arms_scope`), and the shipped ranking returns
-as soon as the scope exits.
+Packing ranks candidate plans by ``packing_priority`` -- a list of vocabulary
+terms plus a per-term slack (``<term>_band``). This module describes a policy in
+that vocabulary, applies it to a real job by writing the real schema fields onto
+its plates (no monkeypatching: the numbers a policy sweep prints are the numbers
+the shipped ranking code produced), and measures the result.
 
-Vocabulary (the shop-English names proposed for ``packing_priority``):
+Vocabulary (``plt_optimizer.generate.schema.PackingTerm``):
 
 ``material``
     Nominal plate area consumed (plates used x plate area). Lower wins.
@@ -29,451 +26,344 @@ Vocabulary (the shop-English names proposed for ``packing_priority``):
     Labels turned 90 degrees. Lower wins.
 
 Bands: a term compares in steps of ``band``, so a difference smaller than the
-band is a tie and the rest of the priority gets to speak (a band of ``0.1`` on
-``plate_fill`` absorbs "plate 2 is 8% fuller", ``0.25`` absorbs 20%). A band is
-read *relative to the group's reference plan* (the first plan measured for the
-group, see :func:`reset_reference`) rather than on an absolute grid, which is
-what "ignore a difference under the band" means: an absolute grid would let a
-0.03 coverage difference straddle a bucket boundary and veto everything below
-it. Because the mapping stays monotone, a band can only absorb a shipped
-difference — it can never invert one.
-Band units are per term class: ``material`` / ``ink_bbox`` in plate areas
-(``0.1`` absorbs a tenth of a sheet), ``plate_fill`` / ``coverage`` /
-``fill_axis`` / ``cross_axis`` as a fraction of the axis, ``rotations`` as a
-label count. ``band=0.0`` means "the shipped reading" for every term:
-``round(…, 4)`` on areas, ``round(…, 6)`` on coverage, the shipped
-:data:`PLATE_FILL_BAND` quantization on the axis terms.
+band is a tie and the next term gets to speak. Band units are per term class:
+``material`` / ``ink_bbox`` as a fraction of one plate's area (``0.1`` absorbs a
+tenth of a sheet), ``plate_fill`` / ``fill_axis`` / ``cross_axis`` as a fraction
+of the plate's extent on that axis (``0.1`` absorbs ten inches on a 100-inch
+plate), ``coverage`` as a fraction of the plate (``0.1`` absorbs ten points of
+coverage), ``rotations`` in labels. ``band=0.0`` compares exactly at float
+resolution -- the granularity the shipped ranking used before bands existed.
 
-Arms: the shipped ensemble is all-or-nothing per plan (every label upright, or
-every label rotated), so a packing that rotates exactly the one label spoiling
-the plate's width is never produced. :func:`arms_scope` widens the ensemble in
-the running process by re-running the shipped candidate sweep with the N
-largest labels of each group pre-transposed, and keeps such a plan only when
-the policy being measured prefers it.
+Arms: the shipped ensemble rotates every label of a group or none of them, so a
+packing that turns exactly the labels spoiling a plate's width is never produced
+(the shipped selective-rotation arms add the wide-label groups; :func:`arms_scope`
+adds the exploratory ones this harness is still measuring).
 """
 
 from __future__ import annotations
 
-import enum
 import math
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
-from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Sequence, Tuple
 
-from plt_optimizer.generate.packing import layout as _layout_mod
+from plt_optimizer.generate.packing import layout as _layout
 from plt_optimizer.generate.packing.layout import (
-    DEFAULT_LABEL_SPACING,
-    PLATE_FILL_BAND,
+    DEFAULT_PACKING_POLICY,
+    PackingPolicy,
+    _plan_metrics_from_packer,
     _PlanMetrics,
 )
-from plt_optimizer.generate.schema import LayoutMode, PlateFill, RotationPreference
-
-
-class Term(enum.Enum):
-    """One measurable ranking term of a packing policy (values are YAML-facing)."""
-
-    MATERIAL = "material"
-    PLATE_FILL = "plate_fill"
-    COVERAGE = "coverage"
-    FILL_AXIS = "fill_axis"
-    CROSS_AXIS = "cross_axis"
-    INK_BBOX = "ink_bbox"
-    ROTATIONS = "rotations"
-
-
-#: The vocabulary in canonical (shipped ``rotation_preference: fill_axis``) order.
-CANONICAL: Tuple[Term, ...] = (
-    Term.MATERIAL,
-    Term.PLATE_FILL,
-    Term.COVERAGE,
-    Term.FILL_AXIS,
-    Term.CROSS_AXIS,
-    Term.INK_BBOX,
-    Term.ROTATIONS,
+from plt_optimizer.generate.schema import (
+    DEFAULT_PACKING_BANDS,
+    DEFAULT_PACKING_PRIORITY,
+    PACKING_BAND_FIELDS_BY_TERM,
+    PackingTerm,
 )
 
-#: Shipped ``rotation_preference: fill_axis`` == the canonical order.
-LEGACY_FILL_AXIS: Tuple[Term, ...] = CANONICAL
-#: Shipped ``rotation_preference: minimize`` == rotations promoted to slot 2.
-LEGACY_MINIMIZE: Tuple[Term, ...] = (
-    Term.MATERIAL,
-    Term.ROTATIONS,
-    Term.PLATE_FILL,
-    Term.COVERAGE,
-    Term.FILL_AXIS,
-    Term.CROSS_AXIS,
-    Term.INK_BBOX,
+if TYPE_CHECKING:  # pragma: no cover - import cycle guard, typing only
+    from plt_optimizer.generate.resolution import ResolvedJob
+
+#: The vocabulary, in canonical order.
+TERMS: Tuple[PackingTerm, ...] = DEFAULT_PACKING_PRIORITY
+
+#: The priority the shipped ranking used before bands existed: the canonical
+#: vocabulary order, compared exactly (every band 0.0).
+LEGACY_FILL_AXIS: Tuple[PackingTerm, ...] = DEFAULT_PACKING_PRIORITY
+
+#: ``rotation_preference: minimize`` expressed in the new vocabulary -- the same
+#: canonical order with rotations promoted to the first decisive term.
+LEGACY_MINIMIZE: Tuple[PackingTerm, ...] = (
+    PackingTerm.ROTATIONS,
+    PackingTerm.MATERIAL,
+    PackingTerm.PLATE_FILL,
+    PackingTerm.COVERAGE,
+    PackingTerm.FILL_AXIS,
+    PackingTerm.CROSS_AXIS,
+    PackingTerm.INK_BBOX,
 )
 
-#: Terms the historical whole-layout (``plate_fill: global``) path can measure;
-#: it only ever produces these scalars, so vector terms are neutral there.
-SCALAR_TERMS: Tuple[Term, ...] = (
-    Term.MATERIAL,
-    Term.FILL_AXIS,
-    Term.CROSS_AXIS,
-    Term.INK_BBOX,
-    Term.ROTATIONS,
-)
+#: The band set that compares exactly: the granularity the shipped ranking used
+#: (square-inch terms at 1e-4, ratios at 1e-6, rotations as whole labels).
+EXACT_BANDS: Dict[PackingTerm, float] = dict.fromkeys(PackingTerm, 0.0)
 
-#: True for the terms where a bigger value is the better plan.
-HIGHER_IS_BETTER: Dict[Term, bool] = {
-    Term.MATERIAL: False,
-    Term.PLATE_FILL: True,
-    Term.COVERAGE: True,
-    Term.FILL_AXIS: True,
-    Term.CROSS_AXIS: False,
-    Term.INK_BBOX: False,
-    Term.ROTATIONS: False,
-}
+#: The measured shop defaults (``docs/packing-ranking-defaults.md``): the band
+#: widths that keep every measured spec's material and plate count while
+#: preferring a squarer, less overhanging layout.
+DEFAULT_BANDS: Dict[PackingTerm, float] = dict(DEFAULT_PACKING_BANDS)
 
 
+#: The shipped ranking expressed as a policy: canonical order, exact comparison.
 def term_names() -> Tuple[str, ...]:
-    """Return the vocabulary as YAML-facing strings, in canonical order."""
-    return tuple(term.value for term in CANONICAL)
+    """The vocabulary names, in canonical order."""
+    return tuple(term.value for term in PackingTerm)
 
 
-def policy_from_names(names: Sequence[str]) -> Tuple[Term, ...]:
-    """Parse a priority list from YAML-facing names.
+def policy_from_names(names: Sequence[str]) -> Tuple[PackingTerm, ...]:
+    """Parse a priority list, rejecting unknown terms and duplicates.
 
     Args:
-        names: Vocabulary strings (see :func:`term_names`).
+        names: Vocabulary names, most important first.
 
     Returns:
-        The corresponding terms, in the given order.
+        The terms they name, in the given order.
 
     Raises:
-        ValueError: If a name is not in the vocabulary.
+        ValueError: A name is not in the vocabulary, or repeats.
     """
-    by_name = {term.value: term for term in Term}
-    unknown = [name for name in names if name not in by_name]
-    if unknown:
-        raise ValueError(f"unknown packing term(s) {unknown}; vocabulary: {list(by_name)}")
-    return tuple(by_name[name] for name in names)
+    known = {term.value: term for term in PackingTerm}
+    terms: List[PackingTerm] = []
+    for name in names:
+        key = name.strip().lower()
+        if key not in known:
+            raise ValueError(
+                f"unknown packing ranking term {name!r}; known: {', '.join(term_names())}"
+            )
+        term = known[key]
+        if term in terms:
+            raise ValueError(f"ranking term {key!r} listed twice")
+        terms.append(term)
+    if not terms:
+        raise ValueError("packing priority needs at least one term")
+    return tuple(terms)
 
 
+def exact_bands() -> Dict[PackingTerm, float]:
+    """A band set that compares every term exactly (all bands 0.0)."""
+    return dict(EXACT_BANDS)
+
+
+def default_bands() -> Dict[PackingTerm, float]:
+    """The measured shop default band set."""
+    return dict(DEFAULT_BANDS)
+
+
+# --------------------------------------------------------------------------------
+# Sweep-table conveniences: the report's band table is written as a named band per
+# vocabulary term, and its sweeps talk about "the canonical order".
+# --------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class BandSet:
-    """Per-term comparison bands; ``0.0`` is the shipped reading.
+    """One band per vocabulary term (the shape the report's band table is written in).
 
     Attributes:
-        material: Band in plate areas (``0.1`` = a tenth of a sheet).
-        plate_fill: Band as a fraction of the fill axis.
-        coverage: Band as a fraction of plate area.
-        fill_axis: Band as a fraction of the fill axis.
-        cross_axis: Band as a fraction of the cross axis.
-        ink_bbox: Band in plate areas.
-        rotations: Band in labels.
+        material: Slack on ``material``, as a fraction of one plate's area.
+        plate_fill: Slack on ``plate_fill``, as a fraction of the fill axis.
+        coverage: Slack on ``coverage``, as a fraction of the plate.
+        fill_axis: Slack on ``fill_axis``, as a fraction of the fill axis.
+        cross_axis: Slack on ``cross_axis``, as a fraction of the cross axis.
+        ink_bbox: Slack on ``ink_bbox``, as a fraction of one plate's area.
+        rotations: Slack on ``rotations``, in labels.
     """
 
     material: float = 0.0
-    plate_fill: float = PLATE_FILL_BAND
+    plate_fill: float = 0.0
     coverage: float = 0.0
-    fill_axis: float = PLATE_FILL_BAND
-    cross_axis: float = PLATE_FILL_BAND
+    fill_axis: float = 0.0
+    cross_axis: float = 0.0
     ink_bbox: float = 0.0
     rotations: float = 0.0
 
-    def for_term(self, term: Term) -> float:
-        """Return this band set's band for ``term``."""
+    def for_term(self, term: PackingTerm) -> float:
+        """The band this set declares for ``term``."""
         return float(getattr(self, term.value))
 
     def as_dict(self) -> Dict[str, float]:
-        """Return the band set as a JSON-friendly mapping."""
-        return {term.value: self.for_term(term) for term in CANONICAL}
+        """JSON-ready form (vocabulary names)."""
+        return {term.value: self.for_term(term) for term in PackingTerm}
+
+    def as_map(self) -> Dict[PackingTerm, float]:
+        """The bands keyed by term (what :class:`RankingPolicy` carries)."""
+        return {term: self.for_term(term) for term in PackingTerm}
 
 
-#: Bands that reproduce the shipped ranking reading term-for-term.
+#: Every term exact -- the granularity the shipped ranking compares at.
 LEGACY_BANDS = BandSet()
 
-#: The band set proposed as the shipped default (validated by the Phase 1 sweep).
-#: ``plate_fill=0.25`` is the load-bearing term: the seer plate-2 pair shows the
-#: shipped 0.1 band vetoes a 20%-narrower upright packing before coverage, ink
-#: envelope or rotation count ever get compared (see ``--band-probe``).
-PROPOSED_BANDS = BandSet(
-    material=0.0,
-    plate_fill=0.25,
-    # Coverage stays exact: plate 1 at 100% vs 97.4% is the strongest "this
-    # plate is genuinely full" signal the metrics carry, and banding it 0.1
-    # buries the upright plan again (lexicographic ranking means banding a
-    # lower term cannot rescue a decision a higher term already made).
-    coverage=0.0,
-    fill_axis=PLATE_FILL_BAND,
-    cross_axis=PLATE_FILL_BAND,
-    ink_bbox=0.05,
-    rotations=1.0,
-)
-
-
-# --------------------------------------------------------------------------- #
-# Reference plan: the anchor band-relative comparisons are measured from
-# --------------------------------------------------------------------------- #
-
-_REFERENCE: Optional[_PlanMetrics] = None
-
-
-def reset_reference(metrics: Optional[_PlanMetrics] = None) -> None:
-    """Set (or clear) the reference plan bands are measured against.
-
-    The packing code compares every candidate of a group against the group's
-    incumbent, so banding is anchored to one plan per group: the first plan
-    measured after the reset. :func:`arms_scope` resets at every group, so a
-    band means the same thing for every candidate the group compares.
-    """
-    global _REFERENCE  # noqa: PLW0603 - the shim's band anchor, process-scoped by design.
-
-    _REFERENCE = metrics
-
-
-def current_reference() -> Optional[_PlanMetrics]:
-    """Return the reference plan in force (``None`` before the first plan)."""
-    return _REFERENCE
-
-
-# --------------------------------------------------------------------------- #
-# Ranking policy
-# --------------------------------------------------------------------------- #
+#: The measured shop defaults (``docs/packing-ranking-defaults.md``).
+PROPOSED_BANDS = BandSet(**{term.value: DEFAULT_PACKING_BANDS[term] for term in PackingTerm})
 
 
 @dataclass(frozen=True)
 class RankingPolicy:
-    """An ordered priority plus the band each term compares in."""
+    """A packing ranking policy: the term order plus the per-term slack.
 
-    priority: Tuple[Term, ...] = LEGACY_FILL_AXIS
-    bands: BandSet = LEGACY_BANDS
+    Attributes:
+        priority: The terms to rank by, most important first.
+        bands: Slack per term; a difference inside one band is a tie. A
+            :class:`BandSet` or a mapping keyed by term both work.
+        name: Short label used in reports and on the command line; derived from
+            the priority when it is not given.
+    """
 
-    @property
-    def name(self) -> str:
-        """Short human label for reports (``material>plate_fill>…``)."""
-        return ">".join(term.value for term in self.priority)
+    priority: Tuple[PackingTerm, ...] = DEFAULT_PACKING_PRIORITY
+    bands: Dict[PackingTerm, float] = field(default_factory=dict)
+    name: str = ""
+
+    def __post_init__(self) -> None:
+        """Normalize the band container and derive a name when none was given."""
+        bands = self.bands.as_map() if isinstance(self.bands, BandSet) else dict(self.bands)
+        object.__setattr__(
+            self,
+            "bands",
+            {
+                (term if isinstance(term, PackingTerm) else PackingTerm(term)): float(band)
+                for term, band in bands.items()
+            },
+        )
+        if not self.name:
+            object.__setattr__(self, "name", ",".join(term.value for term in self.priority))
 
     def as_dict(self) -> Dict[str, Any]:
-        """Return the policy as a JSON-friendly mapping."""
-        return {"priority": [term.value for term in self.priority], **self.bands.as_dict()}
+        """JSON-ready form (vocabulary names)."""
+        return {
+            "name": self.name,
+            "priority": [term.value for term in self.priority],
+            "bands": {term.value: self.bands.get(term, 0.0) for term in self.priority},
+        }
 
-    def key(
-        self,
-        metrics: _PlanMetrics,
-        *,
-        reference: Optional[_PlanMetrics] = None,
-        scalar_only: bool = False,
-    ) -> Tuple[Any, ...]:
-        """Build the comparison key: banded prefix, then the exact shipped tail.
-
-        Args:
-            metrics: The plan's measured terms.
-            reference: Band anchor; defaults to :func:`current_reference` (and,
-                with no reference in force, to ``metrics`` itself, which makes
-                every banded component 0 for the first plan measured).
-            scalar_only: Rank with the scalar terms only (the historical
-                whole-layout path, which has no per-plate vectors).
+    def overrides(self) -> Dict[str, Any]:
+        """The schema fields this policy writes, keyed by field name.
 
         Returns:
-            A tuple comparable across plans of the same group; lower is better.
+            ``packing_priority`` (a list of vocabulary names) plus every
+            ``<term>_band`` value -- ready to merge into a raw job dict.
         """
-        anchor = _REFERENCE if reference is None else reference
-        anchor = metrics if anchor is None else anchor
-        prefix: List[Any] = []
-        for term in self.priority:
-            if scalar_only and term not in SCALAR_TERMS:
-                continue
-            prefix.extend(_components(term, metrics, anchor, self.bands))
-        tail = _scalar_tail(metrics) if scalar_only else _shipped_key(metrics)
-        return tuple(prefix) + tail
+        out: Dict[str, Any] = {"packing_priority": [term.value for term in self.priority]}
+        for term, field_name in PACKING_BAND_FIELDS_BY_TERM.items():
+            out[field_name] = float(self.bands.get(term, 0.0))
+        return out
 
 
-def _plate_area(metrics: _PlanMetrics) -> float:
-    """Mean plate area implied by a plan's nominal sheet area."""
-    plates = len(metrics.fill_bands)
-    return metrics.sheet_area / plates if plates else 0.0
+# The policies this harness names. The two LEGACY_* presets carry exact bands and
+# reproduce the shipped ranking term-for-term, which is what the parity check
+# measures; the rest are the measured defaults and the exploratory variants.
+SHIPPED_POLICY = RankingPolicy(LEGACY_FILL_AXIS, exact_bands(), "shipped")
+MINIMIZE_POLICY = RankingPolicy(LEGACY_MINIMIZE, exact_bands(), "minimize")
+DEFAULT_POLICY = RankingPolicy(LEGACY_FILL_AXIS, default_bands(), "default")
+
+#: The presets ``--check-equivalence`` measures: each must reproduce the
+#: recorded baseline plate map exactly (bands 0.0 == the shipped granularity).
+LEGACY_PRESETS: Dict[str, RankingPolicy] = {
+    "fill_axis": SHIPPED_POLICY,
+    "minimize": MINIMIZE_POLICY,
+}
+
+#: The policy with the shipped term order and the shipped bands (a no-op override
+#: against the code defaults) -- the baseline a policy delta is measured against.
+BASELINE_POLICY = SHIPPED_POLICY
 
 
-def _raw_value(term: Term, metrics: _PlanMetrics) -> Any:
-    """The term's raw measure in band units (ratios, plate areas, labels).
-
-    ``fill_bands`` arrives pre-quantized at :data:`PLATE_FILL_BAND`, so the fill
-    axis is measured in those shipped band units (see :func:`_band_size`);
-    recovering the ratios by multiplying would put every value on a float
-    boundary and lose a step to rounding.
-    """
-    if term is Term.MATERIAL:
-        return metrics.sheet_area
-    if term is Term.PLATE_FILL:
-        return metrics.fill_bands
-    if term is Term.COVERAGE:
-        return metrics.area_fills
-    if term is Term.FILL_AXIS:
-        return metrics.fill_axis
-    if term is Term.CROSS_AXIS:
-        return metrics.cross_axis
-    if term is Term.INK_BBOX:
-        return metrics.bbox_area
-    return metrics.rotations
-
-
-def _band_size(term: Term, band: float, metrics: _PlanMetrics) -> float:
-    """Convert a band from its documented unit into ``_raw_value`` units."""
-    if term in (Term.MATERIAL, Term.INK_BBOX):
-        return band * _plate_area(metrics)
-    if term is Term.PLATE_FILL:
-        # Band is a fraction of the axis; the measure is in PLATE_FILL_BAND steps.
-        return band / PLATE_FILL_BAND
-    return band
-
-
-def _components(
-    term: Term,
-    metrics: _PlanMetrics,
-    reference: _PlanMetrics,
-    bands: BandSet,
-) -> Tuple[Any, ...]:
-    """Ranking components for one term: 0 when the band absorbs the difference."""
-    band = bands.for_term(term)
-    if band == 0.0:
-        return _shipped_components(term, metrics)
-    values = _raw_value(term, metrics)
-    anchors = _raw_value(term, reference)
-    step = _band_size(term, band, metrics)
-    if term in (Term.PLATE_FILL, Term.COVERAGE):
-        # One component per plate THIS plan uses, nested like the shipped key, so
-        # plans are compared plate-by-plate and a plan with fewer plates loses no
-        # component it does not have (a prefix tie goes to the shorter vector,
-        # exactly as the shipped nested tuples compare).
-        components: List[float] = []
-        for index, value in enumerate(values):
-            anchor = anchors[index] if index < len(anchors) else value
-            components.append(_delta(value, anchor, step, better_high=HIGHER_IS_BETTER[term]))
-        return (tuple(components),)
-    return (
-        _delta(
-            float(values),
-            float(anchors),
-            step,
-            better_high=HIGHER_IS_BETTER[term],
-        ),
-    )
-
-
-def _delta(value: float, anchor: float, step: float, *, better_high: bool) -> float:
-    """Quantized, sign-corrected distance from the reference; 0 inside the band.
-
-    Truncation toward zero is what gives the knob its documented meaning: any
-    difference *smaller than the band* ties (an absolute grid, or rounding, would
-    absorb only half a band and put the tie boundary wherever the reference
-    happened to land). The mapping stays monotone in ``value``, so a band can
-    turn a shipped win into a tie and let the rest of the priority speak, but it
-    can never invert a shipped comparison.
-    """
-    difference = 0.0 if not step else _truncate((value - anchor) / step)
-    return -difference if better_high else difference
-
-
-def _truncate(ratio: float) -> float:
-    """Truncate toward zero, counting a value on the band edge as a full band."""
-    nudged = ratio + (1e-9 if ratio >= 0.0 else -1e-9)
-    return float(int(nudged))
-
-
-def _shipped_components(term: Term, metrics: _PlanMetrics) -> Tuple[Any, ...]:
-    """The shipped ranking reading of one term, exactly as ``layout.py`` computes it."""
-    if term is Term.MATERIAL:
-        return (round(metrics.sheet_area, 4),)
-    if term is Term.PLATE_FILL:
-        return (tuple(-band for band in metrics.fill_bands),)
-    if term is Term.COVERAGE:
-        return (tuple(-round(area, 6) for area in metrics.area_fills),)
-    if term is Term.FILL_AXIS:
-        return (-int(round(metrics.fill_axis / PLATE_FILL_BAND)),)
-    if term is Term.CROSS_AXIS:
-        return (int(round(metrics.cross_axis / PLATE_FILL_BAND)),)
-    if term is Term.INK_BBOX:
-        return (round(metrics.bbox_area, 4),)
-    return (metrics.rotations,)
-
-
-def _shipped_key(metrics: _PlanMetrics) -> Tuple[Any, ...]:
-    """The shipped plate-major key in canonical order (the exact-value tail)."""
-    tail: List[Any] = []
-    for term in CANONICAL:
-        tail.extend(_shipped_components(term, metrics))
-    return tuple(tail)
-
-
-def _scalar_tail(metrics: _PlanMetrics) -> Tuple[Any, ...]:
-    """Exact tail for the whole-layout path (no per-plate vectors exist there)."""
-    return (
-        round(metrics.sheet_area, 4),
-        -round(metrics.fill_axis, 4),
-        round(metrics.cross_axis, 4),
-        metrics.rotations,
-    )
-
-
-@contextmanager
-def policy_scope(policy: RankingPolicy) -> Iterator[RankingPolicy]:
-    """Rank plans by ``policy`` for the duration of the block.
-
-    Replaces the two ranking-key helpers in
-    :mod:`plt_optimizer.generate.packing.layout` (both are called by module
-    global name, so the replacement takes effect everywhere in the packing
-    module, including the flush-grid comparison). The shipped helpers are
-    restored on exit.
+def policy_by_name(name: str) -> RankingPolicy:
+    """Look a policy up by name, falling back to an explicit term list.
 
     Args:
-        policy: The policy to rank with.
+        name: A preset name (``shipped`` / ``minimize`` / ``default``) or a comma
+            separated priority list (``coverage,fill_axis,cross_axis``).
+
+    Returns:
+        The policy it names, with the measured default bands (exact bands for the
+        legacy presets).
+
+    Raises:
+        ValueError: An unknown preset name, or a term list with a bad term.
+    """
+    key = name.strip().lower()
+    if key in LEGACY_PRESETS:
+        return LEGACY_PRESETS[key]
+    if key in {"default", "measured"}:
+        return DEFAULT_POLICY
+    return RankingPolicy(policy_from_names(key.split(",")), default_bands(), key)
+
+
+def bands_from_env(overrides: Sequence[str]) -> Dict[PackingTerm, float]:
+    """Parse ``term=band`` overrides (``--band coverage=0.05``).
+
+    Args:
+        overrides: ``term=value`` strings.
+
+    Returns:
+        The band per term for every term (unlisted terms keep band 0.0).
+
+    Raises:
+        ValueError: A malformed override, or an unknown term.
+    """
+    bands = exact_bands()
+    known = {term.value: term for term in PackingTerm}
+    for item in overrides:
+        if "=" not in item:
+            raise ValueError(f"--band expects term=band, got {item!r}")
+        raw_term, _, raw_band = item.partition("=")
+        key = raw_term.strip().lower()
+        if key not in known:
+            raise ValueError(
+                f"unknown term {raw_term!r} in --band; known: {', '.join(term_names())}"
+            )
+        bands[known[key]] = float(raw_band)
+    return bands
+
+
+def policy_scope(job: ResolvedJob, policy: RankingPolicy) -> Iterator[ResolvedJob]:
+    """Apply ``policy`` to a prepared job by writing the real schema fields.
+
+    The fields cascade job -> plate exactly as a YAML job-level value would, and
+    packing reads them off the plates, so every number measured inside this scope
+    came out of the shipped ranking code with this policy in force.
+
+    Args:
+        job: A prepared job (mutated in place, then restored).
+        policy: The policy to apply.
 
     Yields:
-        The same policy, for the caller's convenience.
+        The same job, with ``policy`` in force on every plate.
     """
-
-    def plate_major_key(
-        metrics: _PlanMetrics,
-        rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-    ) -> Tuple[Any, ...]:
-        if _REFERENCE is None:
-            reset_reference(metrics)
-        return policy.key(metrics)
-
-    def whole_layout_key(
-        footprint: float,
-        fill_axis: float,
-        cross_axis: float,
-        rotations: int,
-        rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-    ) -> Tuple[Any, ...]:
-        metrics = _PlanMetrics(
-            sheet_area=footprint,
-            fill_bands=(),
-            fill_axis=fill_axis,
-            cross_axis=cross_axis,
-            area_fills=(),
-            bbox_area=footprint,
-            rotations=rotations,
-        )
-        return policy.key(metrics, scalar_only=True)
-
-    previous = (_layout_mod._plate_fill_rank_key, _layout_mod._fill_rank_key)
-    _layout_mod._plate_fill_rank_key = plate_major_key
-    _layout_mod._fill_rank_key = whole_layout_key
+    targets: List[Any] = [job.spec, *job.plates]
+    saved: List[Dict[str, Any]] = []
+    fields = policy.overrides()
+    for target in targets:
+        snapshot = {name: getattr(target, name, None) for name in fields}
+        saved.append(snapshot)
+        for name, value in fields.items():
+            if hasattr(target, name):
+                setattr(target, name, value)
     try:
-        yield policy
+        yield job
     finally:
-        (
-            _layout_mod._plate_fill_rank_key,
-            _layout_mod._fill_rank_key,
-        ) = previous
+        for target, snapshot in zip(targets, saved):
+            for name, value in snapshot.items():
+                setattr(target, name, value)
 
 
-# --------------------------------------------------------------------------- #
-# Selective-rotation arms (prototype of the Phase 3 ensemble widening)
-# --------------------------------------------------------------------------- #
+# --------------------------------------------------------------------------------
+
+#: The vocabulary, under the short name the report's tables use.
+Term = PackingTerm
+
+#: The canonical order (the shipped term order).
+CANONICAL: Tuple[PackingTerm, ...] = DEFAULT_PACKING_PRIORITY
+
+
+# --------------------------------------------------------------------------------
+# Arms: candidate plans the shipped ensemble never produces.
+# --------------------------------------------------------------------------------
+
+
+# --------------------------------------------------------------------------------
+# Arms: candidate plans the shipped ensemble never produces.
+# --------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class ArmsSpec:
-    """Which selective-rotation arms to add to the ensemble.
+    """Which exploratory selective-rotation arms to add to the ensemble.
+
+    The shipped ensemble already adds the wide-label arms
+    (:func:`plt_optimizer.generate.packing.layout._rotation_arms`). This spec adds
+    the arms the sweep is still measuring on top of those: "rotate the n largest
+    labels of the group", for each ``n``.
 
     Attributes:
-        enabled: When False the ensemble stays as shipped.
+        enabled: When False the ensemble stays exactly as shipped.
         sizes: For each ``n``, one arm that pre-transposes the ``n`` largest
             labels of the group (area descending, then rect id).
         max_rects: Skip arms for groups larger than this (cost guard).
@@ -513,6 +403,11 @@ def arm_logging(enabled: bool = True) -> Iterator[None]:
         _RECORD_ARM_PLANS = previous
 
 
+def _packing_policy(policy: RankingPolicy) -> PackingPolicy:
+    """The harness policy as the policy object packing ranks by."""
+    return PackingPolicy(priority=policy.priority, bands=dict(policy.bands))
+
+
 def _arm_subsets(
     rectangles_with_rid: Sequence[Tuple[float, float, Any]],
     sizes: Sequence[int],
@@ -520,8 +415,8 @@ def _arm_subsets(
     """Deterministic pre-transposed subsets: the n largest labels, for each n.
 
     Ranking is area descending then rect id ascending, so arm membership never
-    depends on dictionary order. A subset that covers the whole group is
-    skipped: that is the shipped all-rotated candidate, already in the ensemble.
+    depends on dictionary order. A subset that covers the whole group is skipped:
+    that is the shipped all-rotated candidate, already in the ensemble.
     """
     ranked = sorted(rectangles_with_rid, key=lambda entry: (-entry[0] * entry[1], str(entry[2][0])))
     subsets: List[Tuple[Any, ...]] = []
@@ -541,11 +436,11 @@ def _arm_metrics(
     """Measure an arm's packer, counting pre-transposed labels as rotations.
 
     The arm fed the packer swapped rectangles that keep the upright ``rid``
-    payload, so ``_plan_metrics_from_packer`` measures the geometry correctly
-    while its rotation count misses exactly the labels this arm swapped before
-    the packer saw them.
+    payload, so :func:`_plan_metrics_from_packer` measures the geometry correctly
+    while its rotation count misses exactly the labels this arm swapped before the
+    packer saw them.
     """
-    metrics = _layout_mod._plan_metrics_from_packer(packer, transpose, pad)
+    metrics = _plan_metrics_from_packer(packer, transpose, pad)
     if not pre_transposed:
         return metrics
     swapped = set(pre_transposed)
@@ -566,9 +461,9 @@ def _record(policy: RankingPolicy, arm: str, metrics: _PlanMetrics, key: Tuple[A
         {
             "policy": policy.name,
             "arm": arm,
-            "plates": len(metrics.fill_bands),
+            "plates": len(metrics.fill_ratios),
             "sheet_area": metrics.sheet_area,
-            "fill_bands": list(metrics.fill_bands),
+            "fill_ratios": [round(ratio, 6) for ratio in metrics.fill_ratios],
             "area_fills": [round(area, 6) for area in metrics.area_fills],
             "fill_axis": metrics.fill_axis,
             "cross_axis": metrics.cross_axis,
@@ -581,46 +476,42 @@ def _record(policy: RankingPolicy, arm: str, metrics: _PlanMetrics, key: Tuple[A
 
 @contextmanager
 def arms_scope(policy: RankingPolicy, arms: ArmsSpec) -> Iterator[None]:
-    """Widen every group's ensemble with selective-rotation arms for a block.
+    """Add the exploratory selective-rotation arms for a block.
 
     Wraps :func:`plt_optimizer.generate.packing.layout._pack_best`: the shipped
-    sweep runs first (the incumbent), then one shipped sweep per arm with that
-    arm's labels pre-transposed, and an arm's plan replaces the incumbent only
-    when ``policy`` prefers it. Cost is ``1 + len(arms.sizes)`` shipped sweeps
-    per group. The ``columns`` (transposed) frame is left exactly as shipped.
-
-    Entering the scope also anchors the band reference per group, so an arm's
-    plan and the incumbent's are banded against the same plan.
+    sweep runs first (the incumbent, shipped arms included), then one shipped
+    sweep per exploratory arm with that arm's labels pre-transposed, and an arm's
+    plan replaces the incumbent only when the real ranking prefers it -- the same
+    acceptance rule the shipped arms use, so what the sweep measures is what
+    ships.
 
     Args:
-        policy: Ranking used to accept or reject an arm's plan.
-        arms: Which arms to run.
+        policy: The policy in force for the run (used for the arm log).
+        arms: Which exploratory arms to run.
 
     Yields:
         ``None``.
     """
-    base = _layout_mod._pack_best
+    base = _layout._pack_best
+    rank_policy = _packing_policy(policy)
 
     def pack_best(
         rectangles_with_rid: List[Any],
         bin_specs: List[Tuple[float, float, str]],
         allow_rotation: bool = True,
-        layout: LayoutMode = LayoutMode.ROWS,
-        rotation_preference: RotationPreference = RotationPreference.FILL_AXIS,
-        plate_fill: PlateFill = PlateFill.PLATE_MAJOR,
-        label_spacing: float = DEFAULT_LABEL_SPACING,
+        layout: Any = None,
+        policy_rank: PackingPolicy = DEFAULT_PACKING_POLICY,
+        label_spacing: float = 0.125,
     ) -> Any:
-        reset_reference()
         incumbent = base(
             rectangles_with_rid,
             bin_specs,
             allow_rotation=allow_rotation,
             layout=layout,
-            rotation_preference=rotation_preference,
-            plate_fill=plate_fill,
+            policy=policy_rank,
             label_spacing=label_spacing,
         )
-        transpose = layout == LayoutMode.COLUMNS
+        transpose = layout == _layout.LayoutMode.COLUMNS
         if (
             not arms.enabled
             or not allow_rotation
@@ -630,10 +521,9 @@ def arms_scope(policy: RankingPolicy, arms: ArmsSpec) -> Iterator[None]:
             return incumbent
 
         pad = max(label_spacing, 0.0)
-        reference = _REFERENCE
         best_packer = incumbent
         incumbent_metrics = _arm_metrics(incumbent, transpose, pad, ())
-        best_key = policy.key(incumbent_metrics, reference=reference)
+        best_key = _layout._plan_rank_key(incumbent_metrics, rank_policy)
         _record(policy, "shipped", incumbent_metrics, best_key)
 
         for subset in _arm_subsets(rectangles_with_rid, arms.sizes):
@@ -647,19 +537,18 @@ def arms_scope(policy: RankingPolicy, arms: ArmsSpec) -> Iterator[None]:
                 bin_specs,
                 allow_rotation=allow_rotation,
                 layout=layout,
-                rotation_preference=rotation_preference,
-                plate_fill=plate_fill,
+                policy=policy_rank,
                 label_spacing=label_spacing,
             )
             metrics = _arm_metrics(packer, transpose, pad, subset)
-            key = policy.key(metrics, reference=reference)
+            key = _layout._plan_rank_key(metrics, rank_policy)
             _record(policy, f"rotate_top{len(subset)}", metrics, key)
             if key < best_key:
                 best_packer, best_key = packer, key
         return best_packer
 
-    _layout_mod._pack_best = pack_best
+    _layout._pack_best = pack_best
     try:
         yield None
     finally:
-        _layout_mod._pack_best = base
+        _layout._pack_best = base
