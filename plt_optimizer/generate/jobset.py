@@ -804,13 +804,15 @@ def _gate_pool_setting_warnings(contexts: Sequence[ResolvedJobContext]) -> list[
 
     # The packing ranking policy is job-level for the whole pool (one pool packs
     # as one run), so members that rank it differently need to say so. The policy
-    # is the term order plus the per-term slack, and it is a list -- compared as
-    # JSON so an ordering change reads as the difference it is.
+    # is the term order plus the per-term slack plus the rotation-arm budget, and
+    # it is a list -- compared as JSON so an ordering change reads as the
+    # difference it is.
     def _member_policy(context: ResolvedJobContext) -> str:
         """The ranking policy this member asks for, as a comparable string."""
         spec = context.spec
         bands = ", ".join(f"{field}={getattr(spec, field)}" for field in PACKING_BAND_FIELDS)
-        return f"[{','.join(t.value for t in spec.packing_priority)}] {bands}"
+        arms = getattr(spec, "rotation_arms", 0)
+        return f"[{','.join(t.value for t in spec.packing_priority)}] {bands} arms={arms}"
 
     first_policy = _member_policy(first)
     if any(_member_policy(context) != first_policy for context in contexts[1:]):

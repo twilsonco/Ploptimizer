@@ -6907,9 +6907,10 @@ LABEL_ID_SCHEME: str = "plt-label-identity/1"
 #:   copy adds a row and must not re-key the copies already accounted for.
 #: * ``order`` - report/presentation ordering only.
 #: * ``labels`` - sibling labels: editing one must not re-key the others.
-#: * ``plates`` / ``packing_priority`` + the ``<term>_band`` fields / ``layout``
-#:   / ``label_spacing`` / ``allow_rotation`` / ``left_clearance`` /
-#:   ``top_clearance`` - the sheet and the packer, not the label. Placement
+#: * ``plates`` / ``packing_priority`` + the ``<term>_band`` fields /
+#:   ``rotation_arms`` / ``layout`` / ``label_spacing`` / ``allow_rotation`` /
+#:   ``left_clearance`` / ``top_clearance`` - the sheet and the packer, not the
+#:   label. Placement
 #:   coordinates are packer OUTPUT: keying identity to them re-imports exactly
 #:   the run-sensitivity the 2026-12-02 determinism fix removed (a plate-size
 #:   edit moves every label and would silently re-key every accounting row).
@@ -6935,6 +6936,11 @@ _LABEL_ID_EXCLUDED_FIELDS: FrozenSet[str] = frozenset(
         # The packing ranking policy: packer input, not label content.
         "packing_priority",
         *PACKING_BAND_FIELDS,
+        # How many selective-rotation candidates the ensemble tries is the same
+        # kind of input as the order it ranks by -- it moves WHERE a label lands,
+        # never WHAT it engraves -- so turning arms on must not re-key a year of
+        # accounting rows.
+        "rotation_arms",
         "top_clearance",
         "material_weight_per_square_inch",
     }

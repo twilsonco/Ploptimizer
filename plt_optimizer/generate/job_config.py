@@ -1016,6 +1016,20 @@ class JobDefaults(BaseModel):
             "left out never decides anything."
         ),
     )
+    rotation_arms: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description=(
+            "Default rotation-arm count (job layer): how many sizes of the "
+            "rotation-arm ladder the packing ensemble tries (0 = off, the default; "
+            "4 = try arms of 1, 2, 3 and 5 labels). Each arm pre-rotates the largest "
+            "labels and re-runs the ensemble, and an arm's plan only wins if the "
+            "ranking prefers it, so arms add plans and never remove one -- at the "
+            "cost of roughly one extra ensemble sweep per arm. Raise it when a job "
+            "would pack better with a few specific labels standing up. See the "
+            "packing-priority-tuning skill."
+        ),
+    )
     material_band: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,

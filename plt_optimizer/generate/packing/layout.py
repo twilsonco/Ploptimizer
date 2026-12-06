@@ -55,6 +55,7 @@ from plt_optimizer.generate.schema import (
     DEFAULT_LAYOUT_MODE,
     DEFAULT_PACKING_BANDS,
     DEFAULT_PACKING_PRIORITY,
+    DEFAULT_ROTATION_ARMS,
     PACKING_BAND_FIELDS_BY_TERM,
     LabelShape,
     LayoutMode,
@@ -93,12 +94,23 @@ class PackingPolicy:
         bands: Per-term slack as ``(term, band)`` pairs. Plans whose difference on
             a term fits inside one band tie and the decision falls through to the
             next term; ``0.0`` compares exactly (at float resolution, not zero).
+        rotation_arms: How many sizes of the rotation-arm ladder the ensemble tries
+            (see :func:`_rotation_arm_subsets`): ``0`` disables selective rotation,
+            ``4`` tries arms of 1, 2, 3 and 5 labels. The ensemble's rotation
+            candidates otherwise come in two shapes -- every label upright, or every
+            label free to turn -- so a job where standing the two widest labels up
+            lets all the rest stay upright has no candidate to express it. An arm
+            pre-rotates the largest labels and re-runs the sweep, and every arm
+            competes against the same incumbent, so arms can only ever ADD a plan.
+            Each arm costs one extra ensemble sweep, so this trades packing time for
+            packing quality.
     """
 
     priority: Tuple[PackingTerm, ...] = DEFAULT_PACKING_PRIORITY
     bands: Tuple[Tuple[PackingTerm, float], ...] = tuple(
         sorted((term, float(band)) for term, band in DEFAULT_PACKING_BANDS.items())
     )
+    rotation_arms: int = DEFAULT_ROTATION_ARMS
 
     def band_of(self, term: PackingTerm) -> float:
         """The slack this policy allows on ``term`` (0.0 when it declares none)."""
@@ -423,6 +435,83 @@ PACK_CONFIGS_COLUMNS: Tuple[Tuple[type[Any], Callable[..., Any]], ...] = (
     (rectpack.SkylineBl, rectpack.SORT_DIFF),
     (rectpack.SkylineBl, rectpack.SORT_SSIDE),
 )
+
+#: Arm sizes tried by selective rotation, ascending (see
+#: :func:`_rotation_arm_subsets`). The count of entries used is the policy's
+#: `rotation_arms`, so ``rotation_arms: 4`` tries 1, 2, 3 and 5.
+ROTATION_ARM_LADDER: Tuple[int, ...] = (1, 2, 3, 5, 8, 13, 21, 34)
+
+#: Groups larger than this skip the arms: an arm re-runs the whole ensemble, and
+#: on a group this big the ensemble is already finding room for hundreds of
+#: labels, so the extra sweeps buy little.
+_ROTATION_ARM_MAX_RECTS: int = 400
+
+
+def _rotation_arm_subsets(
+    rectangles_with_rid: Sequence[_RectEntry],
+    count: int,
+) -> list[frozenset[str]]:
+    """Which labels to pre-rotate, largest first, one set per arm.
+
+    Labels are ranked by area (ties by label id, so the choice never depends on
+    dictionary order) and each arm takes a prefix of that order. A prefix that
+    covers the whole group is skipped -- turning *everything* is the shipped
+    all-rotated candidate the ensemble already runs.
+
+    Args:
+        rectangles_with_rid: The group's rectangles, in real space.
+        count: How many arm sizes to take off :data:`ROTATION_ARM_LADDER`.
+
+    Returns:
+        One id set per arm, empty set first (the unmodified group). Empty when
+        ``count`` is 0.
+    """
+    if count <= 0:
+        return []
+    if len(rectangles_with_rid) > _ROTATION_ARM_MAX_RECTS:
+        return []
+    ranked = sorted(
+        rectangles_with_rid,
+        key=lambda entry: (-entry[0] * entry[1], str(entry[2][0])),
+    )
+    subsets: list[frozenset[str]] = [frozenset()]
+    seen: set[frozenset[str]] = {frozenset()}
+    for size in ROTATION_ARM_LADDER[:count]:
+        if size <= 0 or size >= len(ranked):
+            continue
+        subset = frozenset(str(entry[2][0]) for entry in ranked[:size])
+        if subset in seen:
+            continue
+        seen.add(subset)
+        subsets.append(subset)
+    return subsets
+
+
+def _pre_rotate(
+    entries: Sequence[tuple[float, float, Any]],
+    arm: frozenset[str],
+) -> list[tuple[float, float, Any]]:
+    """Swap the dimensions of ``arm``'s labels, leaving their ``rid`` alone.
+
+    The ``rid`` payload keeps the label's real width, which is what rotation
+    detection compares against, so the packer sees these labels as packing a
+    rotated label in its base orientation: :func:`_count_rotated`,
+    :func:`_plan_metrics_from_packer` and :func:`_extract_packed_plates` all
+    report them as rotated with no special case here.
+
+    Args:
+        entries: Packer-space ``(width, height, rid)`` tuples.
+        arm: Label ids to swap. The empty set returns the entries unchanged.
+
+    Returns:
+        The swapped rectangles (a new list; the input is never mutated).
+    """
+    if not arm:
+        return list(entries)
+    return [
+        (height, width, rid) if str(rid[0]) in arm else (width, height, rid)
+        for width, height, rid in entries
+    ]
 
 
 def _render_labels_cache(
@@ -1103,55 +1192,79 @@ def _pack_best(
     best_key: Optional[Tuple[Any, ...]] = None
     reset_plan_reference()
 
-    for pack_algo, sort_algo in configs:
-        for rotation in orientations:
-            packer = cast(
-                # Quoted: ``_Packer`` is a Protocol inside ``if TYPE_CHECKING:``,
-                # so the bare name does not exist at runtime and an unquoted cast
-                # raises NameError on every packing call.
-                "_Packer",
-                rectpack.newPacker(
-                    mode=rectpack.PackingMode.Offline,
-                    bin_algo=rectpack.PackingBin.BFF,
-                    pack_algo=pack_algo,
-                    sort_algo=sort_algo,
-                    rotation=rotation,
-                ),
-            )
+    # Selective rotation (see `_rotation_arm_subsets`): one sweep per arm, the
+    # first arm being the unmodified group. The ensemble's two rotation shapes are
+    # "the packer may turn anything" and "nothing turns", so a plan that turns two
+    # specific labels has no candidate; an arm supplies one. Every arm competes
+    # under the same incumbent, so a group's result can only improve.
+    arms = (
+        _rotation_arm_subsets(rectangles_with_rid, policy.rotation_arms)
+        if allow_rotation
+        else [frozenset()]
+    )
+    # The first arm is always the unmodified group: with selective rotation off
+    # (or a group too big for arms) this list is exactly that one arm, so the
+    # sweep below always runs at least once.
+    if not arms:
+        arms = [frozenset()]
+    if len(arms) > 1:
+        logger.debug(
+            "Adding %d selective-rotation arm(s) to the ensemble (%d labels).",
+            len(arms) - 1,
+            len(rectangles_with_rid),
+        )
 
-            for w, h, rid in packer_rects:
-                packer.add_rect(w, h, rid=rid)
+    for arm in arms:
+        arm_rects = _pre_rotate(packer_rects, arm)
+        for pack_algo, sort_algo in configs:
+            for rotation in orientations:
+                packer = cast(
+                    # Quoted: ``_Packer`` is a Protocol inside ``if TYPE_CHECKING:``,
+                    # so the bare name does not exist at runtime and an unquoted cast
+                    # raises NameError on every packing call.
+                    "_Packer",
+                    rectpack.newPacker(
+                        mode=rectpack.PackingMode.Offline,
+                        bin_algo=rectpack.PackingBin.BFF,
+                        pack_algo=pack_algo,
+                        sort_algo=sort_algo,
+                        rotation=rotation,
+                    ),
+                )
 
-            for width, height, bid in packer_bins:
-                packer.add_bin(width, height, bid=bid)
+                for w, h, rid in arm_rects:
+                    packer.add_rect(w, h, rid=rid)
 
-            packer.pack()
+                for width, height, bid in packer_bins:
+                    packer.add_bin(width, height, bid=bid)
 
-            total_packed = sum(len(b) for b in packer)
+                packer.pack()
 
-            # Rank: full fits first; among equals the policy's ranking decides
-            # which plan wins. Partials rank by packed count only (ties keep the
-            # incumbent); they only matter for error reporting.
-            full_fit = total_packed == len(rectangles_with_rid)
-            best_full = best_packer is not None and best_packed == len(rectangles_with_rid)
-            candidate_metrics = _plan_metrics_from_packer(packer, transpose, pad)
-            candidate_key: Tuple[Any, ...] = _plan_rank_key(
-                candidate_metrics, policy, _band_reference(candidate_metrics)
-            )
-            if best_packer is None:
-                take = True
-            elif full_fit != best_full:
-                take = full_fit
-            elif full_fit:
-                assert best_key is not None  # set with every full-fit incumbent
-                take = candidate_key < best_key
-            else:
-                take = total_packed > best_packed
+                total_packed = sum(len(b) for b in packer)
 
-            if take:
-                best_packed = total_packed
-                best_key = candidate_key if full_fit else None
-                best_packer = packer
+                # Rank: full fits first; among equals the policy's ranking decides
+                # which plan wins. Partials rank by packed count only (ties keep the
+                # incumbent); they only matter for error reporting.
+                full_fit = total_packed == len(rectangles_with_rid)
+                best_full = best_packer is not None and best_packed == len(rectangles_with_rid)
+                candidate_metrics = _plan_metrics_from_packer(packer, transpose, pad)
+                candidate_key: Tuple[Any, ...] = _plan_rank_key(
+                    candidate_metrics, policy, _band_reference(candidate_metrics)
+                )
+                if best_packer is None:
+                    take = True
+                elif full_fit != best_full:
+                    take = full_fit
+                elif full_fit:
+                    assert best_key is not None  # set with every full-fit incumbent
+                    take = candidate_key < best_key
+                else:
+                    take = total_packed > best_packed
+
+                if take:
+                    best_packed = total_packed
+                    best_key = candidate_key if full_fit else None
+                    best_packer = packer
 
     assert best_packer is not None  # Config lists are never empty
     return best_packer
@@ -1733,7 +1846,12 @@ def policy_from_spec(
     for term, field_name in PACKING_BAND_FIELDS_BY_TERM.items():
         declared = getattr(spec, field_name, None)
         bands.append((term, fallback.band_of(term) if declared is None else float(declared)))
-    return PackingPolicy(priority=priority, bands=tuple(bands))
+    arms = getattr(spec, "rotation_arms", None)
+    return PackingPolicy(
+        priority=priority,
+        bands=tuple(bands),
+        rotation_arms=fallback.rotation_arms if arms is None else int(arms),
+    )
 
 
 def _group_packing_policy(plates: Sequence[PlateSpec], fallback: PackingPolicy) -> PackingPolicy:

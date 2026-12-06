@@ -475,6 +475,18 @@ DEFAULT_CROSS_AXIS_BAND: float = 0.30
 DEFAULT_INK_BBOX_BAND: float = 0.05
 DEFAULT_ROTATIONS_BAND: float = 1.0
 
+# How many sizes of the rotation-arm ladder the packing ensemble tries: 0 turns
+# selective rotation off, 4 tries arms of 1, 2, 3 and 5 labels (the ladder lives
+# in ``packing.layout.ROTATION_ARM_LADDER``). Each arm re-runs the whole ensemble
+# with its chosen labels pre-rotated, and an arm's plan only wins if this policy
+# ranks it first, so arms can add a plan but never remove one. The cost is pure
+# packing time (roughly one extra ensemble sweep per arm), the gain is plans the
+# ensemble cannot otherwise express -- "stand these two wide labels up and let
+# every other label stay upright". The shop default is 0: packing quality for jobs
+# being tuned is worth seconds, and a job that ships should pack identically
+# tomorrow.
+DEFAULT_ROTATION_ARMS: int = 0
+
 # The default band of every ranking term, keyed by term (the values above, in
 # vocabulary order). Shop-level overrides live in `job-config.json`.
 DEFAULT_PACKING_BANDS: Dict[PackingTerm, float] = {
@@ -512,7 +524,10 @@ PACKING_BAND_FIELDS_BY_TERM: dict[PackingTerm, str] = {
 # The tunable packing ranking fields (the ranking order plus the per-term
 # slack), in vocabulary order. Used by the job -> plate cascade and by config
 # plumbing.
-PACKING_CONFIG_FIELDS: tuple[str, ...] = ("packing_priority",) + PACKING_BAND_FIELDS
+PACKING_CONFIG_FIELDS: tuple[str, ...] = (
+    "packing_priority",
+    "rotation_arms",
+) + PACKING_BAND_FIELDS
 
 
 # Default air kept between neighbouring labels on a plate, inches. `0.0` is
@@ -3124,6 +3139,15 @@ class PlateSpec(BaseModel):
             "pass ranks by exactly one policy, so a pool of plates must agree."
         ),
     )
+    rotation_arms: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description=(
+            "Per-plate override for the job-level `rotation_arms`: how many "
+            "rotation-arm sizes the ensemble tries for this plate's group. See the "
+            "job-level `rotation_arms`."
+        ),
+    )
     material_band: Optional[float] = Field(
         default=None,
         ge=0.0,
@@ -3659,6 +3683,22 @@ class JobSpec(LabelAttributes):
             "more plate. Cascades job -> plate -> layout plan, and the "
             "'rotations' term is inert on the simple grid layouts (they never "
             "rotate)."
+        ),
+    )
+    rotation_arms: int = Field(
+        default=DEFAULT_ROTATION_ARMS,
+        ge=0,
+        description=(
+            "How many sizes of the rotation-arm ladder the packing ensemble tries "
+            "(0 = off, the default; 4 = try arms of 1, 2, 3 and 5 labels). The "
+            "ensemble's rotation candidates are all-or-nothing -- everything "
+            "upright, or everything free to turn -- so a plan that stands a couple "
+            "of specific labels upright has no candidate. An arm pre-rotates the "
+            "largest labels and re-runs the ensemble; its plan only wins if this "
+            "policy's ranking prefers it, so arms can add a plan and never remove "
+            "one. Each arm costs roughly one extra ensemble sweep, so this is a "
+            "packing-time-for-packing-quality dial, and raising it can only change "
+            "a job's layout for the better. See the packing-priority-tuning skill."
         ),
     )
     material_band: ExprFloat = Field(
