@@ -387,7 +387,7 @@ def pack(
         # the knobs this harness measures, so a spec that sets one at the job
         # level (with no per-plate override) must not silently measure as the
         # schema default.
-        policy=policy_from_spec(job.spec, DEFAULT_PACKING_POLICY),
+        policy=policy_from_spec(job, DEFAULT_PACKING_POLICY),
         label_spacing=DEFAULT_LABEL_SPACING if job.label_spacing is None else job.label_spacing,
     )
     return packed
