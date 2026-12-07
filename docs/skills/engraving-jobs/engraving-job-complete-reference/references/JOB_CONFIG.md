@@ -510,10 +510,10 @@ excluded from the docs byte-pin.
 | `text_chunk_mode` | `line` \| `word` \| null | — | unset | plates-layout-and-packing |
 | `layout` | LayoutMode \| null | — | **set** | plates-layout-and-packing |
 | `packing_priority` | list[PackingTerm] \| null | — | **set** | packing-priority-tuning |
-| `rotation_arms` | ? \| null | — | unset | packing-priority-tuning |
+| `rotation_arms` | ? \| null | — | **set** | packing-priority-tuning |
 | `material_band` | ? \| null | — | unset | packing-priority-tuning |
-| `head_fill_band` | ? \| null | — | unset | packing-priority-tuning |
-| `head_coverage_band` | ? \| null | — | unset | packing-priority-tuning |
+| `head_fill_band` | ? \| null | — | **set** | packing-priority-tuning |
+| `head_coverage_band` | ? \| null | — | **set** | packing-priority-tuning |
 | `plate_fill_band` | ? \| null | — | **set** | packing-priority-tuning |
 | `coverage_band` | ? \| null | — | **set** | packing-priority-tuning |
 | `fill_axis_band` | ? \| null | — | **set** | packing-priority-tuning |
