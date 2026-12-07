@@ -8,4 +8,4 @@ job:
   holes:
     - location: sides
   replacement_text_file: "2026-12-01 coolsys walmart 2482.txt"
-  layout: columns-simple
+  # layout: columns-simple

@@ -3,7 +3,7 @@ job:
   font: helv1
   material: kw
   h_margin: 0.2
-  layout: columns-simple
+  # layout: columns-simple
 
   labels:
     - id: a case tags
@@ -11,7 +11,7 @@ job:
       height: 1
       text_height: 0.75
       replacement_text_file: 2026-11-23 CES vons 1897 1x3.txt
-      order: 1
+      # order: 1
       holes:
         - location: sides
     - id: "b 2x4"
@@ -21,6 +21,7 @@ job:
       holes:
         - location: sides
       replacement_text_file: 2026-11-23 CES vons 1897 2x4.txt
+      # order: 2
     - id: c alarm placard
       width: 10
       height: 2

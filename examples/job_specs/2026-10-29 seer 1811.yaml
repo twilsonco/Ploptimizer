@@ -2,10 +2,6 @@ job:
   name: seer 1811
   material: kw
   font: helv1
-  # Both plans fill the sheet, so prefer labels engraved upright: the ranking the
-  # old ``rotation_preference: minimize`` asked for, in the vocabulary that
-  # replaced it (rotations ranked second, above the fill extents).
-  packing_priority: [material, rotations, plate_fill, coverage, fill_axis, cross_axis, ink_bbox]
 
   labels:
     - id: "1x3"
@@ -29,11 +25,11 @@ job:
       content:
         - text: "REFRIGERATION ALARM"
         - text: "CONTACT STORE MANAGER"
-    - id: "aci labels"
-      material: kw(uv)
-      width: 7
-      height: 5.33
-      text_height: 1
-      holes:
-        - location: sides
-      replacement_text_file: 2026-10-29 seer 1811 7x7.txt
+    # - id: "aci labels"
+    #   material: kw(uv)
+    #   width: 7
+    #   height: 5.33
+    #   text_height: 1
+    #   holes:
+    #     - location: sides
+    #   replacement_text_file: 2026-10-29 seer 1811 7x7.txt
