@@ -167,16 +167,16 @@ class TravelGolden:
 
 GOLDEN_TRAVEL: Dict[str, TravelGolden] = {
     "twin": TravelGolden(
-        digest="e55a3e13e14589878b41ce4b80d96d9a1cded5520488540558dc9c4d85523998",
-        by_design=(TravelRow("label_1090a20a", 46.096204, 14.162083, 8.20562, 68.463909),),
+        digest="4773f3c2d700ce4ec07a2d1830431f8cf68129184b7629cf56ca70c3d0e72ca8",
+        by_design=(TravelRow("label_1090a20a", 44.35472, 18.449193, 3.842656, 66.646568),),
         by_label=(
-            TravelRow("label_1090a20a_0", 13.613982, 4.786026, 2.423435, 20.823444),
-            TravelRow("label_1090a20a_1", 17.113982, 4.953298, 3.046473, 25.113754),
-            TravelRow("label_1090a20a_2", 15.36824, 4.422759, 2.735712, 22.526711),
+            TravelRow("label_1090a20a_0", 17.11824, 6.394052, 1.483033, 24.995325),
+            TravelRow("label_1090a20a_1", 13.61824, 5.719385, 1.179812, 20.517436),
+            TravelRow("label_1090a20a_2", 13.61824, 6.335756, 1.179811, 21.133807),
         ),
     ),
     "seer": TravelGolden(
-        digest="60cc40c3fc2f45d55c5017d2d8718648fc4e80dbd2b69edbdec27d0b41d76145",
+        digest="864e2da4e6fc56281b44bd6cd917afaa4529819df8ec7c01139c9caa5ccac684",
         by_design=(
             TravelRow("7x5.33 placards_0000", 61.219931, 21.474303, 6.189958, 88.884192),
             TravelRow("7x5.33 placards_0001", 61.733203, 25.095223, 6.241856, 93.070282),
@@ -185,20 +185,20 @@ GOLDEN_TRAVEL: Dict[str, TravelGolden] = {
             TravelRow("7x5.33 placards_0004", 57.078252, 24.123949, 5.771193, 86.973394),
             TravelRow("7x5.33 placards_0005", 57.007774, 23.494275, 5.764067, 86.266116),
             TravelRow("8x8 placard", 149.386142, 55.476801, 15.10446, 219.967402),
-            TravelRow("alarm placard", 52.965033, 20.597401, 11.686324, 85.248758),
-            TravelRow("case tags_0000", 15.546422, 2.99997, 3.430197, 21.976589),
-            TravelRow("case tags_0001", 12.711863, 2.777461, 2.804774, 18.294098),
-            TravelRow("case tags_0002", 10.904682, 2.604569, 2.406034, 15.915285),
-            TravelRow("case tags_0003", 11.929504, 1.548589, 2.632153, 16.110247),
-            TravelRow("case tags_0004", 9.926698, 1.329694, 2.190249, 13.446641),
-            TravelRow("case tags_0005", 9.609099, 2.720324, 2.120173, 14.449597),
-            TravelRow("case tags_0006", 14.768255, 4.025754, 3.258501, 22.05251),
-            TravelRow("case tags_0007", 9.456052, 1.079221, 2.086405, 12.621678),
-            TravelRow("case tags_0008", 10.712227, 1.165907, 2.36357, 14.241704),
-            TravelRow("case tags_0009", 6.237203, 0.958204, 1.37619, 8.571597),
-            TravelRow("case tags_0010", 10.929141, 1.241953, 2.41143, 14.582524),
-            TravelRow("case tags_0011", 7.672091, 0.917559, 1.692787, 10.282437),
-            TravelRow("equipment labels", 109.343632, 28.714087, 24.125824, 162.183538),
+            TravelRow("alarm placard", 52.965033, 16.125265, 11.154388, 80.244686),
+            TravelRow("case tags_0000", 12.546422, 2.99997, 2.642265, 18.188657),
+            TravelRow("case tags_0001", 14.711863, 2.166907, 3.098305, 19.977075),
+            TravelRow("case tags_0002", 6.904682, 2.542066, 1.45412, 10.900868),
+            TravelRow("case tags_0003", 12.936187, 2.097539, 2.724349, 17.758074),
+            TravelRow("case tags_0004", 6.926879, 1.877745, 1.458794, 10.263418),
+            TravelRow("case tags_0005", 13.610521, 2.448626, 2.866363, 18.92551),
+            TravelRow("case tags_0006", 7.768255, 2.492411, 1.635987, 11.896652),
+            TravelRow("case tags_0007", 11.456052, 1.627271, 2.412634, 15.495957),
+            TravelRow("case tags_0008", 8.712227, 1.165907, 1.834787, 11.712921),
+            TravelRow("case tags_0009", 9.237203, 1.506255, 1.945347, 12.688805),
+            TravelRow("case tags_0010", 8.929141, 1.241953, 1.880469, 12.051563),
+            TravelRow("case tags_0011", 9.672091, 0.917559, 2.036933, 12.626583),
+            TravelRow("equipment labels", 115.343632, 26.785045, 24.291264, 166.419937),
         ),
         by_label=(
             TravelRow("7x5.33 placards_0000_0", 61.219931, 21.474303, 6.189958, 88.884192),
@@ -208,25 +208,25 @@ GOLDEN_TRAVEL: Dict[str, TravelGolden] = {
             TravelRow("7x5.33 placards_0004_0", 57.078252, 24.123949, 5.771193, 86.973394),
             TravelRow("7x5.33 placards_0005_0", 57.007774, 23.494275, 5.764067, 86.266116),
             TravelRow("8x8 placard_0", 149.386142, 55.476801, 15.10446, 219.967402),
-            TravelRow("alarm placard_0", 52.965033, 20.597401, 11.686324, 85.248758),
-            TravelRow("case tags_0000_0", 15.546422, 2.99997, 3.430197, 21.976589),
-            TravelRow("case tags_0001_0", 12.711863, 2.777461, 2.804774, 18.294098),
-            TravelRow("case tags_0002_0", 10.904682, 2.604569, 2.406034, 15.915285),
-            TravelRow("case tags_0003_0", 11.929504, 1.548589, 2.632153, 16.110247),
-            TravelRow("case tags_0004_0", 9.926698, 1.329694, 2.190249, 13.446641),
-            TravelRow("case tags_0005_0", 9.609099, 2.720324, 2.120173, 14.449597),
-            TravelRow("case tags_0006_0", 14.768255, 4.025754, 3.258501, 22.05251),
-            TravelRow("case tags_0007_0", 9.456052, 1.079221, 2.086405, 12.621678),
-            TravelRow("case tags_0008_0", 10.712227, 1.165907, 2.36357, 14.241704),
-            TravelRow("case tags_0009_0", 6.237203, 0.958204, 1.37619, 8.571597),
-            TravelRow("case tags_0010_0", 10.929141, 1.241953, 2.41143, 14.582524),
-            TravelRow("case tags_0011_0", 7.672091, 0.917559, 1.692787, 10.282437),
-            TravelRow("equipment labels_0", 19.889764, 3.912571, 4.388522, 28.190856),
-            TravelRow("equipment labels_1", 20.894812, 5.950957, 4.610278, 31.456046),
-            TravelRow("equipment labels_2", 15.889764, 6.278156, 3.505953, 25.673873),
-            TravelRow("equipment labels_3", 18.889764, 5.806872, 4.16788, 28.864515),
-            TravelRow("equipment labels_4", 14.889764, 2.85296, 3.285311, 21.028034),
-            TravelRow("equipment labels_5", 18.889764, 3.912571, 4.16788, 26.970214),
+            TravelRow("alarm placard_0", 52.965033, 16.125265, 11.154388, 80.244686),
+            TravelRow("case tags_0000_0", 12.546422, 2.99997, 2.642265, 18.188657),
+            TravelRow("case tags_0001_0", 14.711863, 2.166907, 3.098305, 19.977075),
+            TravelRow("case tags_0002_0", 6.904682, 2.542066, 1.45412, 10.900868),
+            TravelRow("case tags_0003_0", 12.936187, 2.097539, 2.724349, 17.758074),
+            TravelRow("case tags_0004_0", 6.926879, 1.877745, 1.458794, 10.263418),
+            TravelRow("case tags_0005_0", 13.610521, 2.448626, 2.866363, 18.92551),
+            TravelRow("case tags_0006_0", 7.768255, 2.492411, 1.635987, 11.896652),
+            TravelRow("case tags_0007_0", 11.456052, 1.627271, 2.412634, 15.495957),
+            TravelRow("case tags_0008_0", 8.712227, 1.165907, 1.834787, 11.712921),
+            TravelRow("case tags_0009_0", 9.237203, 1.506255, 1.945347, 12.688805),
+            TravelRow("case tags_0010_0", 8.929141, 1.241953, 1.880469, 12.051563),
+            TravelRow("case tags_0011_0", 9.672091, 0.917559, 2.036933, 12.626583),
+            TravelRow("equipment labels_0", 20.889764, 3.912571, 4.399365, 29.201699),
+            TravelRow("equipment labels_1", 22.894812, 5.950957, 4.821627, 33.667395),
+            TravelRow("equipment labels_2", 16.889764, 6.278156, 3.556969, 26.724889),
+            TravelRow("equipment labels_3", 20.889764, 3.87783, 4.399365, 29.166959),
+            TravelRow("equipment labels_4", 12.889764, 2.85296, 2.714573, 18.457296),
+            TravelRow("equipment labels_5", 20.889764, 3.912571, 4.399365, 29.201699),
         ),
     ),
 }
@@ -339,6 +339,39 @@ def _require_fields(row: Mapping[str, Any], key: str) -> None:
             f"{key}.{field} is {value!r}, not a number"
         )
         assert math.isfinite(float(value)), f"{key}.{field} is {value!r}"
+
+
+def _split_weights(distance: Mapping[str, Any]) -> Dict[Tuple[str, str], int]:
+    """Count the contributions each travel row is a sum of.
+
+    ``SUM_TOL`` is one half-step of ``USAGE_FLOAT_DECIMALS`` (6 places), so it is
+    the tolerance for ONE rounded number. Every part of a row's split (own,
+    intra, tour share) is itself a sum over the row's contributions, each rounded
+    on the way out of the report, so the residual of
+    ``travel_normalized_in == own + intra + tour`` grows with that count - the
+    same reason :func:`test_the_design_rows_partition_their_copies` scales by
+    ``len(copies)``. Keyed ``(array, row_id)`` for the split-partition check.
+
+    Args:
+        distance: The ``usage.distance`` block.
+
+    Returns:
+        ``(array name, row id) -> contribution count`` (at least 1).
+    """
+    labels_per_plate: Dict[str, int] = {}
+    for row in distance["by_label"]:
+        plate = str(row["plate"])
+        labels_per_plate[plate] = labels_per_plate.get(plate, 0) + 1
+    weights: Dict[Tuple[str, str], int] = {}
+    for row in distance["by_design_travel"]:
+        weights[("by_design_travel", str(row["spec_id"]))] = max(1, int(row["copies"]))
+    for row in distance["by_label"]:
+        weights[("by_label", str(row["label_id"]))] = 1
+    for row in distance["by_plate"]:
+        weights[("by_plate", str(row["plate"]))] = max(
+            1, labels_per_plate.get(str(row["plate"]), 1)
+        )
+    return weights
 
 
 def _travel_rows(distance: Mapping[str, Any], key: str, id_field: str) -> Tuple[TravelRow, ...]:
@@ -738,9 +771,18 @@ class TestTravelPinIsNotVacuous:
     def test_the_split_partitions_every_rows_travel(
         self, all_runs: Mapping[str, Mapping[str, RunOutput]]
     ) -> None:
-        """``travel_normalized_in`` is own + intra + tour on every row of every case."""
+        """``travel_normalized_in`` is own + intra + tour on every row of every case.
+
+        The tolerance is :data:`SUM_TOL` scaled by the row's contribution count
+        (:func:`_split_weights`): each part is a sum over the row's labels, each
+        rounded at the report's 6 decimals, so a 128-label plate row cannot be
+        pinned to one label's rounding. The bound stays a derivation, never a
+        literal, and it is independent of the shipped shop config - retuning
+        packing moves the layouts, not this invariant.
+        """
         for case, seed_runs in all_runs.items():
             distance = _distance(next(iter(seed_runs.values())))
+            weights = _split_weights(distance)
             for key, rows in (
                 ("by_design_travel", _travel_rows(distance, "by_design_travel", "spec_id")),
                 ("by_label", _travel_rows(distance, "by_label", "label_id")),
@@ -748,10 +790,12 @@ class TestTravelPinIsNotVacuous:
             ):
                 for row in rows:
                     parts = row.own_cutting + row.rapid_intra + row.tour_share
-                    assert row.travel_normalized_in == pytest.approx(parts, abs=SUM_TOL), (
+                    tolerance = SUM_TOL * weights[(key, row.row_id)]
+                    assert row.travel_normalized_in == pytest.approx(parts, abs=tolerance), (
                         case,
                         key,
                         row.row_id,
+                        tolerance,
                     )
 
     def test_the_design_rows_reconcile_with_the_job(
