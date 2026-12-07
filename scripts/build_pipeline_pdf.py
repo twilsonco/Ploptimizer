@@ -215,6 +215,7 @@ LATEX_GLYPH_MAP: Dict[str, str] = {
     "\u2248": r"$\approx$",  # ALMOST EQUAL TO
     "\u00b1": r"$\pm$",  # PLUS-MINUS SIGN
     "\u00d7": r"$\times$",  # MULTIPLICATION SIGN
+    "\u00b2": r"$^{2}$",  # SUPERSCRIPT TWO
     "\u00f7": r"$\div$",  # DIVISION SIGN
     "\u2212": r"$-$",  # MINUS SIGN
     "\u00b7": r"\textperiodcentered{}",  # MIDDLE DOT
