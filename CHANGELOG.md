@@ -4,6 +4,21 @@
 
 ### Breaking Changes
 
+* **generate / schema:** a label `order` no longer rejects a job that bin packs — it is **ignored with a warning**.
+  `order` is a placement rank only the `*-simple` grid-fill layouts honour, and a `layout` of `columns` (the
+  default when unset) / `rows` ranks placement by used material and discards a declared sequence, so the schema
+  used to fail the whole spec. Now the rank is dropped (`order` resolves to `None`, so the labels place in
+  declaration order) and one `WARNING` names the labels/field, the layout in play, and the `*-simple` fix —
+  which keeps a rank parked on the labels valid for the moment `layout: columns-simple` is switched back on
+  (the mixed case, a `*-simple` job with a plate overriding to a bin-packing mode, ignores the rank whole).
+  - `JobSpec._reject_label_order_with_bin_packing_layout` → `_ignore_label_order_without_simple_layout`; the
+    job-level single-label shorthand behaves the same, and `order` + a `labels` list at the job level is still
+    rejected (a rank that ranks nothing)
+  - Docs: the `order` field descriptions in `schema.py` (generated into `JOB_SPEC.md`, `job_spec.schema.json`
+    and the `plates-layout-and-packing` skill) plus `packing/AGENTS.md`
+  - Pins: `tests/test_schema.py::TestLabelOrderIgnoredWithBinPackingLayout` (renamed; the five rejection tests
+    now assert order-ignored + warning text, silence on the all-simple job, and `order: null` staying silent)
+
 * **generate:** every run now **recreates its `pdf/` and `generation_report/` directories** as well — the rule that
   already covered `plt/` now covers all three artifact trees, so a run's proofs and a run's report
   are exactly that run's. A retired revision's proof is no longer left beside the current one to be

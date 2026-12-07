@@ -11,6 +11,7 @@ This test suite validates:
 
 from __future__ import annotations
 
+import logging
 import math
 from pathlib import Path
 from typing import Any, List, cast
@@ -833,13 +834,32 @@ class TestLayoutMode:
         assert job.allow_rotation is False
 
 
-class TestLabelOrderValidation:
-    """``order`` is a simple-layout-only placement rank.
+def _order_warnings(caplog: pytest.LogCaptureFixture) -> List[str]:
+    """Return the ``order``-ignored warning texts captured so far.
+
+    Args:
+        caplog: The pytest log fixture.
+
+    Returns:
+        One string per emitted "Ignoring ... 'order'" warning.
+    """
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno >= logging.WARNING
+        and "Ignoring" in record.getMessage()
+        and "'order'" in record.getMessage()
+    ]
+
+
+class TestLabelOrderIgnoredWithBinPackingLayout:
+    """``order`` is a simple-layout-only placement rank, ignored elsewhere.
 
     The grid-fill engines place labels one at a time, so a rank is honoured
     exactly there; ``rectpack`` ranks layouts by used material and discards a
-    declared sequence, so the schema rejects the combination instead of
-    ignoring it.
+    declared sequence, so the schema drops the rank (with a warning naming the
+    labels) instead of rejecting the job -- a rank parked on a label is valid
+    the moment the author switches the layout to a ``*-simple`` mode.
     """
 
     @staticmethod
@@ -896,8 +916,10 @@ class TestLabelOrderValidation:
         assert job.labels is not None
         assert job.labels[0].order == -1
 
-    def test_order_rejected_on_the_default_bin_packing_layout(self, tmp_path: Path) -> None:
-        """An unset layout defaults to `columns` (bin packing): `order` is rejected."""
+    def test_order_ignored_on_the_default_bin_packing_layout(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """An unset layout defaults to `columns` (bin packing): `order` is dropped."""
         path = self._write(
             tmp_path,
             "order_default.yaml",
@@ -912,11 +934,19 @@ class TestLabelOrderValidation:
             "      content:\n"
             "        - text: 'A'\n",
         )
-        with pytest.raises((ValidationError, ValueError), match="only the\n?.*simple"):
-            parse_yaml(path)
+        with caplog.at_level(logging.WARNING, logger="plt_optimizer.generate.schema"):
+            job = parse_yaml(path)
+        assert job.labels is not None
+        assert job.labels[0].order is None
+        warnings = _order_warnings(caplog)
+        assert len(warnings) == 1
+        assert "columns" in warnings[0]
+        assert "columns-simple" in warnings[0]
 
-    def test_order_rejected_on_explicit_bin_packing_layout(self, tmp_path: Path) -> None:
-        """`layout: rows` bin packs, so a declared placement sequence is refused."""
+    def test_order_ignored_on_explicit_bin_packing_layout(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """`layout: rows` bin packs, so a declared placement sequence is dropped."""
         path = self._write(
             tmp_path,
             "order_rows.yaml",
@@ -932,11 +962,17 @@ class TestLabelOrderValidation:
             "      content:\n"
             "        - text: 'A'\n",
         )
-        with pytest.raises((ValidationError, ValueError), match="discarded"):
-            parse_yaml(path)
+        with caplog.at_level(logging.WARNING, logger="plt_optimizer.generate.schema"):
+            job = parse_yaml(path)
+        assert job.labels is not None
+        assert job.labels[0].order is None
+        assert "rows" in _order_warnings(caplog)[0]
+        assert "discards a declared sequence" in _order_warnings(caplog)[0]
 
-    def test_order_rejected_when_one_plate_bin_packs(self, tmp_path: Path) -> None:
-        """A mixed job is refused: a rank spanning both engines has no meaning."""
+    def test_order_ignored_when_one_plate_bin_packs(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """A mixed job ignores the rank: it spans both engines, so it has no meaning."""
         path = self._write(
             tmp_path,
             "order_mixed.yaml",
@@ -961,9 +997,16 @@ class TestLabelOrderValidation:
             "        - text: 'A'\n",
         )
         # p1 declares no layout, so it inherits the job's simple mode; p2
-        # overrides with a bin-packing mode, and that is the mix refused.
-        with pytest.raises((ValidationError, ValueError), match="rows"):
-            parse_yaml(path)
+        # overrides with a bin-packing mode, and that mix drops the rank whole
+        # (honouring it on p1 only would rank half the job).
+        with caplog.at_level(logging.WARNING, logger="plt_optimizer.generate.schema"):
+            job = parse_yaml(path)
+        assert job.labels is not None
+        assert [label.order for label in job.labels] == [None]
+        warnings = _order_warnings(caplog)
+        assert len(warnings) == 1
+        assert "rows" in warnings[0]
+        assert "has no defined meaning" in warnings[0]
 
     def test_order_accepted_when_every_plate_is_simple(self, tmp_path: Path) -> None:
         """Job and plate layouts all grid-fill: the rank is honoured everywhere."""
@@ -1017,8 +1060,10 @@ class TestLabelOrderValidation:
         assert job.labels is not None
         assert job.labels[0].order is None
 
-    def test_order_rejection_names_the_offending_label(self, tmp_path: Path) -> None:
-        """The message points at the label to fix, not just the rule."""
+    def test_order_warning_names_the_offending_label(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """The warning points at the label to fix, not just the rule."""
         path = self._write(
             tmp_path,
             "order_named.yaml",
@@ -1033,8 +1078,11 @@ class TestLabelOrderValidation:
             "      content:\n"
             "        - text: 'A'\n",
         )
-        with pytest.raises((ValidationError, ValueError), match="head_tag"):
-            parse_yaml(path)
+        with caplog.at_level(logging.WARNING, logger="plt_optimizer.generate.schema"):
+            job = parse_yaml(path)
+        assert job.labels is not None
+        assert job.labels[0].order is None
+        assert "head_tag" in _order_warnings(caplog)[0]
 
     def test_order_accepted_when_a_plate_declares_no_layout(self, tmp_path: Path) -> None:
         """A plate with no layout inherits the job's simple mode (and the rank).
@@ -1121,7 +1169,9 @@ class TestLabelOrderValidation:
         job = parse_yaml(path)
         assert job.order is None
 
-    def test_job_level_order_is_rejected_on_a_bin_packing_layout(self, tmp_path: Path) -> None:
+    def test_job_level_order_is_ignored_on_a_bin_packing_layout(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The shorthand rank is checked against the layout like a label rank."""
         path = self._write(
             tmp_path,
@@ -1135,11 +1185,17 @@ class TestLabelOrderValidation:
             "  content:\n"
             "    - text: 'A'\n",
         )
-        with pytest.raises((ValidationError, ValueError), match="only the"):
-            parse_yaml(path)
+        with caplog.at_level(logging.WARNING, logger="plt_optimizer.generate.schema"):
+            job = parse_yaml(path)
+        assert job.order is None
+        warnings = _order_warnings(caplog)
+        assert len(warnings) == 1
+        assert "job-level 'order'" in warnings[0]
 
-    def test_job_level_order_rejection_names_the_job(self, tmp_path: Path) -> None:
-        """The shorthand rejection names the job, the only label it produces."""
+    def test_job_level_order_warning_points_at_the_shorthand(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """The shorthand warning names the job-level field it dropped."""
         path = self._write(
             tmp_path,
             "order_job_named.yaml",
@@ -1151,8 +1207,12 @@ class TestLabelOrderValidation:
             "  content:\n"
             "    - text: 'A'\n",
         )
-        with pytest.raises((ValidationError, ValueError), match="OrderJobNamed"):
-            parse_yaml(path)
+        with caplog.at_level(logging.WARNING, logger="plt_optimizer.generate.schema"):
+            job = parse_yaml(path)
+        assert job.order is None
+        warnings = _order_warnings(caplog)
+        assert len(warnings) == 1
+        assert "job-level 'order'" in warnings[0]
 
 
 class TestLabelSpecValidation:

@@ -1777,11 +1777,12 @@ class LabelAttributes(TextAttributes):
             "after it. Labels that omit it keep declaration order and place "
             "after every declared rank; equal ranks keep declaration order; "
             "all instances of a `count` / `replacement_text_file` label keep "
-            "their own expansion order. Rejected on a job that bin packs "
-            "('columns' / 'rows'): that engine ranks layouts by used "
-            "material, so a declared placement sequence would be silently "
-            "discarded. Round labels place through the ellipse packer, which "
-            "packs by adjacency, and ignore it. At the job level it is the "
+            "their own expansion order. Ignored on a job that bin packs "
+            "('columns' / 'rows') -- that engine ranks layouts by used "
+            "material, so the rank is dropped with a warning naming the labels "
+            "and they place in declaration order -- and ignored for round "
+            "labels, which place through the ellipse packer (adjacency). At "
+            "the job level it is the "
             "single-label shorthand: accepted only when the job declares no "
             "`labels` list, where it ranks the one label the job produces "
             "(together with the other jobs of a jobset on a shared sheet); "
@@ -2588,10 +2589,10 @@ class LabelSpec(LabelAttributes):
             "value first, unset labels keeping declaration order after every "
             "declared rank, equal ranks keeping declaration order, and a "
             "label's own `count` / `replacement_text_file` instances staying "
-            "together. Rejected on a job that bin packs ('columns' / 'rows'), "
-            "which ranks layouts by used material and would discard it, and "
-            "ignored for round labels, which place through the ellipse "
-            "packer."
+            "together. Ignored on a job that bin packs ('columns' / 'rows'), "
+            "which ranks layouts by used material and discards a declared "
+            "sequence (the rank is dropped with a warning), and ignored for "
+            "round labels, which place through the ellipse packer."
         ),
     )
 
@@ -4172,47 +4173,60 @@ class JobSpec(LabelAttributes):
         return self
 
     @model_validator(mode="after")
-    def _reject_label_order_with_bin_packing_layout(self) -> JobSpec:
-        """Reject a label `order` on a job that does not grid-fill every plate.
+    def _ignore_label_order_without_simple_layout(self) -> JobSpec:
+        """Drop (and warn about) an `order` a layout that bin packs will discard.
 
         `order` is a placement rank, and only the simple grid-fill engine
         places labels in a declared sequence. ``rectpack`` sorts rectangles by
         area and ranks the layouts it produces by used material (see
         :data:`~plt_optimizer.generate.packing.layout.PACK_CONFIGS`), so a rank
         handed to it is thrown away; the ellipse packer places round labels by
-        adjacency and does the same. Declaring `order` where it cannot be
-        honoured asks for an engraving sequence the packer cannot produce, so
-        it is rejected rather than quietly ignored -- the shop reads `order` as
-        an instruction about which label gets engraved, not as a hint.
+        adjacency and does the same. Nothing contradictory is being asked for:
+        the labels all get placed, just ranked by material - so this warns and
+        ignores instead of rejecting, exactly like its sibling
+        :meth:`_warn_rotation_term_with_simple_layout` warns about a ranking
+        term a simple layout ignores.
 
-        Every layout in play must be a simple mode: the job value (the default
-        `columns` counts when unset) and each plate's *effective* mode -- a
-        plate that declares no layout inherits the job's, so only a plate that
-        overrides with a bin-packing mode breaks the rule. A mixed job packs
-        one declaration-ordered pass per mode and a rank spanning two engines
-        has no defined meaning.
+        Ignoring is also what makes the field usable as a parked preference.
+        A spec author keeps `order` on the labels while experimenting with the
+        layout and flips `layout: columns-simple` back on to switch the ranking
+        in; rejecting here would make the two settings mutually exclusive and
+        force the author to delete (and retype) a rank that is valid the moment
+        the layout changes.
+
+        Which layouts are in play is decided the same way the simple engine
+        reads them: the job value (the default `columns` counts when unset)
+        plus each plate's *effective* mode -- a plate that declares no layout
+        inherits the job's, so only a plate that overrides with a bin-packing
+        mode makes the job non-simple. A mixed job packs one pass per mode and
+        a rank spanning two engines has no defined meaning, so a job that mixes
+        a simple mode with a bin-packing one has its rank ignored whole rather
+        than honoured on the simple plates only.
 
         A job-level `order` (the single-label shorthand, accepted only when no
         `labels` list is declared) ranks the job's one label just like a
-        label-level rank, so it is checked the same way.
+        label-level rank, so it is dropped the same way. Clearing it is what
+        makes the ignore real: the packer reads `order` only through
+        :func:`~plt_optimizer.generate.packing.simple_grid._placement_rank`, so
+        a cleared rank leaves the labels in content order everywhere. The rank
+        is cleared in place (a top-level `mode="after"` validator may not
+        return a replacement model), so every label of the parsed spec carries
+        `order: None`, exactly as if it had never been declared.
 
         Returns:
-            Self for method chaining.
-
-        Raises:
-            ValueError: If any label declares `order` while the job layout, or
-                any plate override, is not a simple grid-fill mode.
+            Self for method chaining (with the ignored `order` cleared).
         """
         ranked = [
             label.id
             for label in self.labels or []
             if "order" in label.model_fields_set and label.order is not None
         ]
+        ranked_job_level = False
         if not ranked and "order" in self.model_fields_set and self.order is not None:
-            # Single-label shorthand: the job's name is how its one implicit
-            # label is known, so name that in the error.
-            ranked = [self.name]
-        if not ranked:
+            # Single-label shorthand: the warning names the job-level field, the
+            # one rank the job declares.
+            ranked_job_level = True
+        if not ranked and not ranked_job_level:
             return self
         job_mode = self.layout or DEFAULT_LAYOUT_MODE
         declared = [
@@ -4225,15 +4239,36 @@ class JobSpec(LabelAttributes):
             ),
         ]
         bin_packed = sorted({mode.value for mode in declared if mode not in SIMPLE_LAYOUT_MODES})
-        if bin_packed:
-            raise ValueError(
-                f"label(s) {', '.join(ranked)} declare 'order', which only the "
-                "simple grid-fill layouts ('columns-simple' / 'rows-simple') "
-                f"honour: this job packs with {', '.join(bin_packed)}, where "
-                "placement is ranked by used material and a declared order is "
-                "discarded. Set the layout to a '*-simple' mode, or remove "
-                "'order'."
+        if not bin_packed:
+            return self
+        names = ", ".join(ranked)
+        field = "the job-level 'order'" if ranked_job_level else f"the 'order' of label(s) {names}"
+        layout_list = ", ".join(bin_packed)
+        if len(bin_packed) == len(declared):
+            reason = (
+                f"this job packs with {layout_list}, which ranks placement by "
+                "used material and discards a declared sequence"
             )
+        else:
+            reason = (
+                f"{layout_list} packs by used material and discards a declared "
+                "sequence, so a rank spanning this job's layouts has no "
+                "defined meaning"
+            )
+        logger.warning(
+            "Ignoring %s: only the simple grid-fill layouts ('columns-simple' "
+            "/ 'rows-simple') place labels in a declared sequence, and %s. The "
+            "labels are placed in declaration order instead; set the layout to "
+            "a '*-simple' mode to have 'order' applied.",
+            field,
+            reason,
+        )
+        if ranked_job_level:
+            self.order = None
+            return self
+        for label in self.labels or []:
+            if "order" in label.model_fields_set and label.order is not None:
+                label.order = None
         return self
 
     @model_validator(mode="after")

@@ -384,12 +384,14 @@ leftover → `LayoutFitError` paths are all reused untouched.
   and a label's own `count` / replacement instances stay contiguous in
   expansion order (`seq` is the pre-pack content index). A job that declares
   no rank is byte-identical to before. The rank is read **only** here:
-  `JobSpec._reject_label_order_with_bin_packing_layout` rejects `order`
-  unless every layout in play (job value, defaulting to `columns`, plus each
-  plate override) is a `*-simple` mode, because `rectpack` ranks plans by used
-  material and discards a placement sequence. Pinned by
+  `JobSpec._ignore_label_order_without_simple_layout` drops `order` (clears it
+  to `None` and logs a warning naming the labels) unless every layout in play
+  (job value, defaulting to `columns`, plus each plate override) is a
+  `*-simple` mode, because `rectpack` ranks plans by used material and
+  discards a placement sequence -- a rank parked on a label stays valid for
+  when the author switches the layout to `*-simple`. Pinned by
   `tests/test_layout.py::TestSimpleLayoutOrder` and
-  `tests/test_schema.py::TestLabelOrderValidation`.
+  `tests/test_schema.py::TestLabelOrderIgnoredWithBinPackingLayout`.
 - Example fixture: `tests_deps/simple_layout_job.yaml` (pinned by
   `tests/test_layout.py::TestSimpleLayout::test_simple_fixture_job_pins_the_mixed_size_grid`)
   — 10 3x1 + 10 4x1 labels on a 24x16 sheet: column 1 stacks 16 labels
