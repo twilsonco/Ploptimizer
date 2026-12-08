@@ -270,6 +270,11 @@ plan.
 
 ## 10. Corpus-wide tail sweep: do extra rotation subsets buy packing?
 
+> **Superseded by section 10.1.** The tables below were produced with a probe bug
+> (the incumbent plan was keyed on an absolute band basis while the candidates were
+> keyed on the shared-reference basis, so the ink term was disarmed). Coverage,
+> method and caps stand; the acceptance counts and ink totals do not.
+
 `scripts/probes/tail_sweep2.py` sweeps the **least-filled plate** of every spec
 in the corpus, trying every subset of its labels of size **1** plus pairs of the
 12 largest labels (`AREA_TOP_K=12`, `MAX_TAIL=30`, `MAX_PAIRS=200`,
@@ -319,6 +324,64 @@ What the corpus says:
   open an ink floor the ensemble had not already reached.
 - Coverage caveat: 10 of 76 specs have tails larger than 30 labels and were never
   searched, so "the corpus" means the 62 swept ones.
+
+## 10.1. Corrected corpus sweep (shared-reference keys)
+
+`scripts/probes/tail_sweep2.py:294` keyed the incumbent tail with
+`_plan_rank_key(ref, policy)` - a **reference-free** call. Banded slots encode
+band steps *relative to the reference* passed in, so the incumbent's slot 3
+(ink_bbox, band 0.05 x plate area) came out as a large absolute number while every
+candidate's slot 3 was relative to `ref` and therefore near zero. Any candidate
+within nine ink bands of the incumbent cleared the ink term outright, which is
+where the "209 sq in of ink cost" in section 10 came from. Production never keys a
+plan this way: every plan in an ensemble is compared against one shared reference
+(`layout.py:1506` even passes the reference as its own). Fixed by keying the
+incumbent against itself, `_plan_rank_key(ref, policy, reference=ref)`.
+
+Same corpus, same caps (76 inputs, 62 swept, 10 tails over 30 labels skipped, 4
+spec-level errors: three `LayoutFitError` coolsys sheets where no legal repack of
+the tail exists, plus `jobset example B.yaml`'s `kw` material):
+
+| policy | specs accepting | tail-ink wins | ink saved | ink cost | rotation wins | rotations saved |
+|---|---|---|---|---|---|---|
+| shop priority (`shipped`) | 28 / 62 | 2 | 37 sq in | 69 sq in | **26** | **80** |
+| `rotations_band: 0.0` (`rot_exact`) | 28 / 62 | 2 | 37 sq in | 69 sq in | 26 | 80 |
+| `ink_exact` (ink first, exact) | 32 / 62 | **11** | **117 sq in** | **0** | 26 | 52 |
+
+Best tail wins: `2026-11-09 coolsys walmart 3620 1827` 118.7 → **96.0** (-19%),
+`2026-11-19 DC TJ 145 751` 84.0 → 70.0 with 2 rotations → 0, and under ink-first
+also `descender_adjust_demo` 90.0 → 72.0, `2026-12-04 inline toolpath` 192.0 →
+176.0, `rounded_rect_demo` 97.6 → 87.1, `lists_demo` 79.8 → 69.8,
+`2026-11-24 adk coolsys CES` 45.0 → 36.0.
+
+Reading of the shop priority as configured
+(`[material, head_coverage, ink_bbox, head_fill, fill_axis, cross_axis, rotations]`,
+all bands 0.05/0.1):
+
+- **Ink is not last, and it still does not bank the win.** `ink_bbox` is third, so
+  the search no longer spends ink the way the buggy run reported; what it spends
+  now (69 sq in) is bought by slot 2, `head_coverage`, whose greedy reading of the
+  first plate moves as soon as the tail is repacked. Ink then only breaks ties
+  inside its own 0.05 band.
+- **The reliable yield is rotation count: 26 of 62 specs, 80 rotations.** That is
+  the lever the tail search pulls under this priority.
+- **The ink headroom is real, and the priority decides whether it is used.** With
+  ink first the same candidates give 117 sq in across 11 specs with **zero** ink
+  cost and 52 fewer rotations. The search is not the constraint.
+- **Banding rotations changes nothing** (`rot_exact` is identical to `shipped`),
+  consistent with section 5: the accepted winners already tie the incumbent on
+  rotations.
+- **Cost of the search**: pairs are quadratic in `AREA_TOP_K=12`, not in the tail,
+  so a tail group gets 19 singles + 66 pairs ≈ 85 extra packs. Measured on the
+  seer: 23.8 s at cap 0 vs 37.3 s at cap 2 for the whole spec (1.57x), all of it on
+  the tail group.
+
+**Is a <=2 tail scan worth shipping?** On this evidence it is worth shipping as a
+tail-plate-only, budget-capped arm if the goal is fewer rotated labels - 26 of 62
+specs, 80 rotations, ~1.5x on the tail group - while accepting a small ink spend
+under the current priority. If the goal is ink, the cheaper lever is the priority
+order (ink before the two greedy head terms), not a larger ensemble: ink-first
+banked 117 sq in from candidates the ensemble already generates.
 
 ## 11. Open questions
 

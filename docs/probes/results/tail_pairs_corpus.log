@@ -1,40 +1,43 @@
+WARNING:matplotlib:/Users/haiiro/.matplotlib is not a writable directory
+WARNING:matplotlib:Matplotlib created a temporary cache directory at /var/folders/83/bh57t1mn5357yms5361m8rrm0000gn/T/matplotlib-pxs98dlp because there was an issue with the default path ({configdir}); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+WARNING:matplotlib.font_manager:Matplotlib is building the font cache; this may take a moment.
 [1/76]
 === 2026-07-22 sunwest.yaml: skipped (tail 100 > 30)
 [2/76]
 === 2026-09-28 adk.yaml  8 labels, 1 plates, ink 192, rot 0; tail 8 labels 12x16; searched 36 in 0.0s
-    shipped    accepts   36/36 winner ink 224 (from 192) rot 0 (from 0) cross 0.583 (from 0.500) size 2
-    rot_exact  accepts   36/36 winner ink 224 (from 192) rot 0 (from 0) cross 0.583 (from 0.500) size 2
+    shipped    accepts    0/36
+    rot_exact  accepts    0/36
     ink_exact  accepts    0/36
 [3/76]
-=== 2026-09-30 coolsys.yaml  25 labels, 1 plates, ink 225, rot 0; tail 25 labels 15x15; searched 91 in 0.1s
-    shipped    accepts   91/91 winner ink 240 (from 225) rot 0 (from 0) cross 0.625 (from 0.625) size 1
-    rot_exact  accepts   91/91 winner ink 240 (from 225) rot 0 (from 0) cross 0.625 (from 0.625) size 1
-    ink_exact  accepts    0/91
+=== 2026-09-30 coolsys.yaml  25 labels, 1 plates, ink 225, rot 0; tail 25 labels 15x15; searched 325 in 0.4s
+    shipped    accepts  280/325 winner ink 240 (from 225) rot 0 (from 0) cross 0.625 (from 0.625) size 1
+    rot_exact  accepts  280/325 winner ink 240 (from 225) rot 0 (from 0) cross 0.625 (from 0.625) size 1
+    ink_exact  accepts    0/325
 [4/76]
 === 2026-10-06 seer intrachunk opt PLT.yaml  1 labels, 1 plates, ink 20, rot 1; tail 1 labels 2x10; searched 1 in 0.0s
     shipped    accepts    1/1 winner ink 20 (from 20) rot 0 (from 1) cross 0.083 (from 0.083) size 1
     rot_exact  accepts    1/1 winner ink 20 (from 20) rot 0 (from 1) cross 0.083 (from 0.083) size 1
-    ink_exact  accepts    0/1
+    ink_exact  accepts    1/1 winner ink 20 (from 20) rot 0 (from 1) cross 0.083 (from 0.083) size 1
 [5/76]
 === 2026-10-06 seer intrachunk opt TTF.yaml  1 labels, 1 plates, ink 20, rot 1; tail 1 labels 2x10; searched 1 in 0.0s
     shipped    accepts    1/1 winner ink 20 (from 20) rot 0 (from 1) cross 0.083 (from 0.083) size 1
     rot_exact  accepts    1/1 winner ink 20 (from 20) rot 0 (from 1) cross 0.083 (from 0.083) size 1
-    ink_exact  accepts    0/1
+    ink_exact  accepts    1/1 winner ink 20 (from 20) rot 0 (from 1) cross 0.083 (from 0.083) size 1
 [6/76]
-=== 2026-10-06 seer wb.yaml  14 labels, 1 plates, ink 112, rot 5; tail 19 labels 7x16; searched 85 in 0.1s
-    shipped    accepts   85/85 winner ink 112 (from 112) rot 0 (from 5) cross 0.292 (from 0.292) size 2
-    rot_exact  accepts   85/85 winner ink 112 (from 112) rot 0 (from 5) cross 0.292 (from 0.292) size 2
-    ink_exact  accepts    0/85
+=== 2026-10-06 seer wb.yaml  14 labels, 1 plates, ink 112, rot 5; tail 19 labels 7x16; searched 190 in 0.2s
+    shipped    accepts   19/190 winner ink 112 (from 112) rot 0 (from 5) cross 0.292 (from 0.292) size 2
+    rot_exact  accepts   19/190 winner ink 112 (from 112) rot 0 (from 5) cross 0.292 (from 0.292) size 2
+    ink_exact  accepts    4/190 winner ink 112 (from 112) rot 0 (from 5) cross 0.292 (from 0.292) size 2
 [7/76]
 === 2026-10-06 seer wk-uv.yaml  7 labels, 1 plates, ink 240, rot 0; tail 7 labels 15x16; searched 28 in 0.0s
-    shipped    accepts   28/28 winner ink 240 (from 240) rot 0 (from 0) cross 0.625 (from 0.625) size 1
-    rot_exact  accepts   28/28 winner ink 240 (from 240) rot 0 (from 0) cross 0.625 (from 0.625) size 1
+    shipped    accepts    0/28
+    rot_exact  accepts    0/28
     ink_exact  accepts    0/28
 [8/76]
-=== 2026-10-06 seer.yaml  21 labels, 2 plates, ink 352, rot 5; tail 19 labels 7x16; searched 85 in 0.1s
-    shipped    accepts   85/85 winner ink 112 (from 112) rot 0 (from 5) cross 0.292 (from 0.292) size 2
-    rot_exact  accepts   85/85 winner ink 112 (from 112) rot 0 (from 5) cross 0.292 (from 0.292) size 2
-    ink_exact  accepts    0/85
+=== 2026-10-06 seer.yaml  21 labels, 2 plates, ink 352, rot 5; tail 19 labels 7x16; searched 190 in 0.2s
+    shipped    accepts   19/190 winner ink 112 (from 112) rot 0 (from 5) cross 0.292 (from 0.292) size 2
+    rot_exact  accepts   19/190 winner ink 112 (from 112) rot 0 (from 5) cross 0.292 (from 0.292) size 2
+    ink_exact  accepts    4/190 winner ink 112 (from 112) rot 0 (from 5) cross 0.292 (from 0.292) size 2
 [9/76]
 === 2026-10-07 coolsys 1 big label sc 1.yaml  1 labels, 1 plates, ink 384, rot 0; tail 1 labels 24x16; searched 0 in 0.0s
     shipped    accepts    0/0
@@ -67,85 +70,85 @@
 === 2026-10-22 coolsys 241113-0506 placard.yaml  1 labels, 1 plates, ink 54, rot 1; tail 1 labels 6x9; searched 1 in 0.0s
     shipped    accepts    1/1 winner ink 54 (from 54) rot 0 (from 1) cross 0.250 (from 0.250) size 1
     rot_exact  accepts    1/1 winner ink 54 (from 54) rot 0 (from 1) cross 0.250 (from 0.250) size 1
-    ink_exact  accepts    0/1
+    ink_exact  accepts    1/1 winner ink 54 (from 54) rot 0 (from 1) cross 0.250 (from 0.250) size 1
 [18/76]
 === 2026-10-22 coolsys target 2206 placard.yaml  1 labels, 1 plates, ink 24, rot 1; tail 1 labels 4x6; searched 1 in 0.0s
     shipped    accepts    1/1 winner ink 24 (from 24) rot 0 (from 1) cross 0.167 (from 0.167) size 1
     rot_exact  accepts    1/1 winner ink 24 (from 24) rot 0 (from 1) cross 0.167 (from 0.167) size 1
-    ink_exact  accepts    0/1
+    ink_exact  accepts    1/1 winner ink 24 (from 24) rot 0 (from 1) cross 0.167 (from 0.167) size 1
 [19/76]
-=== 2026-10-23 coolsys walmart 2315.yaml  20 labels, 1 plates, ink 120, rot 20; tail 20 labels 8x15; searched 86 in 0.1s
-    shipped    accepts   86/86 winner ink 135 (from 120) rot 0 (from 20) cross 0.375 (from 0.333) size 2
-    rot_exact  accepts   86/86 winner ink 135 (from 120) rot 0 (from 20) cross 0.375 (from 0.333) size 2
-    ink_exact  accepts    0/86
+=== 2026-10-23 coolsys walmart 2315.yaml  20 labels, 1 plates, ink 120, rot 20; tail 20 labels 8x15; searched 210 in 0.2s
+    shipped    accepts   25/210 winner ink 135 (from 120) rot 0 (from 20) cross 0.375 (from 0.333) size 2
+    rot_exact  accepts   25/210 winner ink 135 (from 120) rot 0 (from 20) cross 0.375 (from 0.333) size 2
+    ink_exact  accepts    0/210
 [20/76]
 === 2026-10-27 coolsys target 1118.yaml  3 labels, 1 plates, ink 18, rot 3; tail 3 labels 2x9; searched 6 in 0.0s
     shipped    accepts    0/6
     rot_exact  accepts    0/6
     ink_exact  accepts    0/6
 [21/76]
-=== 2026-10-28 coolsys safeway 1504.yaml  27 labels, 1 plates, ink 96, rot 0; tail 27 labels 6x16; searched 93 in 0.1s
-    shipped    accepts   93/93 winner ink 96 (from 96) rot 0 (from 0) cross 0.250 (from 0.250) size 1
-    rot_exact  accepts   93/93 winner ink 96 (from 96) rot 0 (from 0) cross 0.250 (from 0.250) size 1
-    ink_exact  accepts    0/93
+=== 2026-10-28 coolsys safeway 1504.yaml  27 labels, 1 plates, ink 96, rot 0; tail 27 labels 6x16; searched 378 in 0.5s
+    shipped    accepts    0/378
+    rot_exact  accepts    0/378
+    ink_exact  accepts    0/378
 [22/76]
 === 2026-10-29 coolsys target 2164 test more line spacing.yaml  1 labels, 1 plates, ink 18, rot 1; tail 1 labels 3x6; searched 1 in 0.0s
-    shipped    accepts    0/1
-    rot_exact  accepts    0/1
-    ink_exact  accepts    0/1
+    shipped    accepts    1/1 winner ink 18 (from 18) rot 0 (from 1) cross 0.125 (from 0.125) size 1
+    rot_exact  accepts    1/1 winner ink 18 (from 18) rot 0 (from 1) cross 0.125 (from 0.125) size 1
+    ink_exact  accepts    1/1 winner ink 18 (from 18) rot 0 (from 1) cross 0.125 (from 0.125) size 1
 [23/76]
 === 2026-10-29 coolsys target 2164 test.yaml  1 labels, 1 plates, ink 18, rot 1; tail 1 labels 3x6; searched 1 in 0.0s
-    shipped    accepts    0/1
-    rot_exact  accepts    0/1
-    ink_exact  accepts    0/1
+    shipped    accepts    1/1 winner ink 18 (from 18) rot 0 (from 1) cross 0.125 (from 0.125) size 1
+    rot_exact  accepts    1/1 winner ink 18 (from 18) rot 0 (from 1) cross 0.125 (from 0.125) size 1
+    ink_exact  accepts    1/1 winner ink 18 (from 18) rot 0 (from 1) cross 0.125 (from 0.125) size 1
 [24/76]
 === 2026-10-29 coolsys target 2164.yaml  2 labels, 1 plates, ink 36, rot 2; tail 2 labels 3x12; searched 3 in 0.0s
-    shipped    accepts    3/3 winner ink 36 (from 36) rot 0 (from 2) cross 0.125 (from 0.125) size 2
-    rot_exact  accepts    3/3 winner ink 36 (from 36) rot 0 (from 2) cross 0.125 (from 0.125) size 2
-    ink_exact  accepts    0/3
+    shipped    accepts    1/3 winner ink 36 (from 36) rot 0 (from 2) cross 0.125 (from 0.125) size 2
+    rot_exact  accepts    1/3 winner ink 36 (from 36) rot 0 (from 2) cross 0.125 (from 0.125) size 2
+    ink_exact  accepts    1/3 winner ink 36 (from 36) rot 0 (from 2) cross 0.125 (from 0.125) size 2
 [25/76]
-=== 2026-10-29 coolsys walmart 3850 1827.yaml  157 labels, 3 plates, ink 960, rot 0; tail 29 labels 12x16; searched 95 in 0.2s
-    shipped    accepts   95/95 winner ink 192 (from 192) rot 0 (from 0) cross 0.500 (from 0.500) size 1
-    rot_exact  accepts   95/95 winner ink 192 (from 192) rot 0 (from 0) cross 0.500 (from 0.500) size 1
-    ink_exact  accepts    0/95
+=== 2026-10-29 coolsys walmart 3850 1827.yaml  157 labels, 3 plates, ink 960, rot 0; tail 29 labels 12x16; searched 429 in 0.6s
+    shipped    accepts    0/429
+    rot_exact  accepts    0/429
+    ink_exact  accepts    0/429
 [26/76]
-=== 2026-10-29 seer 1811.yaml  147 labels, 2 plates, ink 576, rot 1; tail 19 labels 12x16; searched 85 in 0.1s
-    shipped    accepts   85/85 winner ink 192 (from 192) rot 0 (from 1) cross 0.500 (from 0.500) size 1
-    rot_exact  accepts   85/85 winner ink 192 (from 192) rot 0 (from 1) cross 0.500 (from 0.500) size 1
-    ink_exact  accepts    0/85
+=== 2026-10-29 seer 1811.yaml  147 labels, 2 plates, ink 576, rot 1; tail 19 labels 12x16; searched 190 in 0.2s
+    shipped    accepts  190/190 winner ink 192 (from 192) rot 0 (from 1) cross 0.500 (from 0.500) size 1
+    rot_exact  accepts  190/190 winner ink 192 (from 192) rot 0 (from 1) cross 0.500 (from 0.500) size 1
+    ink_exact  accepts  190/190 winner ink 192 (from 192) rot 0 (from 1) cross 0.500 (from 0.500) size 1
 [27/76]
 === 2026-10-30 CES vons 1735.yaml: skipped (tail 128 > 30)
 [28/76]
 === 2026-10-30 RMS.yaml  6 labels, 1 plates, ink 210, rot 0; tail 6 labels 14x15; searched 21 in 0.0s
-    shipped    accepts   21/21 winner ink 228 (from 210) rot 0 (from 0) cross 0.792 (from 0.583) size 2
-    rot_exact  accepts   21/21 winner ink 228 (from 210) rot 0 (from 0) cross 0.792 (from 0.583) size 2
+    shipped    accepts    0/21
+    rot_exact  accepts    0/21
     ink_exact  accepts    0/21
 [29/76]
 === 2026-11-03 coolsys walmart 2315.yaml  5 labels, 1 plates, ink 30, rot 5; tail 5 labels 2x15; searched 15 in 0.0s
-    shipped    accepts   15/15 winner ink 36 (from 30) rot 0 (from 5) cross 0.125 (from 0.083) size 2
-    rot_exact  accepts   15/15 winner ink 36 (from 30) rot 0 (from 5) cross 0.125 (from 0.083) size 2
+    shipped    accepts    0/15
+    rot_exact  accepts    0/15
     ink_exact  accepts    0/15
 [30/76]
 === 2026-11-09 coolsys target 2957.yaml: skipped (tail 84 > 30)
 [31/76]
-=== 2026-11-09 coolsys walmart 3620 1827.yaml  24 labels, 1 plates, ink 119, rot 0; tail 24 labels 7x16; searched 90 in 0.1s
-    shipped    accepts   90/90 winner ink 96 (from 119) rot 0 (from 0) cross 0.250 (from 0.310) size 1
-    rot_exact  accepts   90/90 winner ink 96 (from 119) rot 0 (from 0) cross 0.250 (from 0.310) size 1
-    ink_exact  accepts   90/90 winner ink 96 (from 119) rot 0 (from 0) cross 0.250 (from 0.310) size 1
+=== 2026-11-09 coolsys walmart 3620 1827.yaml  24 labels, 1 plates, ink 119, rot 0; tail 24 labels 7x16; searched 300 in 0.3s
+    shipped    accepts  300/300 winner ink 96 (from 119) rot 0 (from 0) cross 0.250 (from 0.310) size 1
+    rot_exact  accepts  300/300 winner ink 96 (from 119) rot 0 (from 0) cross 0.250 (from 0.310) size 1
+    ink_exact  accepts  300/300 winner ink 96 (from 119) rot 0 (from 0) cross 0.250 (from 0.310) size 1
 [32/76]
 === 2026-11-11 coolsys C12580073.yaml  9 labels, 1 plates, ink 60, rot 8; tail 9 labels 4x15; searched 45 in 0.0s
-    shipped    accepts   45/45 winner ink 80 (from 60) rot 0 (from 8) cross 0.208 (from 0.167) size 1
-    rot_exact  accepts   45/45 winner ink 80 (from 60) rot 0 (from 8) cross 0.208 (from 0.167) size 1
+    shipped    accepts    0/45
+    rot_exact  accepts    0/45
     ink_exact  accepts    0/45
 [33/76]
 === 2026-11-16 ADK ricco 110268-b.yaml  1 labels, 1 plates, ink 3, rot 1; tail 1 labels 1x3; searched 1 in 0.0s
-    shipped    accepts    0/1
-    rot_exact  accepts    0/1
-    ink_exact  accepts    0/1
+    shipped    accepts    1/1 winner ink 3 (from 3) rot 0 (from 1) cross 0.042 (from 0.042) size 1
+    rot_exact  accepts    1/1 winner ink 3 (from 3) rot 0 (from 1) cross 0.042 (from 0.042) size 1
+    ink_exact  accepts    1/1 winner ink 3 (from 3) rot 0 (from 1) cross 0.042 (from 0.042) size 1
 [34/76]
 === 2026-11-16 ADK ricco 110268.yaml  7 labels, 1 plates, ink 30, rot 7; tail 7 labels 2x15; searched 28 in 0.0s
-    shipped    accepts   28/28 winner ink 33 (from 30) rot 0 (from 7) cross 0.125 (from 0.083) size 2
-    rot_exact  accepts   28/28 winner ink 33 (from 30) rot 0 (from 7) cross 0.125 (from 0.083) size 2
+    shipped    accepts    0/28
+    rot_exact  accepts    0/28
     ink_exact  accepts    7/28 winner ink 27 (from 30) rot 0 (from 7) cross 0.125 (from 0.083) size 1
 [35/76]
 === 2026-11-16 coolsys target 2957-b.yaml  1 labels, 1 plates, ink 11, rot 0; tail 1 labels 3x3; searched 1 in 0.0s
@@ -156,8 +159,8 @@
 === 2026-11-16 coolsys target 2957.yaml: skipped (tail 41 > 30)
 [37/76]
 === 2026-11-17 ADK CPR 111261.yaml  145 labels, 4 plates, ink 744, rot 24; tail 11 labels 6x16; searched 66 in 0.0s
-    shipped    accepts   66/66 winner ink 96 (from 96) rot 0 (from 0) cross 0.250 (from 0.250) size 1
-    rot_exact  accepts   66/66 winner ink 96 (from 96) rot 0 (from 0) cross 0.250 (from 0.250) size 1
+    shipped    accepts    0/66
+    rot_exact  accepts    0/66
     ink_exact  accepts   31/66 winner ink 90 (from 96) rot 0 (from 0) cross 0.250 (from 0.250) size 1
 [38/76]
 === 2026-11-17 CES SFW3525.yaml: skipped (tail 54 > 30)
@@ -165,48 +168,48 @@
 === 2026-11-17 DC TJ 663.yaml  1 labels, 1 plates, ink 35, rot 1; tail 1 labels 5x7; searched 1 in 0.0s
     shipped    accepts    1/1 winner ink 35 (from 35) rot 0 (from 1) cross 0.208 (from 0.208) size 1
     rot_exact  accepts    1/1 winner ink 35 (from 35) rot 0 (from 1) cross 0.208 (from 0.208) size 1
-    ink_exact  accepts    0/1
+    ink_exact  accepts    1/1 winner ink 35 (from 35) rot 0 (from 1) cross 0.208 (from 0.208) size 1
 [40/76]
 === 2026-11-17 coolsys walmart 1369 3833.yaml: skipped (tail 38 > 30)
 [41/76]
 === 2026-11-18 air controls.yaml  2 labels, 1 plates, ink 48, rot 2; tail 2 labels 4x12; searched 3 in 0.0s
-    shipped    accepts    3/3 winner ink 48 (from 48) rot 0 (from 2) cross 0.167 (from 0.167) size 2
-    rot_exact  accepts    3/3 winner ink 48 (from 48) rot 0 (from 2) cross 0.167 (from 0.167) size 2
-    ink_exact  accepts    0/3
+    shipped    accepts    1/3 winner ink 48 (from 48) rot 0 (from 2) cross 0.167 (from 0.167) size 2
+    rot_exact  accepts    1/3 winner ink 48 (from 48) rot 0 (from 2) cross 0.167 (from 0.167) size 2
+    ink_exact  accepts    1/3 winner ink 48 (from 48) rot 0 (from 2) cross 0.167 (from 0.167) size 2
 [42/76]
 === 2026-11-18 coolsys WM3354.yaml  1 labels, 1 plates, ink 6, rot 1; tail 1 labels 2x3; searched 1 in 0.0s
-    shipped    accepts    0/1
-    rot_exact  accepts    0/1
-    ink_exact  accepts    0/1
+    shipped    accepts    1/1 winner ink 6 (from 6) rot 0 (from 1) cross 0.083 (from 0.083) size 1
+    rot_exact  accepts    1/1 winner ink 6 (from 6) rot 0 (from 1) cross 0.083 (from 0.083) size 1
+    ink_exact  accepts    1/1 winner ink 6 (from 6) rot 0 (from 1) cross 0.083 (from 0.083) size 1
 [43/76]
 === 2026-11-19 DC TJ 145 751.yaml  2 labels, 1 plates, ink 84, rot 2; tail 2 labels 6x14; searched 3 in 0.0s
-    shipped    accepts    3/3 winner ink 70 (from 84) rot 0 (from 2) cross 0.208 (from 0.250) size 2
-    rot_exact  accepts    3/3 winner ink 70 (from 84) rot 0 (from 2) cross 0.208 (from 0.250) size 2
+    shipped    accepts    1/3 winner ink 70 (from 84) rot 0 (from 2) cross 0.208 (from 0.250) size 2
+    rot_exact  accepts    1/3 winner ink 70 (from 84) rot 0 (from 2) cross 0.208 (from 0.250) size 2
     ink_exact  accepts    1/3 winner ink 70 (from 84) rot 0 (from 2) cross 0.208 (from 0.250) size 2
 [44/76]
 === 2026-11-19 coolsys WM2482.yaml  2 labels, 1 plates, ink 12, rot 2; tail 2 labels 2x6; searched 3 in 0.0s
+    shipped    accepts    1/3 winner ink 12 (from 12) rot 0 (from 2) cross 0.083 (from 0.083) size 2
+    rot_exact  accepts    1/3 winner ink 12 (from 12) rot 0 (from 2) cross 0.083 (from 0.083) size 2
+    ink_exact  accepts    1/3 winner ink 12 (from 12) rot 0 (from 2) cross 0.083 (from 0.083) size 2
+[45/76]
+=== 2026-11-20 CES ALB0180.yaml  2 labels, 1 plates, ink 98, rot 0; tail 2 labels 7x14; searched 3 in 0.0s
     shipped    accepts    0/3
     rot_exact  accepts    0/3
     ink_exact  accepts    0/3
-[45/76]
-=== 2026-11-20 CES ALB0180.yaml  2 labels, 1 plates, ink 98, rot 0; tail 2 labels 7x14; searched 3 in 0.0s
-    shipped    accepts    3/3 winner ink 98 (from 98) rot 0 (from 0) cross 0.292 (from 0.292) size 1
-    rot_exact  accepts    3/3 winner ink 98 (from 98) rot 0 (from 0) cross 0.292 (from 0.292) size 1
-    ink_exact  accepts    0/3
 [46/76]
 === 2026-11-20 DC TJ 761 764 765.yaml  3 labels, 1 plates, ink 105, rot 0; tail 3 labels 7x15; searched 6 in 0.0s
-    shipped    accepts    6/6 winner ink 120 (from 105) rot 0 (from 0) cross 0.417 (from 0.292) size 2
-    rot_exact  accepts    6/6 winner ink 120 (from 105) rot 0 (from 0) cross 0.417 (from 0.292) size 2
+    shipped    accepts    0/6
+    rot_exact  accepts    0/6
     ink_exact  accepts    0/6
 [47/76]
 === 2026-11-23 CES vons 1897.yaml  146 labels, 3 plates, ink 624, rot 3; tail 3 labels 7x16; searched 6 in 0.0s
-    shipped    accepts    5/6 winner ink 131 (from 112) rot 0 (from 0) cross 0.444 (from 0.292) size 2
-    rot_exact  accepts    5/6 winner ink 131 (from 112) rot 0 (from 0) cross 0.444 (from 0.292) size 2
+    shipped    accepts    0/6
+    rot_exact  accepts    0/6
     ink_exact  accepts    0/6
 [48/76]
 === 2026-11-24 ADK 111075.yaml  5 labels, 1 plates, ink 22, rot 5; tail 5 labels 2x15; searched 15 in 0.0s
-    shipped    accepts   15/15 winner ink 32 (from 22) rot 0 (from 5) cross 0.125 (from 0.062) size 2
-    rot_exact  accepts   15/15 winner ink 32 (from 22) rot 0 (from 5) cross 0.125 (from 0.062) size 2
+    shipped    accepts    0/15
+    rot_exact  accepts    0/15
     ink_exact  accepts    0/15
 [49/76]
 === 2026-11-24 coolsys T1870.yaml  3 labels, 1 plates, ink 9, rot 3; tail 3 labels 1x9; searched 6 in 0.0s
@@ -215,47 +218,47 @@
     ink_exact  accepts    0/6
 [50/76]
 === 2026-11-24 coolsys WM3850.yaml  5 labels, 1 plates, ink 30, rot 5; tail 5 labels 2x15; searched 15 in 0.0s
-    shipped    accepts   15/15 winner ink 36 (from 30) rot 0 (from 5) cross 0.125 (from 0.083) size 2
-    rot_exact  accepts   15/15 winner ink 36 (from 30) rot 0 (from 5) cross 0.125 (from 0.083) size 2
+    shipped    accepts    0/15
+    rot_exact  accepts    0/15
     ink_exact  accepts    0/15
 [51/76]
 === 2026-11-25 CES vons 1671.yaml  5 labels, 2 plates, ink 157, rot 5; tail 1 labels 2x4; searched 1 in 0.0s
-    shipped    accepts    0/1
-    rot_exact  accepts    0/1
-    ink_exact  accepts    0/1
+    shipped    accepts    1/1 winner ink 8 (from 8) rot 0 (from 1) cross 0.083 (from 0.083) size 1
+    rot_exact  accepts    1/1 winner ink 8 (from 8) rot 0 (from 1) cross 0.083 (from 0.083) size 1
+    ink_exact  accepts    1/1 winner ink 8 (from 8) rot 0 (from 1) cross 0.083 (from 0.083) size 1
 [52/76]
-=== 2026-11-25 SEER alb 0110.yaml  153 labels, 3 plates, ink 736, rot 139; tail 19 labels 8x16; searched 85 in 0.1s
-    shipped    accepts   85/85 winner ink 144 (from 128) rot 0 (from 19) cross 0.375 (from 0.333) size 1
-    rot_exact  accepts   85/85 winner ink 144 (from 128) rot 0 (from 19) cross 0.375 (from 0.333) size 1
-    ink_exact  accepts    0/85
+=== 2026-11-25 SEER alb 0110.yaml  153 labels, 3 plates, ink 736, rot 139; tail 19 labels 8x16; searched 190 in 0.2s
+    shipped    accepts  190/190 winner ink 144 (from 128) rot 0 (from 19) cross 0.375 (from 0.333) size 1
+    rot_exact  accepts  190/190 winner ink 144 (from 128) rot 0 (from 19) cross 0.375 (from 0.333) size 1
+    ink_exact  accepts    0/190
 [53/76]
 === 2026-11-25 SEER safeway 1530.yaml  141 labels, 3 plates, ink 586, rot 1; tail 10 labels 6x15; searched 55 in 0.0s
-    shipped    accepts   52/55 winner ink 96 (from 90) rot 0 (from 1) cross 0.250 (from 0.250) size 1
-    rot_exact  accepts   52/55 winner ink 96 (from 90) rot 0 (from 1) cross 0.250 (from 0.250) size 1
-    ink_exact  accepts    0/55
+    shipped    accepts   10/55 winner ink 96 (from 90) rot 0 (from 1) cross 0.250 (from 0.250) size 1
+    rot_exact  accepts   10/55 winner ink 96 (from 90) rot 0 (from 1) cross 0.250 (from 0.250) size 1
+    ink_exact  accepts    1/55 winner ink 90 (from 90) rot 0 (from 1) cross 0.250 (from 0.250) size 2
 [54/76]
 === 2026-11-25 SEER safeway 1530b.yaml: skipped (tail 64 > 30)
 [55/76]
 === 2026-11-27 coolsys lift tags.yaml  2 labels, 2 plates, ink 557, rot 0; tail 8 labels 24x12; searched 36 in 0.0s
-    shipped    accepts   36/36 winner ink 278 (from 278) rot 0 (from 0) cross 0.737 (from 0.737) size 1
-    rot_exact  accepts   36/36 winner ink 278 (from 278) rot 0 (from 0) cross 0.737 (from 0.737) size 1
+    shipped    accepts    0/36
+    rot_exact  accepts    0/36
     ink_exact  accepts    0/36
 [56/76]
 === 2026-11-30 sunwest SW1463.yaml: skipped (tail 52 > 30)
 [57/76]
 === 2026-12-01 coolsys walmart 2482.yaml  2 labels, 1 plates, ink 12, rot 2; tail 2 labels 2x6; searched 3 in 0.0s
-    shipped    accepts    0/3
-    rot_exact  accepts    0/3
-    ink_exact  accepts    0/3
+    shipped    accepts    1/3 winner ink 12 (from 12) rot 0 (from 2) cross 0.083 (from 0.083) size 2
+    rot_exact  accepts    1/3 winner ink 12 (from 12) rot 0 (from 2) cross 0.083 (from 0.083) size 2
+    ink_exact  accepts    1/3 winner ink 12 (from 12) rot 0 (from 2) cross 0.083 (from 0.083) size 2
 [58/76]
 === 2026-12-01 math expressions.yaml  1 labels, 1 plates, ink 39, rot 0; tail 3 labels 5x8; searched 6 in 0.0s
-    shipped    accepts    6/6 winner ink 38 (from 39) rot 0 (from 0) cross 0.417 (from 0.424) size 2
-    rot_exact  accepts    6/6 winner ink 38 (from 39) rot 0 (from 0) cross 0.417 (from 0.424) size 2
+    shipped    accepts    0/6
+    rot_exact  accepts    0/6
     ink_exact  accepts    4/6 winner ink 38 (from 39) rot 0 (from 0) cross 0.417 (from 0.424) size 2
 [59/76]
 === 2026-12-04 inline toolpath.yaml  7 labels, 1 plates, ink 192, rot 0; tail 7 labels 24x8; searched 28 in 0.0s
-    shipped    accepts   28/28 winner ink 176 (from 192) rot 1 (from 0) cross 0.500 (from 0.500) size 1
-    rot_exact  accepts   28/28 winner ink 176 (from 192) rot 1 (from 0) cross 0.500 (from 0.500) size 1
+    shipped    accepts    0/28
+    rot_exact  accepts    0/28
     ink_exact  accepts    4/28 winner ink 176 (from 192) rot 1 (from 0) cross 0.500 (from 0.500) size 1
 [60/76]
 === S-compressed.yaml  1 labels, 1 plates, ink 0, rot 0; tail 1 labels 0x1; searched 1 in 0.0s
@@ -264,9 +267,9 @@
     ink_exact  accepts    0/1
 [61/76]
 === S.yaml  1 labels, 1 plates, ink 2, rot 1; tail 1 labels 1x2; searched 1 in 0.0s
-    shipped    accepts    0/1
-    rot_exact  accepts    0/1
-    ink_exact  accepts    0/1
+    shipped    accepts    1/1 winner ink 2 (from 2) rot 0 (from 1) cross 0.042 (from 0.042) size 1
+    rot_exact  accepts    1/1 winner ink 2 (from 2) rot 0 (from 1) cross 0.042 (from 0.042) size 1
+    ink_exact  accepts    1/1 winner ink 2 (from 2) rot 0 (from 1) cross 0.042 (from 0.042) size 1
 [62/76]
 === balance-demo-round.yaml  2 labels, 1 plates, ink 8, rot 0; tail 2 labels 2x4; searched 3 in 0.0s
     shipped    accepts    0/3
@@ -274,9 +277,9 @@
     ink_exact  accepts    3/3 winner ink 8 (from 8) rot 0 (from 0) cross 0.083 (from 0.085) size 1
 [63/76]
 === descender_adjust_demo.yaml  4 labels, 1 plates, ink 90, rot 1; tail 4 labels 6x15; searched 10 in 0.0s
-    shipped    accepts   10/10 winner ink 90 (from 90) rot 0 (from 1) cross 0.200 (from 0.200) size 1
-    rot_exact  accepts   10/10 winner ink 90 (from 90) rot 0 (from 1) cross 0.200 (from 0.200) size 1
-    ink_exact  accepts    3/10 winner ink 72 (from 90) rot 0 (from 1) cross 0.200 (from 0.200) size 2
+    shipped    accepts    4/10 winner ink 90 (from 90) rot 0 (from 1) cross 0.200 (from 0.200) size 1
+    rot_exact  accepts    4/10 winner ink 90 (from 90) rot 0 (from 1) cross 0.200 (from 0.200) size 1
+    ink_exact  accepts    7/10 winner ink 72 (from 90) rot 0 (from 1) cross 0.200 (from 0.200) size 2
 [64/76]
 === 2026-11-24 adk coolsys CES.yaml  159 labels, 4 plates, ink 685, rot 5; tail 8 labels 3x15; searched 36 in 0.0s
     shipped    accepts    0/36
@@ -286,21 +289,21 @@
 === 2026-11-25 CES SEER SEER.yaml: skipped (tail 68 > 30)
 [66/76]
 === jobset example A.yaml  1 labels, 1 plates, ink 78, rot 4; tail 4 labels 6x13; searched 10 in 0.0s
-    shipped    accepts   10/10 winner ink 81 (from 78) rot 0 (from 4) cross 0.271 (from 0.250) size 2
-    rot_exact  accepts   10/10 winner ink 81 (from 78) rot 0 (from 4) cross 0.271 (from 0.250) size 2
+    shipped    accepts    0/10
+    rot_exact  accepts    0/10
     ink_exact  accepts    0/10
 [67/76]
     FAILED LayoutFitError: Could only fit 8 of 16 label(s) with material 'kw' on its plate(s) (plate2). Materials never share a plate: specify larg
 [68/76]
-=== jobset example.yaml  3 labels, 1 plates, ink 296, rot 0; tail 20 labels 18x16; searched 86 in 0.1s
-    shipped    accepts   86/86 winner ink 304 (from 296) rot 0 (from 0) cross 0.792 (from 0.771) size 1
-    rot_exact  accepts   86/86 winner ink 304 (from 296) rot 0 (from 0) cross 0.792 (from 0.771) size 1
-    ink_exact  accepts    0/86
+=== jobset example.yaml  3 labels, 1 plates, ink 296, rot 0; tail 20 labels 18x16; searched 210 in 0.2s
+    shipped    accepts    0/210
+    rot_exact  accepts    0/210
+    ink_exact  accepts    0/210
 [69/76]
 === lists_demo.yaml  2 labels, 1 plates, ink 80, rot 2; tail 2 labels 5x16; searched 3 in 0.0s
-    shipped    accepts    3/3 winner ink 80 (from 80) rot 0 (from 2) cross 0.208 (from 0.208) size 2
-    rot_exact  accepts    3/3 winner ink 80 (from 80) rot 0 (from 2) cross 0.208 (from 0.208) size 2
-    ink_exact  accepts    1/3 winner ink 70 (from 80) rot 0 (from 2) cross 0.208 (from 0.208) size 1
+    shipped    accepts    1/3 winner ink 80 (from 80) rot 0 (from 2) cross 0.208 (from 0.208) size 2
+    rot_exact  accepts    1/3 winner ink 80 (from 80) rot 0 (from 2) cross 0.208 (from 0.208) size 2
+    ink_exact  accepts    2/3 winner ink 70 (from 80) rot 0 (from 2) cross 0.208 (from 0.208) size 1
 [70/76]
 === no_relief_simple.yaml  1 labels, 1 plates, ink 1, rot 0; tail 1 labels 1x1; searched 1 in 0.0s
     shipped    accepts    0/1
@@ -322,19 +325,19 @@
     rot_exact  accepts    0/1
     ink_exact  accepts    0/1
 [74/76]
-=== replacement_job.yaml  14 labels, 1 plates, ink 104, rot 3; tail 15 labels 6x16; searched 81 in 0.1s
-    shipped    accepts   81/81 winner ink 104 (from 104) rot 0 (from 3) cross 0.271 (from 0.271) size 1
-    rot_exact  accepts   81/81 winner ink 104 (from 104) rot 0 (from 3) cross 0.271 (from 0.271) size 1
-    ink_exact  accepts    0/81
+=== replacement_job.yaml  14 labels, 1 plates, ink 104, rot 3; tail 15 labels 6x16; searched 120 in 0.1s
+    shipped    accepts  119/120 winner ink 104 (from 104) rot 0 (from 3) cross 0.271 (from 0.271) size 1
+    rot_exact  accepts  119/120 winner ink 104 (from 104) rot 0 (from 3) cross 0.271 (from 0.271) size 1
+    ink_exact  accepts   28/120 winner ink 104 (from 104) rot 0 (from 3) cross 0.271 (from 0.271) size 1
 [75/76]
 === round_labels_demo.yaml  5 labels, 1 plates, ink 61, rot 2; tail 10 labels 4x15; searched 55 in 0.0s
-    shipped    accepts   55/55 winner ink 79 (from 61) rot 0 (from 2) cross 0.208 (from 0.166) size 1
-    rot_exact  accepts   55/55 winner ink 79 (from 61) rot 0 (from 2) cross 0.208 (from 0.166) size 1
+    shipped    accepts   19/55 winner ink 79 (from 61) rot 0 (from 2) cross 0.208 (from 0.166) size 1
+    rot_exact  accepts   19/55 winner ink 79 (from 61) rot 0 (from 2) cross 0.208 (from 0.166) size 1
     ink_exact  accepts    0/55
 [76/76]
 === rounded_rect_demo.yaml  6 labels, 1 plates, ink 98, rot 3; tail 6 labels 7x15; searched 21 in 0.0s
-    shipped    accepts   21/21 winner ink 87 (from 98) rot 0 (from 3) cross 0.250 (from 0.271) size 1
-    rot_exact  accepts   21/21 winner ink 87 (from 98) rot 0 (from 3) cross 0.250 (from 0.271) size 1
+    shipped    accepts    0/21
+    rot_exact  accepts    0/21
     ink_exact  accepts    3/21 winner ink 87 (from 98) rot 0 (from 3) cross 0.250 (from 0.271) size 1
 
 wrote /tmp/tail_sweep_corpus.json

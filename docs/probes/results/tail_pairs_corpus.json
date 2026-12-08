@@ -24,18 +24,18 @@
    "fill": 1.0
   },
   "shipped": {
-   "accepts": 36,
-   "best_bbox": 224.0,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.583
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 36,
-   "best_bbox": 224.0,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.583
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -52,8 +52,8 @@
   "ink": 225.0,
   "rot": 0,
   "tail": "25 labels 15x15",
-  "searched": 91,
-  "seconds": 0.1,
+  "searched": 325,
+  "seconds": 0.4,
   "ref": {
    "bbox": 225.0,
    "rot": 0,
@@ -61,14 +61,14 @@
    "fill": 0.938
   },
   "shipped": {
-   "accepts": 91,
+   "accepts": 280,
    "best_bbox": 240.0,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.625
   },
   "rot_exact": {
-   "accepts": 91,
+   "accepts": 280,
    "best_bbox": 240.0,
    "best_rot": 0,
    "best_size": 1,
@@ -112,11 +112,11 @@
    "best_cross": 0.083
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 20.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
   }
  },
  {
@@ -149,11 +149,11 @@
    "best_cross": 0.083
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 20.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
   }
  },
  {
@@ -163,8 +163,8 @@
   "ink": 112.0,
   "rot": 5,
   "tail": "19 labels 7x16",
-  "searched": 85,
-  "seconds": 0.1,
+  "searched": 190,
+  "seconds": 0.2,
   "ref": {
    "bbox": 112.0,
    "rot": 5,
@@ -172,25 +172,25 @@
    "fill": 1.0
   },
   "shipped": {
-   "accepts": 85,
+   "accepts": 19,
    "best_bbox": 112.0,
    "best_rot": 0,
    "best_size": 2,
    "best_cross": 0.292
   },
   "rot_exact": {
-   "accepts": 85,
+   "accepts": 19,
    "best_bbox": 112.0,
    "best_rot": 0,
    "best_size": 2,
    "best_cross": 0.292
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 4,
+   "best_bbox": 112.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.292
   }
  },
  {
@@ -209,18 +209,18 @@
    "fill": 1.0
   },
   "shipped": {
-   "accepts": 28,
-   "best_bbox": 240.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.625
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 28,
-   "best_bbox": 240.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.625
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -237,8 +237,8 @@
   "ink": 352.0,
   "rot": 5,
   "tail": "19 labels 7x16",
-  "searched": 85,
-  "seconds": 0.1,
+  "searched": 190,
+  "seconds": 0.2,
   "ref": {
    "bbox": 112.0,
    "rot": 5,
@@ -246,25 +246,25 @@
    "fill": 1.0
   },
   "shipped": {
-   "accepts": 85,
+   "accepts": 19,
    "best_bbox": 112.0,
    "best_rot": 0,
    "best_size": 2,
    "best_cross": 0.292
   },
   "rot_exact": {
-   "accepts": 85,
+   "accepts": 19,
    "best_bbox": 112.0,
    "best_rot": 0,
    "best_size": 2,
    "best_cross": 0.292
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 4,
+   "best_bbox": 112.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.292
   }
  },
  {
@@ -466,11 +466,11 @@
    "best_cross": 0.25
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 54.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
   }
  },
  {
@@ -503,11 +503,11 @@
    "best_cross": 0.167
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 24.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.167
   }
  },
  {
@@ -517,8 +517,8 @@
   "ink": 120.0,
   "rot": 20,
   "tail": "20 labels 8x15",
-  "searched": 86,
-  "seconds": 0.1,
+  "searched": 210,
+  "seconds": 0.2,
   "ref": {
    "bbox": 120.0,
    "rot": 20,
@@ -526,14 +526,14 @@
    "fill": 0.938
   },
   "shipped": {
-   "accepts": 86,
+   "accepts": 25,
    "best_bbox": 135.0,
    "best_rot": 0,
    "best_size": 2,
    "best_cross": 0.375
   },
   "rot_exact": {
-   "accepts": 86,
+   "accepts": 25,
    "best_bbox": 135.0,
    "best_rot": 0,
    "best_size": 2,
@@ -591,8 +591,8 @@
   "ink": 96.0,
   "rot": 0,
   "tail": "27 labels 6x16",
-  "searched": 93,
-  "seconds": 0.1,
+  "searched": 378,
+  "seconds": 0.5,
   "ref": {
    "bbox": 96.0,
    "rot": 0,
@@ -600,18 +600,18 @@
    "fill": 1.0
   },
   "shipped": {
-   "accepts": 93,
-   "best_bbox": 96.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.25
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 93,
-   "best_bbox": 96.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.25
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -637,25 +637,25 @@
    "fill": 0.375
   },
   "shipped": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 18.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.125
   },
   "rot_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 18.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.125
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 18.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.125
   }
  },
  {
@@ -674,25 +674,25 @@
    "fill": 0.375
   },
   "shipped": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 18.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.125
   },
   "rot_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 18.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.125
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 18.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.125
   }
  },
  {
@@ -711,25 +711,25 @@
    "fill": 0.75
   },
   "shipped": {
-   "accepts": 3,
+   "accepts": 1,
    "best_bbox": 36.0,
    "best_rot": 0,
    "best_size": 2,
    "best_cross": 0.125
   },
   "rot_exact": {
-   "accepts": 3,
+   "accepts": 1,
    "best_bbox": 36.0,
    "best_rot": 0,
    "best_size": 2,
    "best_cross": 0.125
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 36.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.125
   }
  },
  {
@@ -739,8 +739,8 @@
   "ink": 960.0,
   "rot": 0,
   "tail": "29 labels 12x16",
-  "searched": 95,
-  "seconds": 0.2,
+  "searched": 429,
+  "seconds": 0.6,
   "ref": {
    "bbox": 192.0,
    "rot": 0,
@@ -748,18 +748,18 @@
    "fill": 1.0
   },
   "shipped": {
-   "accepts": 95,
-   "best_bbox": 192.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.5
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 95,
-   "best_bbox": 192.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.5
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -776,8 +776,8 @@
   "ink": 576.0,
   "rot": 1,
   "tail": "19 labels 12x16",
-  "searched": 85,
-  "seconds": 0.1,
+  "searched": 190,
+  "seconds": 0.2,
   "ref": {
    "bbox": 192.0,
    "rot": 1,
@@ -785,25 +785,25 @@
    "fill": 1.0
   },
   "shipped": {
-   "accepts": 85,
+   "accepts": 190,
    "best_bbox": 192.0,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.5
   },
   "rot_exact": {
-   "accepts": 85,
+   "accepts": 190,
    "best_bbox": 192.0,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.5
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 190,
+   "best_bbox": 192.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.5
   }
  },
  {
@@ -831,18 +831,18 @@
    "fill": 0.938
   },
   "shipped": {
-   "accepts": 21,
-   "best_bbox": 228.0,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.792
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 21,
-   "best_bbox": 228.0,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.792
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -868,18 +868,18 @@
    "fill": 0.938
   },
   "shipped": {
-   "accepts": 15,
-   "best_bbox": 36.0,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.125
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 15,
-   "best_bbox": 36.0,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.125
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -905,8 +905,8 @@
   "ink": 118.7,
   "rot": 0,
   "tail": "24 labels 7x16",
-  "searched": 90,
-  "seconds": 0.1,
+  "searched": 300,
+  "seconds": 0.3,
   "ref": {
    "bbox": 118.7,
    "rot": 0,
@@ -914,21 +914,21 @@
    "fill": 0.998
   },
   "shipped": {
-   "accepts": 90,
+   "accepts": 300,
    "best_bbox": 96.0,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.25
   },
   "rot_exact": {
-   "accepts": 90,
+   "accepts": 300,
    "best_bbox": 96.0,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.25
   },
   "ink_exact": {
-   "accepts": 90,
+   "accepts": 300,
    "best_bbox": 96.0,
    "best_rot": 0,
    "best_size": 1,
@@ -951,18 +951,18 @@
    "fill": 0.938
   },
   "shipped": {
-   "accepts": 45,
-   "best_bbox": 80.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.208
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 45,
-   "best_bbox": 80.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.208
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -988,25 +988,25 @@
    "fill": 0.188
   },
   "shipped": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 3.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.042
   },
   "rot_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 3.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.042
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 3.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.042
   }
  },
  {
@@ -1025,18 +1025,18 @@
    "fill": 0.938
   },
   "shipped": {
-   "accepts": 28,
-   "best_bbox": 33.0,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.125
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 28,
-   "best_bbox": 33.0,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.125
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 7,
@@ -1108,18 +1108,18 @@
    "fill": 1.0
   },
   "shipped": {
-   "accepts": 66,
-   "best_bbox": 96.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.25
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 66,
-   "best_bbox": 96.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.25
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 31,
@@ -1168,11 +1168,11 @@
    "best_cross": 0.208
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 35.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.208
   }
  },
  {
@@ -1200,25 +1200,25 @@
    "fill": 0.75
   },
   "shipped": {
-   "accepts": 3,
+   "accepts": 1,
    "best_bbox": 48.0,
    "best_rot": 0,
    "best_size": 2,
    "best_cross": 0.167
   },
   "rot_exact": {
-   "accepts": 3,
+   "accepts": 1,
    "best_bbox": 48.0,
    "best_rot": 0,
    "best_size": 2,
    "best_cross": 0.167
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 48.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.167
   }
  },
  {
@@ -1237,25 +1237,25 @@
    "fill": 0.188
   },
   "shipped": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 6.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
   },
   "rot_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 6.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 6.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
   }
  },
  {
@@ -1274,14 +1274,14 @@
    "fill": 0.875
   },
   "shipped": {
-   "accepts": 3,
+   "accepts": 1,
    "best_bbox": 70.0,
    "best_rot": 0,
    "best_size": 2,
    "best_cross": 0.208
   },
   "rot_exact": {
-   "accepts": 3,
+   "accepts": 1,
    "best_bbox": 70.0,
    "best_rot": 0,
    "best_size": 2,
@@ -1311,25 +1311,25 @@
    "fill": 0.375
   },
   "shipped": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 12.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.083
   },
   "rot_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 12.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.083
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 12.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.083
   }
  },
  {
@@ -1348,18 +1348,18 @@
    "fill": 0.875
   },
   "shipped": {
-   "accepts": 3,
-   "best_bbox": 98.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.292
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 3,
-   "best_bbox": 98.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.292
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -1385,18 +1385,18 @@
    "fill": 0.938
   },
   "shipped": {
-   "accepts": 6,
-   "best_bbox": 120.0,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.417
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 6,
-   "best_bbox": 120.0,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.417
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -1422,18 +1422,18 @@
    "fill": 0.999
   },
   "shipped": {
-   "accepts": 5,
-   "best_bbox": 131.4,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.444
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 5,
-   "best_bbox": 131.4,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.444
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -1459,18 +1459,18 @@
    "fill": 0.938
   },
   "shipped": {
-   "accepts": 15,
-   "best_bbox": 31.5,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.125
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 15,
-   "best_bbox": 31.5,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.125
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -1533,18 +1533,18 @@
    "fill": 0.938
   },
   "shipped": {
-   "accepts": 15,
-   "best_bbox": 36.0,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.125
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 15,
-   "best_bbox": 36.0,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.125
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -1570,25 +1570,25 @@
    "fill": 0.25
   },
   "shipped": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 8.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
   },
   "rot_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 8.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 8.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
   }
  },
  {
@@ -1598,8 +1598,8 @@
   "ink": 735.8,
   "rot": 139,
   "tail": "19 labels 8x16",
-  "searched": 85,
-  "seconds": 0.1,
+  "searched": 190,
+  "seconds": 0.2,
   "ref": {
    "bbox": 128.0,
    "rot": 19,
@@ -1607,14 +1607,14 @@
    "fill": 1.0
   },
   "shipped": {
-   "accepts": 85,
+   "accepts": 190,
    "best_bbox": 144.0,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.375
   },
   "rot_exact": {
-   "accepts": 85,
+   "accepts": 190,
    "best_bbox": 144.0,
    "best_rot": 0,
    "best_size": 1,
@@ -1644,25 +1644,25 @@
    "fill": 0.938
   },
   "shipped": {
-   "accepts": 52,
+   "accepts": 10,
    "best_bbox": 96.0,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.25
   },
   "rot_exact": {
-   "accepts": 52,
+   "accepts": 10,
    "best_bbox": 96.0,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.25
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 90.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.25
   }
  },
  {
@@ -1690,18 +1690,18 @@
    "fill": 0.983
   },
   "shipped": {
-   "accepts": 36,
-   "best_bbox": 278.4,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.737
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 36,
-   "best_bbox": 278.4,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.737
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -1736,25 +1736,25 @@
    "fill": 0.375
   },
   "shipped": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 12.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.083
   },
   "rot_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 12.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.083
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 12.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.083
   }
  },
  {
@@ -1773,18 +1773,18 @@
    "fill": 0.949
   },
   "shipped": {
-   "accepts": 6,
-   "best_bbox": 37.5,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.417
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 6,
-   "best_bbox": 37.5,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.417
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 4,
@@ -1810,18 +1810,18 @@
    "fill": 1.0
   },
   "shipped": {
-   "accepts": 28,
-   "best_bbox": 176.0,
-   "best_rot": 1,
-   "best_size": 1,
-   "best_cross": 0.5
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 28,
-   "best_bbox": 176.0,
-   "best_rot": 1,
-   "best_size": 1,
-   "best_cross": 0.5
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 4,
@@ -1884,25 +1884,25 @@
    "fill": 0.125
   },
   "shipped": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 2.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.042
   },
   "rot_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 2.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.042
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 1,
+   "best_bbox": 2.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.042
   }
  },
  {
@@ -1958,21 +1958,21 @@
    "fill": 0.938
   },
   "shipped": {
-   "accepts": 10,
+   "accepts": 4,
    "best_bbox": 90.0,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.2
   },
   "rot_exact": {
-   "accepts": 10,
+   "accepts": 4,
    "best_bbox": 90.0,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.2
   },
   "ink_exact": {
-   "accepts": 3,
+   "accepts": 7,
    "best_bbox": 72.0,
    "best_rot": 0,
    "best_size": 2,
@@ -2041,18 +2041,18 @@
    "fill": 0.812
   },
   "shipped": {
-   "accepts": 10,
-   "best_bbox": 81.2,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.271
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 10,
-   "best_bbox": 81.2,
-   "best_rot": 0,
-   "best_size": 2,
-   "best_cross": 0.271
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -2073,8 +2073,8 @@
   "ink": 296.0,
   "rot": 0,
   "tail": "20 labels 18x16",
-  "searched": 86,
-  "seconds": 0.1,
+  "searched": 210,
+  "seconds": 0.2,
   "ref": {
    "bbox": 296.0,
    "rot": 0,
@@ -2082,18 +2082,18 @@
    "fill": 1.0
   },
   "shipped": {
-   "accepts": 86,
-   "best_bbox": 304.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.792
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 86,
-   "best_bbox": 304.0,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.792
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 0,
@@ -2119,21 +2119,21 @@
    "fill": 0.997
   },
   "shipped": {
-   "accepts": 3,
+   "accepts": 1,
    "best_bbox": 79.8,
    "best_rot": 0,
    "best_size": 2,
    "best_cross": 0.208
   },
   "rot_exact": {
-   "accepts": 3,
+   "accepts": 1,
    "best_bbox": 79.8,
    "best_rot": 0,
    "best_size": 2,
    "best_cross": 0.208
   },
   "ink_exact": {
-   "accepts": 1,
+   "accepts": 2,
    "best_bbox": 69.8,
    "best_rot": 0,
    "best_size": 1,
@@ -2295,7 +2295,7 @@
   "ink": 104.0,
   "rot": 3,
   "tail": "15 labels 6x16",
-  "searched": 81,
+  "searched": 120,
   "seconds": 0.1,
   "ref": {
    "bbox": 104.0,
@@ -2304,25 +2304,25 @@
    "fill": 1.0
   },
   "shipped": {
-   "accepts": 81,
+   "accepts": 119,
    "best_bbox": 104.0,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.271
   },
   "rot_exact": {
-   "accepts": 81,
+   "accepts": 119,
    "best_bbox": 104.0,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.271
   },
   "ink_exact": {
-   "accepts": 0,
-   "best_bbox": null,
-   "best_rot": null,
-   "best_size": null,
-   "best_cross": null
+   "accepts": 28,
+   "best_bbox": 104.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.271
   }
  },
  {
@@ -2341,14 +2341,14 @@
    "fill": 0.962
   },
   "shipped": {
-   "accepts": 55,
+   "accepts": 19,
    "best_bbox": 78.8,
    "best_rot": 0,
    "best_size": 1,
    "best_cross": 0.208
   },
   "rot_exact": {
-   "accepts": 55,
+   "accepts": 19,
    "best_bbox": 78.8,
    "best_rot": 0,
    "best_size": 1,
@@ -2378,18 +2378,18 @@
    "fill": 0.938
   },
   "shipped": {
-   "accepts": 21,
-   "best_bbox": 87.1,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.25
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "rot_exact": {
-   "accepts": 21,
-   "best_bbox": 87.1,
-   "best_rot": 0,
-   "best_size": 1,
-   "best_cross": 0.25
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
   },
   "ink_exact": {
    "accepts": 3,
