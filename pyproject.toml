@@ -121,7 +121,10 @@ target-version = "py38"
 line-length = 100
 # Vendored third-party source (see plt_optimizer/vendor/CHANGES.md): linting and
 # formatting upstream code would churn the file and make every resync a merge.
-extend-exclude = ["plt_optimizer/vendor/pyphotocollage.py"]
+# scripts/probes/ is agent measurement scratch (gitignored, never shipped): it
+# exists to be rewritten, so formatting it would only add diff noise. ruff does
+# not honour .gitignore for an explicit "." argument, hence the entry.
+extend-exclude = ["plt_optimizer/vendor/pyphotocollage.py", "scripts/probes"]
 lint.select = [
     "E",   # pycodestyle errors
     "W",   # pycodestyle warnings

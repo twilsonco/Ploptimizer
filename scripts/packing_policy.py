@@ -148,6 +148,11 @@ class BandSet:
 
     Attributes:
         material: Slack on ``material``, as a fraction of one plate's area.
+        head_fill: Slack on ``head_fill``, as a fraction of the fill axis. The
+            greedy counterpart of ``plate_fill``: the FIRST plate, not the least
+            filled one.
+        head_coverage: Slack on ``head_coverage``, as a fraction of the plate.
+            The greedy counterpart of ``coverage``.
         plate_fill: Slack on ``plate_fill``, as a fraction of the fill axis.
         coverage: Slack on ``coverage``, as a fraction of the plate.
         fill_axis: Slack on ``fill_axis``, as a fraction of the fill axis.
@@ -157,6 +162,8 @@ class BandSet:
     """
 
     material: float = 0.0
+    head_fill: float = 0.0
+    head_coverage: float = 0.0
     plate_fill: float = 0.0
     coverage: float = 0.0
     fill_axis: float = 0.0
