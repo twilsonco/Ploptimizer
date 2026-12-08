@@ -1,0 +1,23 @@
+WARNING:matplotlib:/Users/haiiro/.matplotlib is not a writable directory
+WARNING:matplotlib:Matplotlib created a temporary cache directory at /var/folders/83/bh57t1mn5357yms5361m8rrm0000gn/T/matplotlib-jkul8955 because there was an issue with the default path ({configdir}); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+WARNING:matplotlib.font_manager:Matplotlib is building the font cache; this may take a moment.
+
+=== 2026-11-24 adk coolsys CES.yaml: FAILED TypeError: 'NoneType' object is not iterable
+
+=== 2026-11-25 CES SEER SEER.yaml: FAILED TypeError: 'NoneType' object is not iterable
+
+=== jobset example A.yaml  (1 labels, columns, arms=34)
+    plate1:   4 labels    6.0x 13.0  bbox     78  rot   4  (plate 24x16)
+    baseline: bbox 78  rotations 4  packing 0.0s
+    tail plate plate1: 4 labels, envelope 6.0x13.0 = 78 of 384  rot 4  ->  4 singletons, 6 pairs
+    searched 10 subsets in 0.01s (0.5 ms each)
+    BEST: bbox 78 (from 78, -0 sq_in)  turns 1 vs today's placement  cross 0.25  by rotating ['main_0']
+
+=== jobset example B.yaml: FAILED LayoutFitError: Could only fit 8 of 16 label(s) with material 'kw' on its plate(s) (plate2). Materials never share a plate: specify larger or additional plates for this material.
+
+=== jobset example.yaml  (3 labels, columns, arms=34)
+    Job_A::plate1:  20 labels   18.5x 16.0  bbox    296  rot   0  (plate 24x16)
+    baseline: bbox 296  rotations 0  packing 0.0s
+    tail plate Job_A::plate1: 20 labels, envelope 18.5x16.0 = 296 of 384  rot 0  ->  20 singletons, 190 pairs
+    searched 210 subsets in 0.42s (2.0 ms each)
+    no subset of size 1-2 shrinks the tail envelope

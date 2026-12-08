@@ -1,0 +1,17 @@
+=== jobset example.yaml
+  jobset example.yaml                      shipped               accepts    0/210 best bbox None rot None (0.0s)
+  jobset example.yaml                      rot_exact             accepts    0/210 best bbox None rot None (0.0s)
+  jobset example.yaml                      rot_exact_ink_exact   accepts    0/210 best bbox None rot None (0.0s)
+=== jobset example A.yaml
+  jobset example A.yaml                    shipped               accepts    0/10 best bbox None rot None (0.0s)
+  jobset example A.yaml                    rot_exact             accepts    0/10 best bbox None rot None (0.0s)
+  jobset example A.yaml                    rot_exact_ink_exact   accepts    0/10 best bbox None rot None (0.0s)
+skip missing jobset example C.yaml
+=== 2026-10-29 seer 1811.yaml
+  2026-10-29 seer 1811.yaml                shipped               accepts    0/190 best bbox None rot None (0.0s)
+  2026-10-29 seer 1811.yaml                rot_exact             accepts    0/190 best bbox None rot None (0.0s)
+  2026-10-29 seer 1811.yaml                rot_exact_ink_exact   accepts    0/190 best bbox None rot None (0.0s)
+=== 2026-10-07 coolsys 1 big label sc.yaml
+  2026-10-07 coolsys 1 big label sc.yaml   shipped               accepts    0/1 best bbox None rot None (0.0s)
+  2026-10-07 coolsys 1 big label sc.yaml   rot_exact             accepts    0/1 best bbox None rot None (0.0s)
+  2026-10-07 coolsys 1 big label sc.yaml   rot_exact_ink_exact   accepts    0/1 best bbox None rot None (0.0s)

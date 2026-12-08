@@ -1,0 +1,27 @@
+tail plate kw_default_plate_2: 19 labels on 24x16; job baseline 576 sq_in / 1 rot
+priority: ['material', 'head_coverage', 'ink_bbox', 'head_fill', 'fill_axis', 'cross_axis', 'rotations']
+bands: {'material': 0.0, 'head_fill': 0.0, 'head_coverage': 0.0, 'plate_fill': 0.1, 'coverage': 0.01, 'fill_axis': 0.1, 'cross_axis': 0.3, 'ink_bbox': 0.05, 'rotations': 1.0}
+biggest label: 10x2
+  incumbent (all upright)  ink  192.0  rot   0  fill_ratios (1.0,)  area_fills (0.427,)
+  A (biggest only)         ink  192.0  rot   0  fill_ratios (1.0,)  area_fills (0.427,)
+  B (free rotation)        ink  192.0  rot   0  fill_ratios (1.0,)  area_fills (0.427,)
+
+rank keys (lower tuple wins), each relative to the incumbent:
+  incumbent (all upright)  ((3840000, -427083, 0, -1000000, 0, 0, 0), ((-1.0,), (-0.427083,), -1.0, 0.5, 192.0))
+  A (biggest only)         ((3840000, -427083, 0, -1000000, 0, 0, 0), ((-1.0,), (-0.427083,), -1.0, 0.5, 192.0))
+  B (free rotation)        ((3840000, -427083, 0, -1000000, 0, 0, 0), ((-1.0,), (-0.427083,), -1.0, 0.5, 192.0))
+
+A beats incumbent: False
+B beats A:           False
+A beats B:           False
+
+first differing term (A vs incumbent), by priority position:
+  0 material       A=(3840000, -427083, 0, -1000000, 0, 0, 0) inc=(3840000, -427083, 0, -1000000, 0, 0, 0)
+  1 head_coverage  A=((-1.0,), (-0.427083,), -1.0, 0.5, 192.0) inc=((-1.0,), (-0.427083,), -1.0, 0.5, 192.0)
+Traceback (most recent call last):
+  File "/Users/haiiro/NoSync/PLT-Optimizer/scripts/probes/tail_rank_control.py", line 170, in <module>
+    main()
+  File "/Users/haiiro/NoSync/PLT-Optimizer/scripts/probes/tail_rank_control.py", line 153, in main
+    left = keys["A (biggest only)"][index]
+           ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+IndexError: tuple index out of range

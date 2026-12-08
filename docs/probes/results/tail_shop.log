@@ -1,0 +1,40 @@
+WARNING:matplotlib:/Users/haiiro/.matplotlib is not a writable directory
+WARNING:matplotlib:Matplotlib created a temporary cache directory at /var/folders/83/bh57t1mn5357yms5361m8rrm0000gn/T/matplotlib-fc0utl59 because there was an issue with the default path ({configdir}); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+WARNING:matplotlib.font_manager:Matplotlib is building the font cache; this may take a moment.
+
+=== 2026-11-24 adk coolsys CES.yaml  (159 labels, columns, arms=34)
+    wk_default_plate_1:   8 labels    3.0x 15.0  bbox     45  rot   3  (plate 24x16)
+    kw_default_plate_1: 123 labels   24.0x 16.0  bbox    384  rot   0  (plate 24x16)
+    kw_default_plate_2:  25 labels    9.0x 16.0  bbox    144  rot   2  (plate 24x16)
+    kwuv_default_plate_1:   3 labels    7.0x 16.0  bbox    112  rot   0  (plate 24x16)
+    baseline: bbox 685  rotations 5  packing 5.0s
+    tail plate wk_default_plate_1: 8 labels, envelope 3.0x15.0 = 45 of 384  rot 3  ->  8 singletons, 28 pairs
+    searched 36 subsets in 0.04s (1.1 ms each)
+    BEST: bbox 38 (from 45, -8 sq_in)  turns 4 vs today's placement  cross 0.10  by rotating ['2026_11_24_ADK_CPR_111075::label_0001_0']
+
+=== 2026-11-25 CES SEER SEER.yaml  (299 labels, columns, arms=34)
+    kw_default_plate_1:  90 labels   24.0x 16.0  bbox    384  rot  85  (plate 24x16)
+    kw_default_plate_2: 128 labels   24.0x 16.0  bbox    384  rot 120  (plate 24x16)
+    kw_default_plate_3:  68 labels   13.0x 16.0  bbox    208  rot  64  (plate 24x16)
+    kwuv_default_plate_1:   9 labels   21.0x 16.0  bbox    336  rot   0  (plate 24x16)
+    kwuv_default_plate_2:   4 labels   14.0x 16.0  bbox    224  rot   0  (plate 24x16)
+    baseline: bbox 1536  rotations 269  packing 8.2s
+    tail plate kw_default_plate_3: 68 labels, envelope 13.0x16.0 = 208 of 384  rot 64  ->  68 singletons, 2278 pairs
+    searched 2346 subsets in 15.88s (6.8 ms each)
+    no subset of size 1-2 shrinks the tail envelope
+
+=== jobset example A.yaml  (1 labels, columns, arms=34)
+    plate1:   4 labels    6.0x 13.0  bbox     78  rot   4  (plate 24x16)
+    baseline: bbox 78  rotations 4  packing 0.0s
+    tail plate plate1: 4 labels, envelope 6.0x13.0 = 78 of 384  rot 4  ->  4 singletons, 6 pairs
+    searched 10 subsets in 0.01s (0.6 ms each)
+    no subset of size 1-2 shrinks the tail envelope
+
+=== jobset example B.yaml: FAILED LayoutFitError: Could only fit 8 of 16 label(s) with material 'kw' on its plate(s) (plate2). Materials never share a plate: specify larger or additional plates for this material.
+
+=== jobset example.yaml  (3 labels, columns, arms=34)
+    Job_A::plate1:  20 labels   18.5x 16.0  bbox    296  rot   0  (plate 24x16)
+    baseline: bbox 296  rotations 0  packing 0.0s
+    tail plate Job_A::plate1: 20 labels, envelope 18.5x16.0 = 296 of 384  rot 0  ->  20 singletons, 190 pairs
+    searched 210 subsets in 0.44s (2.1 ms each)
+    no subset of size 1-2 shrinks the tail envelope

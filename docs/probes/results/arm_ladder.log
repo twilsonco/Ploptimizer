@@ -1,0 +1,13 @@
+WARNING:matplotlib:/Users/haiiro/.matplotlib is not a writable directory
+WARNING:matplotlib:Matplotlib created a temporary cache directory at /var/folders/83/bh57t1mn5357yms5361m8rrm0000gn/T/matplotlib-zghvxnp3 because there was an issue with the default path ({configdir}); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+WARNING:matplotlib.font_manager:Matplotlib is building the font cache; this may take a moment.
+arms  0: rotations=139 bbox=   576  |  128lb 24x16 r120  |  19lb 12x16 r19
+arms  1: rotations=  1 bbox=   576  |  128lb 24x16 r0  |  19lb 12x16 r1
+arms  2: rotations=  1 bbox=   576  |  128lb 24x16 r0  |  19lb 12x16 r1
+arms  3: rotations=  1 bbox=   576  |  128lb 24x16 r0  |  19lb 12x16 r1
+arms  4: rotations=  1 bbox=   576  |  128lb 24x16 r0  |  19lb 12x16 r1
+arms  5: rotations=  1 bbox=   576  |  128lb 24x16 r0  |  19lb 12x16 r1
+arms  8: rotations=  1 bbox=   576  |  128lb 24x16 r0  |  19lb 12x16 r1
+arms 13: rotations=  1 bbox=   576  |  128lb 24x16 r0  |  19lb 12x16 r1
+arms 21: rotations=  1 bbox=   576  |  128lb 24x16 r0  |  19lb 12x16 r1
+arms 34: rotations=  1 bbox=   576  |  128lb 24x16 r0  |  19lb 12x16 r1

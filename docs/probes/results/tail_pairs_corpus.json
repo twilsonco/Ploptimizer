@@ -1,0 +1,2402 @@
+[
+ {
+  "name": "2026-07-22 sunwest.yaml",
+  "labels": 100,
+  "plates": 1,
+  "ink": 304.0,
+  "rot": 5,
+  "tail": "100 labels 19x16",
+  "skipped": "tail 100 > 30"
+ },
+ {
+  "name": "2026-09-28 adk.yaml",
+  "labels": 8,
+  "plates": 1,
+  "ink": 192.0,
+  "rot": 0,
+  "tail": "8 labels 12x16",
+  "searched": 36,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 192.0,
+   "rot": 0,
+   "cross": 0.5,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 36,
+   "best_bbox": 224.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.583
+  },
+  "rot_exact": {
+   "accepts": 36,
+   "best_bbox": 224.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.583
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-09-30 coolsys.yaml",
+  "labels": 25,
+  "plates": 1,
+  "ink": 225.0,
+  "rot": 0,
+  "tail": "25 labels 15x15",
+  "searched": 91,
+  "seconds": 0.1,
+  "ref": {
+   "bbox": 225.0,
+   "rot": 0,
+   "cross": 0.625,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 91,
+   "best_bbox": 240.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.625
+  },
+  "rot_exact": {
+   "accepts": 91,
+   "best_bbox": 240.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.625
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-06 seer intrachunk opt PLT.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 20.0,
+  "rot": 1,
+  "tail": "1 labels 2x10",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 20.0,
+   "rot": 1,
+   "cross": 0.083,
+   "fill": 0.625
+  },
+  "shipped": {
+   "accepts": 1,
+   "best_bbox": 20.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
+  },
+  "rot_exact": {
+   "accepts": 1,
+   "best_bbox": 20.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-06 seer intrachunk opt TTF.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 20.0,
+  "rot": 1,
+  "tail": "1 labels 2x10",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 20.0,
+   "rot": 1,
+   "cross": 0.083,
+   "fill": 0.625
+  },
+  "shipped": {
+   "accepts": 1,
+   "best_bbox": 20.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
+  },
+  "rot_exact": {
+   "accepts": 1,
+   "best_bbox": 20.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-06 seer wb.yaml",
+  "labels": 14,
+  "plates": 1,
+  "ink": 112.0,
+  "rot": 5,
+  "tail": "19 labels 7x16",
+  "searched": 85,
+  "seconds": 0.1,
+  "ref": {
+   "bbox": 112.0,
+   "rot": 5,
+   "cross": 0.292,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 85,
+   "best_bbox": 112.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.292
+  },
+  "rot_exact": {
+   "accepts": 85,
+   "best_bbox": 112.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.292
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-06 seer wk-uv.yaml",
+  "labels": 7,
+  "plates": 1,
+  "ink": 240.0,
+  "rot": 0,
+  "tail": "7 labels 15x16",
+  "searched": 28,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 240.0,
+   "rot": 0,
+   "cross": 0.625,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 28,
+   "best_bbox": 240.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.625
+  },
+  "rot_exact": {
+   "accepts": 28,
+   "best_bbox": 240.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.625
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-06 seer.yaml",
+  "labels": 21,
+  "plates": 2,
+  "ink": 352.0,
+  "rot": 5,
+  "tail": "19 labels 7x16",
+  "searched": 85,
+  "seconds": 0.1,
+  "ref": {
+   "bbox": 112.0,
+   "rot": 5,
+   "cross": 0.292,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 85,
+   "best_bbox": 112.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.292
+  },
+  "rot_exact": {
+   "accepts": 85,
+   "best_bbox": 112.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.292
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-07 coolsys 1 big label sc 1.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 384.0,
+  "rot": 0,
+  "tail": "1 labels 24x16",
+  "searched": 0,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 384.0,
+   "rot": 0,
+   "cross": 1.0,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-07 coolsys 1 big label sc.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 384.0,
+  "rot": 0,
+  "tail": "1 labels 24x16",
+  "searched": 0,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 384.0,
+   "rot": 0,
+   "cross": 1.0,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-07 coolsys 1 big label.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 384.0,
+  "rot": 0,
+  "tail": "1 labels 24x16",
+  "searched": 0,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 384.0,
+   "rot": 0,
+   "cross": 1.0,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-07 coolsys.yaml",
+  "labels": 2,
+  "plates": 2,
+  "ink": 768.0,
+  "rot": 0,
+  "tail": "1 labels 24x16",
+  "searched": 0,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 384.0,
+   "rot": 0,
+   "cross": 1.0,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-15 coolsys round tags target 2206.yaml",
+  "error": "timeout 120s"
+ },
+ {
+  "name": "2026-10-15 coolsys round tags target 910 and walmart 5168.yaml",
+  "error": "timeout 120s"
+ },
+ {
+  "name": "2026-10-15 coolsys round tags target 910.yaml",
+  "error": "timeout 120s"
+ },
+ {
+  "name": "2026-10-15 coolsys round tags walmart 5168.yaml",
+  "labels": 42,
+  "plates": 1,
+  "ink": 176.2,
+  "rot": 0,
+  "tail": "42 labels 11x16",
+  "skipped": "tail 42 > 30"
+ },
+ {
+  "name": "2026-10-22 coolsys 241113-0506 placard.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 54.0,
+  "rot": 1,
+  "tail": "1 labels 6x9",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 54.0,
+   "rot": 1,
+   "cross": 0.25,
+   "fill": 0.562
+  },
+  "shipped": {
+   "accepts": 1,
+   "best_bbox": 54.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  },
+  "rot_exact": {
+   "accepts": 1,
+   "best_bbox": 54.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-22 coolsys target 2206 placard.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 24.0,
+  "rot": 1,
+  "tail": "1 labels 4x6",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 24.0,
+   "rot": 1,
+   "cross": 0.167,
+   "fill": 0.375
+  },
+  "shipped": {
+   "accepts": 1,
+   "best_bbox": 24.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.167
+  },
+  "rot_exact": {
+   "accepts": 1,
+   "best_bbox": 24.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.167
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-23 coolsys walmart 2315.yaml",
+  "labels": 20,
+  "plates": 1,
+  "ink": 120.0,
+  "rot": 20,
+  "tail": "20 labels 8x15",
+  "searched": 86,
+  "seconds": 0.1,
+  "ref": {
+   "bbox": 120.0,
+   "rot": 20,
+   "cross": 0.333,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 86,
+   "best_bbox": 135.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.375
+  },
+  "rot_exact": {
+   "accepts": 86,
+   "best_bbox": 135.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.375
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-27 coolsys target 1118.yaml",
+  "labels": 3,
+  "plates": 1,
+  "ink": 18.0,
+  "rot": 3,
+  "tail": "3 labels 2x9",
+  "searched": 6,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 18.0,
+   "rot": 3,
+   "cross": 0.083,
+   "fill": 0.562
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-28 coolsys safeway 1504.yaml",
+  "labels": 27,
+  "plates": 1,
+  "ink": 96.0,
+  "rot": 0,
+  "tail": "27 labels 6x16",
+  "searched": 93,
+  "seconds": 0.1,
+  "ref": {
+   "bbox": 96.0,
+   "rot": 0,
+   "cross": 0.25,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 93,
+   "best_bbox": 96.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  },
+  "rot_exact": {
+   "accepts": 93,
+   "best_bbox": 96.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-29 coolsys target 2164 test more line spacing.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 18.0,
+  "rot": 1,
+  "tail": "1 labels 3x6",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 18.0,
+   "rot": 1,
+   "cross": 0.125,
+   "fill": 0.375
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-29 coolsys target 2164 test.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 18.0,
+  "rot": 1,
+  "tail": "1 labels 3x6",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 18.0,
+   "rot": 1,
+   "cross": 0.125,
+   "fill": 0.375
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-29 coolsys target 2164.yaml",
+  "labels": 2,
+  "plates": 1,
+  "ink": 36.0,
+  "rot": 2,
+  "tail": "2 labels 3x12",
+  "searched": 3,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 36.0,
+   "rot": 2,
+   "cross": 0.125,
+   "fill": 0.75
+  },
+  "shipped": {
+   "accepts": 3,
+   "best_bbox": 36.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.125
+  },
+  "rot_exact": {
+   "accepts": 3,
+   "best_bbox": 36.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.125
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-29 coolsys walmart 3850 1827.yaml",
+  "labels": 157,
+  "plates": 3,
+  "ink": 960.0,
+  "rot": 0,
+  "tail": "29 labels 12x16",
+  "searched": 95,
+  "seconds": 0.2,
+  "ref": {
+   "bbox": 192.0,
+   "rot": 0,
+   "cross": 0.5,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 95,
+   "best_bbox": 192.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.5
+  },
+  "rot_exact": {
+   "accepts": 95,
+   "best_bbox": 192.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.5
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-29 seer 1811.yaml",
+  "labels": 147,
+  "plates": 2,
+  "ink": 576.0,
+  "rot": 1,
+  "tail": "19 labels 12x16",
+  "searched": 85,
+  "seconds": 0.1,
+  "ref": {
+   "bbox": 192.0,
+   "rot": 1,
+   "cross": 0.5,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 85,
+   "best_bbox": 192.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.5
+  },
+  "rot_exact": {
+   "accepts": 85,
+   "best_bbox": 192.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.5
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-10-30 CES vons 1735.yaml",
+  "labels": 128,
+  "plates": 1,
+  "ink": 384.0,
+  "rot": 0,
+  "tail": "128 labels 24x16",
+  "skipped": "tail 128 > 30"
+ },
+ {
+  "name": "2026-10-30 RMS.yaml",
+  "labels": 6,
+  "plates": 1,
+  "ink": 210.0,
+  "rot": 0,
+  "tail": "6 labels 14x15",
+  "searched": 21,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 210.0,
+   "rot": 0,
+   "cross": 0.583,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 21,
+   "best_bbox": 228.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.792
+  },
+  "rot_exact": {
+   "accepts": 21,
+   "best_bbox": 228.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.792
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-03 coolsys walmart 2315.yaml",
+  "labels": 5,
+  "plates": 1,
+  "ink": 30.0,
+  "rot": 5,
+  "tail": "5 labels 2x15",
+  "searched": 15,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 30.0,
+   "rot": 5,
+   "cross": 0.083,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 15,
+   "best_bbox": 36.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.125
+  },
+  "rot_exact": {
+   "accepts": 15,
+   "best_bbox": 36.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.125
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-09 coolsys target 2957.yaml",
+  "labels": 84,
+  "plates": 1,
+  "ink": 288.0,
+  "rot": 0,
+  "tail": "84 labels 18x16",
+  "skipped": "tail 84 > 30"
+ },
+ {
+  "name": "2026-11-09 coolsys walmart 3620 1827.yaml",
+  "labels": 24,
+  "plates": 1,
+  "ink": 118.7,
+  "rot": 0,
+  "tail": "24 labels 7x16",
+  "searched": 90,
+  "seconds": 0.1,
+  "ref": {
+   "bbox": 118.7,
+   "rot": 0,
+   "cross": 0.31,
+   "fill": 0.998
+  },
+  "shipped": {
+   "accepts": 90,
+   "best_bbox": 96.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  },
+  "rot_exact": {
+   "accepts": 90,
+   "best_bbox": 96.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  },
+  "ink_exact": {
+   "accepts": 90,
+   "best_bbox": 96.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  }
+ },
+ {
+  "name": "2026-11-11 coolsys C12580073.yaml",
+  "labels": 9,
+  "plates": 1,
+  "ink": 60.0,
+  "rot": 8,
+  "tail": "9 labels 4x15",
+  "searched": 45,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 60.0,
+   "rot": 8,
+   "cross": 0.167,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 45,
+   "best_bbox": 80.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.208
+  },
+  "rot_exact": {
+   "accepts": 45,
+   "best_bbox": 80.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.208
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-16 ADK ricco 110268-b.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 3.0,
+  "rot": 1,
+  "tail": "1 labels 1x3",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 3.0,
+   "rot": 1,
+   "cross": 0.042,
+   "fill": 0.188
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-16 ADK ricco 110268.yaml",
+  "labels": 7,
+  "plates": 1,
+  "ink": 30.0,
+  "rot": 7,
+  "tail": "7 labels 2x15",
+  "searched": 28,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 30.0,
+   "rot": 7,
+   "cross": 0.083,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 28,
+   "best_bbox": 33.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.125
+  },
+  "rot_exact": {
+   "accepts": 28,
+   "best_bbox": 33.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.125
+  },
+  "ink_exact": {
+   "accepts": 7,
+   "best_bbox": 27.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.125
+  }
+ },
+ {
+  "name": "2026-11-16 coolsys target 2957-b.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 10.8,
+  "rot": 0,
+  "tail": "1 labels 3x3",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 10.8,
+   "rot": 0,
+   "cross": 0.137,
+   "fill": 0.205
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 1,
+   "best_bbox": 4.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
+  }
+ },
+ {
+  "name": "2026-11-16 coolsys target 2957.yaml",
+  "labels": 41,
+  "plates": 1,
+  "ink": 176.2,
+  "rot": 0,
+  "tail": "41 labels 11x16",
+  "skipped": "tail 41 > 30"
+ },
+ {
+  "name": "2026-11-17 ADK CPR 111261.yaml",
+  "labels": 145,
+  "plates": 4,
+  "ink": 744.0,
+  "rot": 24,
+  "tail": "11 labels 6x16",
+  "searched": 66,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 96.0,
+   "rot": 0,
+   "cross": 0.25,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 66,
+   "best_bbox": 96.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  },
+  "rot_exact": {
+   "accepts": 66,
+   "best_bbox": 96.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  },
+  "ink_exact": {
+   "accepts": 31,
+   "best_bbox": 90.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  }
+ },
+ {
+  "name": "2026-11-17 CES SFW3525.yaml",
+  "labels": 91,
+  "plates": 2,
+  "ink": 608.0,
+  "rot": 118,
+  "tail": "54 labels 24x16",
+  "skipped": "tail 54 > 30"
+ },
+ {
+  "name": "2026-11-17 DC TJ 663.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 35.0,
+  "rot": 1,
+  "tail": "1 labels 5x7",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 35.0,
+   "rot": 1,
+   "cross": 0.208,
+   "fill": 0.438
+  },
+  "shipped": {
+   "accepts": 1,
+   "best_bbox": 35.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.208
+  },
+  "rot_exact": {
+   "accepts": 1,
+   "best_bbox": 35.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.208
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-17 coolsys walmart 1369 3833.yaml",
+  "labels": 102,
+  "plates": 2,
+  "ink": 624.0,
+  "rot": 0,
+  "tail": "38 labels 15x16",
+  "skipped": "tail 38 > 30"
+ },
+ {
+  "name": "2026-11-18 air controls.yaml",
+  "labels": 2,
+  "plates": 1,
+  "ink": 48.0,
+  "rot": 2,
+  "tail": "2 labels 4x12",
+  "searched": 3,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 48.0,
+   "rot": 2,
+   "cross": 0.167,
+   "fill": 0.75
+  },
+  "shipped": {
+   "accepts": 3,
+   "best_bbox": 48.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.167
+  },
+  "rot_exact": {
+   "accepts": 3,
+   "best_bbox": 48.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.167
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-18 coolsys WM3354.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 6.0,
+  "rot": 1,
+  "tail": "1 labels 2x3",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 6.0,
+   "rot": 1,
+   "cross": 0.083,
+   "fill": 0.188
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-19 DC TJ 145 751.yaml",
+  "labels": 2,
+  "plates": 1,
+  "ink": 84.0,
+  "rot": 2,
+  "tail": "2 labels 6x14",
+  "searched": 3,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 84.0,
+   "rot": 2,
+   "cross": 0.25,
+   "fill": 0.875
+  },
+  "shipped": {
+   "accepts": 3,
+   "best_bbox": 70.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.208
+  },
+  "rot_exact": {
+   "accepts": 3,
+   "best_bbox": 70.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.208
+  },
+  "ink_exact": {
+   "accepts": 1,
+   "best_bbox": 70.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.208
+  }
+ },
+ {
+  "name": "2026-11-19 coolsys WM2482.yaml",
+  "labels": 2,
+  "plates": 1,
+  "ink": 12.0,
+  "rot": 2,
+  "tail": "2 labels 2x6",
+  "searched": 3,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 12.0,
+   "rot": 2,
+   "cross": 0.083,
+   "fill": 0.375
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-20 CES ALB0180.yaml",
+  "labels": 2,
+  "plates": 1,
+  "ink": 98.0,
+  "rot": 0,
+  "tail": "2 labels 7x14",
+  "searched": 3,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 98.0,
+   "rot": 0,
+   "cross": 0.292,
+   "fill": 0.875
+  },
+  "shipped": {
+   "accepts": 3,
+   "best_bbox": 98.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.292
+  },
+  "rot_exact": {
+   "accepts": 3,
+   "best_bbox": 98.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.292
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-20 DC TJ 761 764 765.yaml",
+  "labels": 3,
+  "plates": 1,
+  "ink": 105.0,
+  "rot": 0,
+  "tail": "3 labels 7x15",
+  "searched": 6,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 105.0,
+   "rot": 0,
+   "cross": 0.292,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 6,
+   "best_bbox": 120.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.417
+  },
+  "rot_exact": {
+   "accepts": 6,
+   "best_bbox": 120.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.417
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-23 CES vons 1897.yaml",
+  "labels": 146,
+  "plates": 3,
+  "ink": 623.9,
+  "rot": 3,
+  "tail": "3 labels 7x16",
+  "searched": 6,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 111.9,
+   "rot": 0,
+   "cross": 0.292,
+   "fill": 0.999
+  },
+  "shipped": {
+   "accepts": 5,
+   "best_bbox": 131.4,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.444
+  },
+  "rot_exact": {
+   "accepts": 5,
+   "best_bbox": 131.4,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.444
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-24 ADK 111075.yaml",
+  "labels": 5,
+  "plates": 1,
+  "ink": 22.5,
+  "rot": 5,
+  "tail": "5 labels 2x15",
+  "searched": 15,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 22.5,
+   "rot": 5,
+   "cross": 0.062,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 15,
+   "best_bbox": 31.5,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.125
+  },
+  "rot_exact": {
+   "accepts": 15,
+   "best_bbox": 31.5,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.125
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-24 coolsys T1870.yaml",
+  "labels": 3,
+  "plates": 1,
+  "ink": 9.0,
+  "rot": 3,
+  "tail": "3 labels 1x9",
+  "searched": 6,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 9.0,
+   "rot": 3,
+   "cross": 0.042,
+   "fill": 0.562
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-24 coolsys WM3850.yaml",
+  "labels": 5,
+  "plates": 1,
+  "ink": 30.0,
+  "rot": 5,
+  "tail": "5 labels 2x15",
+  "searched": 15,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 30.0,
+   "rot": 5,
+   "cross": 0.083,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 15,
+   "best_bbox": 36.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.125
+  },
+  "rot_exact": {
+   "accepts": 15,
+   "best_bbox": 36.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.125
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-25 CES vons 1671.yaml",
+  "labels": 5,
+  "plates": 2,
+  "ink": 157.2,
+  "rot": 5,
+  "tail": "1 labels 2x4",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 8.0,
+   "rot": 1,
+   "cross": 0.083,
+   "fill": 0.25
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-25 SEER alb 0110.yaml",
+  "labels": 153,
+  "plates": 3,
+  "ink": 735.8,
+  "rot": 139,
+  "tail": "19 labels 8x16",
+  "searched": 85,
+  "seconds": 0.1,
+  "ref": {
+   "bbox": 128.0,
+   "rot": 19,
+   "cross": 0.333,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 85,
+   "best_bbox": 144.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.375
+  },
+  "rot_exact": {
+   "accepts": 85,
+   "best_bbox": 144.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.375
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-25 SEER safeway 1530.yaml",
+  "labels": 141,
+  "plates": 3,
+  "ink": 585.9,
+  "rot": 1,
+  "tail": "10 labels 6x15",
+  "searched": 55,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 90.0,
+   "rot": 1,
+   "cross": 0.25,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 52,
+   "best_bbox": 96.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  },
+  "rot_exact": {
+   "accepts": 52,
+   "best_bbox": 96.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-25 SEER safeway 1530b.yaml",
+  "labels": 64,
+  "plates": 1,
+  "ink": 256.0,
+  "rot": 0,
+  "tail": "64 labels 16x16",
+  "skipped": "tail 64 > 30"
+ },
+ {
+  "name": "2026-11-27 coolsys lift tags.yaml",
+  "labels": 2,
+  "plates": 2,
+  "ink": 556.9,
+  "rot": 0,
+  "tail": "8 labels 24x12",
+  "searched": 36,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 278.4,
+   "rot": 0,
+   "cross": 0.737,
+   "fill": 0.983
+  },
+  "shipped": {
+   "accepts": 36,
+   "best_bbox": 278.4,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.737
+  },
+  "rot_exact": {
+   "accepts": 36,
+   "best_bbox": 278.4,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.737
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-11-30 sunwest SW1463.yaml",
+  "labels": 52,
+  "plates": 1,
+  "ink": 160.0,
+  "rot": 5,
+  "tail": "52 labels 10x16",
+  "skipped": "tail 52 > 30"
+ },
+ {
+  "name": "2026-12-01 coolsys walmart 2482.yaml",
+  "labels": 2,
+  "plates": 1,
+  "ink": 12.0,
+  "rot": 2,
+  "tail": "2 labels 2x6",
+  "searched": 3,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 12.0,
+   "rot": 2,
+   "cross": 0.083,
+   "fill": 0.375
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "2026-12-01 math expressions.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 38.7,
+  "rot": 0,
+  "tail": "3 labels 5x8",
+  "searched": 6,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 38.7,
+   "rot": 0,
+   "cross": 0.424,
+   "fill": 0.949
+  },
+  "shipped": {
+   "accepts": 6,
+   "best_bbox": 37.5,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.417
+  },
+  "rot_exact": {
+   "accepts": 6,
+   "best_bbox": 37.5,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.417
+  },
+  "ink_exact": {
+   "accepts": 4,
+   "best_bbox": 37.5,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.417
+  }
+ },
+ {
+  "name": "2026-12-04 inline toolpath.yaml",
+  "labels": 7,
+  "plates": 1,
+  "ink": 192.0,
+  "rot": 0,
+  "tail": "7 labels 24x8",
+  "searched": 28,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 192.0,
+   "rot": 0,
+   "cross": 0.5,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 28,
+   "best_bbox": 176.0,
+   "best_rot": 1,
+   "best_size": 1,
+   "best_cross": 0.5
+  },
+  "rot_exact": {
+   "accepts": 28,
+   "best_bbox": 176.0,
+   "best_rot": 1,
+   "best_size": 1,
+   "best_cross": 0.5
+  },
+  "ink_exact": {
+   "accepts": 4,
+   "best_bbox": 176.0,
+   "best_rot": 1,
+   "best_size": 1,
+   "best_cross": 0.5
+  }
+ },
+ {
+  "name": "S-compressed.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 0.5,
+  "rot": 0,
+  "tail": "1 labels 0x1",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 0.5,
+   "rot": 0,
+   "cross": 0.021,
+   "fill": 0.062
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "S.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 2.0,
+  "rot": 1,
+  "tail": "1 labels 1x2",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 2.0,
+   "rot": 1,
+   "cross": 0.042,
+   "fill": 0.125
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "balance-demo-round.yaml",
+  "labels": 2,
+  "plates": 1,
+  "ink": 8.4,
+  "rot": 0,
+  "tail": "2 labels 2x4",
+  "searched": 3,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 8.4,
+   "rot": 0,
+   "cross": 0.085,
+   "fill": 0.259
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 3,
+   "best_bbox": 8.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.083
+  }
+ },
+ {
+  "name": "descender_adjust_demo.yaml",
+  "labels": 4,
+  "plates": 1,
+  "ink": 90.0,
+  "rot": 1,
+  "tail": "4 labels 6x15",
+  "searched": 10,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 90.0,
+   "rot": 1,
+   "cross": 0.2,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 10,
+   "best_bbox": 90.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.2
+  },
+  "rot_exact": {
+   "accepts": 10,
+   "best_bbox": 90.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.2
+  },
+  "ink_exact": {
+   "accepts": 3,
+   "best_bbox": 72.0,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.2
+  }
+ },
+ {
+  "name": "2026-11-24 adk coolsys CES.yaml",
+  "labels": 159,
+  "plates": 4,
+  "ink": 684.9,
+  "rot": 5,
+  "tail": "8 labels 3x15",
+  "searched": 36,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 45.0,
+   "rot": 3,
+   "cross": 0.125,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 36,
+   "best_bbox": 36.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.125
+  }
+ },
+ {
+  "name": "2026-11-25 CES SEER SEER.yaml",
+  "labels": 299,
+  "plates": 5,
+  "ink": 1535.6,
+  "rot": 269,
+  "tail": "68 labels 13x16",
+  "skipped": "tail 68 > 30"
+ },
+ {
+  "name": "jobset example A.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 78.0,
+  "rot": 4,
+  "tail": "4 labels 6x13",
+  "searched": 10,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 78.0,
+   "rot": 4,
+   "cross": 0.25,
+   "fill": 0.812
+  },
+  "shipped": {
+   "accepts": 10,
+   "best_bbox": 81.2,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.271
+  },
+  "rot_exact": {
+   "accepts": 10,
+   "best_bbox": 81.2,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.271
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "jobset example B.yaml",
+  "error": "LayoutFitError: Could only fit 8 of 16 label(s) with material 'kw' on its plate(s) (plate2). Materials never share a plate: specify larg"
+ },
+ {
+  "name": "jobset example.yaml",
+  "labels": 3,
+  "plates": 1,
+  "ink": 296.0,
+  "rot": 0,
+  "tail": "20 labels 18x16",
+  "searched": 86,
+  "seconds": 0.1,
+  "ref": {
+   "bbox": 296.0,
+   "rot": 0,
+   "cross": 0.771,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 86,
+   "best_bbox": 304.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.792
+  },
+  "rot_exact": {
+   "accepts": 86,
+   "best_bbox": 304.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.792
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "lists_demo.yaml",
+  "labels": 2,
+  "plates": 1,
+  "ink": 79.8,
+  "rot": 2,
+  "tail": "2 labels 5x16",
+  "searched": 3,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 79.8,
+   "rot": 2,
+   "cross": 0.208,
+   "fill": 0.997
+  },
+  "shipped": {
+   "accepts": 3,
+   "best_bbox": 79.8,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.208
+  },
+  "rot_exact": {
+   "accepts": 3,
+   "best_bbox": 79.8,
+   "best_rot": 0,
+   "best_size": 2,
+   "best_cross": 0.208
+  },
+  "ink_exact": {
+   "accepts": 1,
+   "best_bbox": 69.8,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.208
+  }
+ },
+ {
+  "name": "no_relief_simple.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 1.0,
+  "rot": 0,
+  "tail": "1 labels 1x1",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 1.0,
+   "rot": 0,
+   "cross": 0.042,
+   "fill": 0.062
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "relief_simple.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 1.0,
+  "rot": 0,
+  "tail": "1 labels 1x1",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 1.0,
+   "rot": 0,
+   "cross": 0.042,
+   "fill": 0.062
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "relief_simple_0.005-only.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 1.0,
+  "rot": 0,
+  "tail": "1 labels 1x1",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 1.0,
+   "rot": 0,
+   "cross": 0.042,
+   "fill": 0.062
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "relief_simple_alt.yaml",
+  "labels": 1,
+  "plates": 1,
+  "ink": 1.0,
+  "rot": 0,
+  "tail": "1 labels 1x1",
+  "searched": 1,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 1.0,
+   "rot": 0,
+   "cross": 0.042,
+   "fill": 0.062
+  },
+  "shipped": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "rot_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "replacement_job.yaml",
+  "labels": 14,
+  "plates": 1,
+  "ink": 104.0,
+  "rot": 3,
+  "tail": "15 labels 6x16",
+  "searched": 81,
+  "seconds": 0.1,
+  "ref": {
+   "bbox": 104.0,
+   "rot": 3,
+   "cross": 0.271,
+   "fill": 1.0
+  },
+  "shipped": {
+   "accepts": 81,
+   "best_bbox": 104.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.271
+  },
+  "rot_exact": {
+   "accepts": 81,
+   "best_bbox": 104.0,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.271
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "round_labels_demo.yaml",
+  "labels": 5,
+  "plates": 1,
+  "ink": 61.4,
+  "rot": 2,
+  "tail": "10 labels 4x15",
+  "searched": 55,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 61.4,
+   "rot": 2,
+   "cross": 0.166,
+   "fill": 0.962
+  },
+  "shipped": {
+   "accepts": 55,
+   "best_bbox": 78.8,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.208
+  },
+  "rot_exact": {
+   "accepts": 55,
+   "best_bbox": 78.8,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.208
+  },
+  "ink_exact": {
+   "accepts": 0,
+   "best_bbox": null,
+   "best_rot": null,
+   "best_size": null,
+   "best_cross": null
+  }
+ },
+ {
+  "name": "rounded_rect_demo.yaml",
+  "labels": 6,
+  "plates": 1,
+  "ink": 97.6,
+  "rot": 3,
+  "tail": "6 labels 7x15",
+  "searched": 21,
+  "seconds": 0.0,
+  "ref": {
+   "bbox": 97.6,
+   "rot": 3,
+   "cross": 0.271,
+   "fill": 0.938
+  },
+  "shipped": {
+   "accepts": 21,
+   "best_bbox": 87.1,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  },
+  "rot_exact": {
+   "accepts": 21,
+   "best_bbox": 87.1,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  },
+  "ink_exact": {
+   "accepts": 3,
+   "best_bbox": 87.1,
+   "best_rot": 0,
+   "best_size": 1,
+   "best_cross": 0.25
+  }
+ }
+]

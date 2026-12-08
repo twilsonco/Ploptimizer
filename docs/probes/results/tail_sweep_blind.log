@@ -1,0 +1,573 @@
+WARNING:matplotlib:/Users/haiiro/.matplotlib is not a writable directory
+WARNING:matplotlib:Matplotlib created a temporary cache directory at /var/folders/83/bh57t1mn5357yms5361m8rrm0000gn/T/matplotlib-htmophku because there was an issue with the default path ({configdir}); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+WARNING:matplotlib.font_manager:Matplotlib is building the font cache; this may take a moment.
+sweeping 64 inputs (5 jobsets, 59 datestamped specs)
+[1/64]
+
+=== 2026-11-24 adk coolsys CES.yaml  (159 labels, 4 plates, 685 sq_in, 5 rot, pack 5.1s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail wk_default_plate_1: 8 labels 3.0x15.0 = 45/384 sq_in
+    candidates: 36 (subsets <= 2)
+    searched 36 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 36
+    B ink_bbox_band 0.02: ranking accepts 0 of 36
+    C arms<=5: bbox 685 (+0) rot 5 (+0) in 5.1s
+[2/64]
+
+=== 2026-11-25 CES SEER SEER.yaml  (299 labels, 5 plates, 1536 sq_in, 269 rot, pack 8.3s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_3: 68 labels 13.0x16.0 = 208/384 sq_in
+    candidates: 2346 (subsets <= 2)
+    searched 2346 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 2346
+    B ink_bbox_band 0.02: ranking accepts 0 of 2346
+    C arms<=5: bbox 1536 (+0) rot 269 (+0) in 8.2s
+[3/64]
+
+=== jobset example A.yaml  (1 labels, 1 plates, 78 sq_in, 4 rot, pack 0.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail plate1: 4 labels 6.0x13.0 = 78/384 sq_in
+    candidates: 10 (subsets <= 2)
+    searched 10 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 10
+    B ink_bbox_band 0.02: ranking accepts 0 of 10
+    C arms<=5: bbox 78 (+0) rot 4 (+0) in 0.0s
+[4/64]
+=== jobset example B.yaml: FAILED LayoutFitError: Could only fit 8 of 16 label(s) with material 'kw' on its plate(s) (plate2). Materials never share a plate: specify larger or additional plates for this material.
+[5/64]
+
+=== jobset example.yaml  (3 labels, 1 plates, 296 sq_in, 0 rot, pack 0.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail Job_A::plate1: 20 labels 18.5x16.0 = 296/384 sq_in
+    candidates: 210 (subsets <= 2)
+    searched 210 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 210
+    B ink_bbox_band 0.02: ranking accepts 0 of 210
+    C arms<=5: bbox 296 (+0) rot 0 (+0) in 0.0s
+[6/64]
+
+=== 2026-07-22 sunwest.yaml  (100 labels, 1 plates, 304 sq_in, 5 rot, pack 3.6s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 100 labels 19.0x16.0 = 304/384 sq_in
+    candidates: 5050 (subsets <= 2)
+    searched 5050 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 5050
+    B ink_bbox_band 0.02: ranking accepts 0 of 5050
+    C arms<=5: bbox 304 (+0) rot 5 (+0) in 3.5s
+[7/64]
+
+=== 2026-09-28 adk.yaml  (8 labels, 1 plates, 192 sq_in, 0 rot, pack 5.1s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 8 labels 12.0x16.0 = 192/384 sq_in
+    candidates: 36 (subsets <= 2)
+    searched 36 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 36
+    B ink_bbox_band 0.02: ranking accepts 0 of 36
+    C arms<=5: bbox 192 (+0) rot 0 (+0) in 5.1s
+[8/64]
+
+=== 2026-09-30 coolsys.yaml  (25 labels, 1 plates, 225 sq_in, 0 rot, pack 3.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail default_plate_1: 25 labels 15.0x15.0 = 225/384 sq_in
+    candidates: 325 (subsets <= 2)
+    searched 325 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 325
+    B ink_bbox_band 0.02: ranking accepts 0 of 325
+    C arms<=5: bbox 225 (+0) rot 0 (+0) in 3.0s
+[9/64]
+
+=== 2026-10-06 seer intrachunk opt PLT.yaml  (1 labels, 1 plates, 20 sq_in, 1 rot, pack 0.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail default_plate_1: 1 labels 2.0x10.0 = 20/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 20 (+0) rot 1 (+0) in 0.0s
+[10/64]
+
+=== 2026-10-06 seer intrachunk opt TTF.yaml  (1 labels, 1 plates, 20 sq_in, 1 rot, pack 0.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail default_plate_1: 1 labels 2.0x10.0 = 20/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 20 (+0) rot 1 (+0) in 0.0s
+[11/64]
+
+=== 2026-10-06 seer wb.yaml  (14 labels, 1 plates, 112 sq_in, 5 rot, pack 0.2s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail default_plate_1: 19 labels 7.0x16.0 = 112/384 sq_in
+    candidates: 190 (subsets <= 2)
+    searched 190 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 190
+    B ink_bbox_band 0.02: ranking accepts 0 of 190
+    C arms<=5: bbox 112 (+0) rot 5 (+0) in 0.2s
+[12/64]
+
+=== 2026-10-06 seer wk-uv.yaml  (7 labels, 1 plates, 240 sq_in, 0 rot, pack 1.7s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail default_plate_1: 7 labels 15.0x16.0 = 240/384 sq_in
+    candidates: 28 (subsets <= 2)
+    searched 28 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 28
+    B ink_bbox_band 0.02: ranking accepts 0 of 28
+    C arms<=5: bbox 240 (+0) rot 0 (+0) in 1.6s
+[13/64]
+
+=== 2026-10-06 seer.yaml  (21 labels, 2 plates, 352 sq_in, 5 rot, pack 4.9s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 19 labels 7.0x16.0 = 112/384 sq_in
+    candidates: 190 (subsets <= 2)
+    searched 190 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 190
+    B ink_bbox_band 0.02: ranking accepts 0 of 190
+    C arms<=5: bbox 352 (+0) rot 5 (+0) in 5.0s
+[14/64]
+
+=== 2026-10-07 coolsys 1 big label sc 1.yaml  (1 labels, 1 plates, 384 sq_in, 0 rot, pack 0.4s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail default_plate_1: 1 labels 24.0x16.0 = 384/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 384 (+0) rot 0 (+0) in 0.4s
+[15/64]
+
+=== 2026-10-07 coolsys 1 big label sc.yaml  (1 labels, 1 plates, 384 sq_in, 0 rot, pack 0.4s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail default_plate_1: 1 labels 24.0x16.0 = 384/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 384 (+0) rot 0 (+0) in 0.4s
+[16/64]
+
+=== 2026-10-07 coolsys 1 big label.yaml  (1 labels, 1 plates, 384 sq_in, 0 rot, pack 0.6s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail wk_default_plate_1: 1 labels 24.0x16.0 = 384/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 384 (+0) rot 0 (+0) in 0.6s
+[17/64]
+
+=== 2026-10-07 coolsys.yaml  (2 labels, 2 plates, 768 sq_in, 0 rot, pack 0.4s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail default_plate_1: 1 labels 24.0x16.0 = 384/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 768 (+0) rot 0 (+0) in 0.5s
+[18/64]
+
+=== 2026-10-15 coolsys round tags target 2206.yaml  (87 labels, 1 plates, 376 sq_in, 0 rot, pack 288.7s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail wk_round_default_plate_0: 87 labels 23.5x16.0 = 376/384 sq_in
+    candidates: 3828 (subsets <= 2)
+    searched 3828 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 3828
+    B ink_bbox_band 0.02: ranking accepts 0 of 3828
+    C arms<=5: bbox 376 (+0) rot 0 (+0) in 289.3s
+[19/64]
+
+=== 2026-10-15 coolsys round tags target 910 and walmart 5168.yaml  (83 labels, 1 plates, 349 sq_in, 0 rot, pack 156.8s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail round_default_plate_0: 83 labels 21.8x16.0 = 349/384 sq_in
+    candidates: 3486 (subsets <= 2)
+    searched 3486 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 3486
+    B ink_bbox_band 0.02: ranking accepts 0 of 3486
+    C arms<=5: bbox 349 (+0) rot 0 (+0) in 156.6s
+[20/64]
+
+=== 2026-10-15 coolsys round tags target 910.yaml  (41 labels, 1 plates, 176 sq_in, 0 rot, pack 142.6s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail wk_round_default_plate_0: 41 labels 11.0x16.0 = 176/384 sq_in
+    candidates: 861 (subsets <= 2)
+    searched 861 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 861
+    B ink_bbox_band 0.02: ranking accepts 0 of 861
+    C arms<=5: bbox 176 (+0) rot 0 (+0) in 141.3s
+[21/64]
+
+=== 2026-10-15 coolsys round tags walmart 5168.yaml  (42 labels, 1 plates, 176 sq_in, 0 rot, pack 30.7s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail wk_round_default_plate_0: 42 labels 11.0x16.0 = 176/384 sq_in
+    candidates: 903 (subsets <= 2)
+    searched 903 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 903
+    B ink_bbox_band 0.02: ranking accepts 0 of 903
+    C arms<=5: bbox 176 (+0) rot 0 (+0) in 30.8s
+[22/64]
+
+=== 2026-10-22 coolsys 241113-0506 placard.yaml  (1 labels, 1 plates, 54 sq_in, 1 rot, pack 0.2s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail default_plate_1: 1 labels 6.0x9.0 = 54/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 54 (+0) rot 1 (+0) in 0.1s
+[23/64]
+
+=== 2026-10-22 coolsys target 2206 placard.yaml  (1 labels, 1 plates, 24 sq_in, 1 rot, pack 0.2s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail default_plate_1: 1 labels 4.0x6.0 = 24/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 24 (+0) rot 1 (+0) in 0.2s
+[24/64]
+
+=== 2026-10-23 coolsys walmart 2315.yaml  (20 labels, 1 plates, 120 sq_in, 20 rot, pack 0.2s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 20 labels 8.0x15.0 = 120/384 sq_in
+    candidates: 210 (subsets <= 2)
+    searched 210 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 210
+    B ink_bbox_band 0.02: ranking accepts 0 of 210
+    C arms<=5: bbox 120 (+0) rot 20 (+0) in 0.2s
+[25/64]
+
+=== 2026-10-27 coolsys target 1118.yaml  (3 labels, 1 plates, 18 sq_in, 3 rot, pack 0.1s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 3 labels 2.0x9.0 = 18/384 sq_in
+    candidates: 6 (subsets <= 2)
+    searched 6 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 6
+    B ink_bbox_band 0.02: ranking accepts 0 of 6
+    C arms<=5: bbox 18 (+0) rot 3 (+0) in 0.1s
+[26/64]
+
+=== 2026-10-28 coolsys safeway 1504.yaml  (27 labels, 1 plates, 96 sq_in, 0 rot, pack 0.2s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 27 labels 6.0x16.0 = 96/384 sq_in
+    candidates: 378 (subsets <= 2)
+    searched 378 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 378
+    B ink_bbox_band 0.02: ranking accepts 0 of 378
+    C arms<=5: bbox 96 (+0) rot 0 (+0) in 0.2s
+[27/64]
+
+=== 2026-10-29 coolsys target 2164 test more line spacing.yaml  (1 labels, 1 plates, 18 sq_in, 1 rot, pack 0.1s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kwuv_default_plate_1: 1 labels 3.0x6.0 = 18/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 18 (+0) rot 1 (+0) in 0.1s
+[28/64]
+
+=== 2026-10-29 coolsys target 2164 test.yaml  (1 labels, 1 plates, 18 sq_in, 1 rot, pack 0.1s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kwuv_default_plate_1: 1 labels 3.0x6.0 = 18/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 18 (+0) rot 1 (+0) in 0.1s
+[29/64]
+
+=== 2026-10-29 coolsys target 2164.yaml  (2 labels, 1 plates, 36 sq_in, 2 rot, pack 0.2s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kwuv_default_plate_1: 2 labels 3.0x12.0 = 36/384 sq_in
+    candidates: 3 (subsets <= 2)
+    searched 3 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 3
+    B ink_bbox_band 0.02: ranking accepts 0 of 3
+    C arms<=5: bbox 36 (+0) rot 2 (+0) in 0.2s
+[30/64]
+
+=== 2026-10-29 coolsys walmart 3850 1827.yaml  (157 labels, 3 plates, 960 sq_in, 0 rot, pack 1.6s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_3: 29 labels 12.0x16.0 = 192/384 sq_in
+    candidates: 435 (subsets <= 2)
+    searched 435 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 435
+    B ink_bbox_band 0.02: ranking accepts 0 of 435
+    C arms<=5: bbox 960 (+0) rot 0 (+0) in 1.5s
+[31/64]
+
+=== 2026-10-29 seer 1811.yaml  (147 labels, 2 plates, 576 sq_in, 1 rot, pack 5.3s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_2: 19 labels 12.0x16.0 = 192/384 sq_in
+    candidates: 190 (subsets <= 2)
+    searched 190 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 190
+    B ink_bbox_band 0.02: ranking accepts 0 of 190
+    C arms<=5: bbox 576 (+0) rot 1 (+0) in 5.4s
+[32/64]
+
+=== 2026-10-30 CES vons 1735.yaml  (128 labels, 1 plates, 384 sq_in, 0 rot, pack 1.4s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 128 labels 24.0x16.0 = 384/384 sq_in
+    candidates: 8256 (subsets <= 2)
+    searched 8256 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 8256
+    B ink_bbox_band 0.02: ranking accepts 0 of 8256
+    C arms<=5: bbox 384 (+0) rot 0 (+0) in 1.3s
+[33/64]
+
+=== 2026-10-30 RMS.yaml  (6 labels, 1 plates, 210 sq_in, 0 rot, pack 0.5s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 6 labels 14.0x15.0 = 210/384 sq_in
+    candidates: 21 (subsets <= 2)
+    searched 21 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 21
+    B ink_bbox_band 0.02: ranking accepts 0 of 21
+    C arms<=5: bbox 210 (+0) rot 0 (+0) in 0.5s
+[34/64]
+
+=== 2026-11-03 coolsys walmart 2315.yaml  (5 labels, 1 plates, 30 sq_in, 5 rot, pack 0.1s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 5 labels 2.0x15.0 = 30/384 sq_in
+    candidates: 15 (subsets <= 2)
+    searched 15 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 15
+    B ink_bbox_band 0.02: ranking accepts 0 of 15
+    C arms<=5: bbox 30 (+0) rot 5 (+0) in 0.1s
+[35/64]
+
+=== 2026-11-09 coolsys target 2957.yaml  (84 labels, 1 plates, 288 sq_in, 0 rot, pack 2.2s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 84 labels 18.0x16.0 = 288/384 sq_in
+    candidates: 3570 (subsets <= 2)
+    searched 3570 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 3570
+    B ink_bbox_band 0.02: ranking accepts 0 of 3570
+    C arms<=5: bbox 288 (+0) rot 0 (+0) in 2.2s
+[36/64]
+
+=== 2026-11-09 coolsys walmart 3620 1827.yaml  (24 labels, 1 plates, 119 sq_in, 0 rot, pack 24.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail wkuv_round_default_plate_0: 24 labels 7.4x16.0 = 119/384 sq_in
+    candidates: 300 (subsets <= 2)
+    searched 300 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 300
+    B ink_bbox_band 0.02: ranking accepts 0 of 300
+    C arms<=5: bbox 119 (+0) rot 0 (+0) in 23.8s
+[37/64]
+
+=== 2026-11-11 coolsys C12580073.yaml  (9 labels, 1 plates, 60 sq_in, 8 rot, pack 0.5s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 9 labels 4.0x15.0 = 60/384 sq_in
+    candidates: 45 (subsets <= 2)
+    searched 45 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 45
+    B ink_bbox_band 0.02: ranking accepts 0 of 45
+    C arms<=5: bbox 60 (+0) rot 8 (+0) in 0.5s
+[38/64]
+
+=== 2026-11-16 ADK ricco 110268-b.yaml  (1 labels, 1 plates, 3 sq_in, 1 rot, pack 0.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 1 labels 1.0x3.0 = 3/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 3 (+0) rot 1 (+0) in 0.0s
+[39/64]
+
+=== 2026-11-16 ADK ricco 110268.yaml  (7 labels, 1 plates, 30 sq_in, 7 rot, pack 0.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 7 labels 2.0x15.0 = 30/384 sq_in
+    candidates: 28 (subsets <= 2)
+    searched 28 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 28
+    B ink_bbox_band 0.02: ranking accepts 0 of 28
+    C arms<=5: bbox 30 (+0) rot 7 (+0) in 0.0s
+[40/64]
+
+=== 2026-11-16 coolsys target 2957-b.yaml  (1 labels, 1 plates, 11 sq_in, 0 rot, pack 0.4s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail wkuv_round_default_plate_0: 1 labels 3.3x3.3 = 11/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 11 (+0) rot 0 (+0) in 0.3s
+[41/64]
+
+=== 2026-11-16 coolsys target 2957.yaml  (41 labels, 1 plates, 176 sq_in, 0 rot, pack 55.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail wkuv_round_default_plate_0: 41 labels 11.0x16.0 = 176/384 sq_in
+    candidates: 861 (subsets <= 2)
+    searched 861 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 861
+    B ink_bbox_band 0.02: ranking accepts 0 of 861
+    C arms<=5: bbox 176 (+0) rot 0 (+0) in 55.0s
+[42/64]
+
+=== 2026-11-17 ADK CPR 111261.yaml  (145 labels, 4 plates, 744 sq_in, 24 rot, pack 3.5s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_2: 11 labels 6.0x16.0 = 96/384 sq_in
+    candidates: 66 (subsets <= 2)
+    searched 66 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 66
+    B ink_bbox_band 0.02: ranking accepts 0 of 66
+    C arms<=5: bbox 744 (+0) rot 24 (+0) in 3.4s
+[43/64]
+
+=== 2026-11-17 CES SFW3525.yaml  (91 labels, 2 plates, 608 sq_in, 118 rot, pack 3.1s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail plate1: 54 labels 24.0x16.0 = 384/384 sq_in
+    candidates: 1485 (subsets <= 2)
+    searched 1485 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1485
+    B ink_bbox_band 0.02: ranking accepts 0 of 1485
+    C arms<=5: bbox 608 (+0) rot 118 (+0) in 3.1s
+[44/64]
+
+=== 2026-11-17 DC TJ 663.yaml  (1 labels, 1 plates, 35 sq_in, 1 rot, pack 0.1s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 1 labels 5.0x7.0 = 35/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 35 (+0) rot 1 (+0) in 0.1s
+[45/64]
+
+=== 2026-11-17 coolsys walmart 1369 3833.yaml  (102 labels, 2 plates, 624 sq_in, 0 rot, pack 1.9s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_2: 38 labels 15.0x16.0 = 240/384 sq_in
+    candidates: 741 (subsets <= 2)
+    searched 741 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 741
+    B ink_bbox_band 0.02: ranking accepts 0 of 741
+    C arms<=5: bbox 624 (+0) rot 0 (+0) in 1.8s
+[46/64]
+
+=== 2026-11-18 air controls.yaml  (2 labels, 1 plates, 48 sq_in, 2 rot, pack 0.2s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 2 labels 4.0x12.0 = 48/384 sq_in
+    candidates: 3 (subsets <= 2)
+    searched 3 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 3
+    B ink_bbox_band 0.02: ranking accepts 0 of 3
+    C arms<=5: bbox 48 (+0) rot 2 (+0) in 0.2s
+[47/64]
+
+=== 2026-11-18 coolsys WM3354.yaml  (1 labels, 1 plates, 6 sq_in, 1 rot, pack 0.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 1 labels 2.0x3.0 = 6/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 6 (+0) rot 1 (+0) in 0.0s
+[48/64]
+
+=== 2026-11-19 DC TJ 145 751.yaml  (2 labels, 1 plates, 84 sq_in, 2 rot, pack 0.1s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 2 labels 6.0x14.0 = 84/384 sq_in
+    candidates: 3 (subsets <= 2)
+    searched 3 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 3
+    B ink_bbox_band 0.02: ranking accepts 0 of 3
+    C arms<=5: bbox 84 (+0) rot 2 (+0) in 0.1s
+[49/64]
+
+=== 2026-11-19 coolsys WM2482.yaml  (2 labels, 1 plates, 12 sq_in, 2 rot, pack 0.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 2 labels 2.0x6.0 = 12/384 sq_in
+    candidates: 3 (subsets <= 2)
+    searched 3 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 3
+    B ink_bbox_band 0.02: ranking accepts 0 of 3
+    C arms<=5: bbox 12 (+0) rot 2 (+0) in 0.0s
+[50/64]
+
+=== 2026-11-20 CES ALB0180.yaml  (2 labels, 1 plates, 98 sq_in, 0 rot, pack 0.1s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kwuv_default_plate_1: 2 labels 7.0x14.0 = 98/384 sq_in
+    candidates: 3 (subsets <= 2)
+    searched 3 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 3
+    B ink_bbox_band 0.02: ranking accepts 0 of 3
+    C arms<=5: bbox 98 (+0) rot 0 (+0) in 0.1s
+[51/64]
+
+=== 2026-11-20 DC TJ 761 764 765.yaml  (3 labels, 1 plates, 105 sq_in, 0 rot, pack 0.2s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 3 labels 7.0x15.0 = 105/384 sq_in
+    candidates: 6 (subsets <= 2)
+    searched 6 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 6
+    B ink_bbox_band 0.02: ranking accepts 0 of 6
+    C arms<=5: bbox 105 (+0) rot 0 (+0) in 0.2s
+[52/64]
+
+=== 2026-11-23 CES vons 1897.yaml  (146 labels, 3 plates, 624 sq_in, 3 rot, pack 4.7s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kwuv_default_plate_1: 3 labels 7.0x16.0 = 112/384 sq_in
+    candidates: 6 (subsets <= 2)
+    searched 6 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 6
+    B ink_bbox_band 0.02: ranking accepts 0 of 6
+    C arms<=5: bbox 624 (+0) rot 3 (+0) in 4.7s
+[53/64]
+
+=== 2026-11-24 ADK 111075.yaml  (5 labels, 1 plates, 22 sq_in, 5 rot, pack 0.2s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail wk_default_plate_1: 5 labels 1.5x15.0 = 22/384 sq_in
+    candidates: 15 (subsets <= 2)
+    searched 15 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 15
+    B ink_bbox_band 0.02: ranking accepts 0 of 15
+    C arms<=5: bbox 22 (+0) rot 5 (+0) in 0.2s
+[54/64]
+
+=== 2026-11-24 coolsys T1870.yaml  (3 labels, 1 plates, 9 sq_in, 3 rot, pack 0.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail wk_default_plate_1: 3 labels 1.0x9.0 = 9/384 sq_in
+    candidates: 6 (subsets <= 2)
+    searched 6 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 6
+    B ink_bbox_band 0.02: ranking accepts 0 of 6
+    C arms<=5: bbox 9 (+0) rot 3 (+0) in 0.0s
+[55/64]
+
+=== 2026-11-24 coolsys WM3850.yaml  (5 labels, 1 plates, 30 sq_in, 5 rot, pack 0.1s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 5 labels 2.0x15.0 = 30/384 sq_in
+    candidates: 15 (subsets <= 2)
+    searched 15 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 15
+    B ink_bbox_band 0.02: ranking accepts 0 of 15
+    C arms<=5: bbox 30 (+0) rot 5 (+0) in 0.1s
+[56/64]
+
+=== 2026-11-25 CES vons 1671.yaml  (5 labels, 2 plates, 157 sq_in, 5 rot, pack 0.4s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 1 labels 2.0x4.0 = 8/384 sq_in
+    candidates: 1 (subsets <= 2)
+    searched 1 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1
+    B ink_bbox_band 0.02: ranking accepts 0 of 1
+    C arms<=5: bbox 157 (+0) rot 5 (+0) in 0.4s
+[57/64]
+
+=== 2026-11-25 SEER alb 0110.yaml  (153 labels, 3 plates, 736 sq_in, 139 rot, pack 3.5s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_2: 19 labels 8.0x16.0 = 128/384 sq_in
+    candidates: 190 (subsets <= 2)
+    searched 190 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 190
+    B ink_bbox_band 0.02: ranking accepts 0 of 190
+    C arms<=5: bbox 736 (+0) rot 139 (+0) in 3.4s
+[58/64]
+
+=== 2026-11-25 SEER safeway 1530.yaml  (141 labels, 3 plates, 586 sq_in, 1 rot, pack 4.2s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_2: 10 labels 6.0x15.0 = 90/384 sq_in
+    candidates: 55 (subsets <= 2)
+    searched 55 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 55
+    B ink_bbox_band 0.02: ranking accepts 0 of 55
+    C arms<=5: bbox 586 (+0) rot 1 (+0) in 4.2s
+[59/64]
+
+=== 2026-11-25 SEER safeway 1530b.yaml  (64 labels, 1 plates, 256 sq_in, 0 rot, pack 2.4s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 64 labels 16.0x16.0 = 256/384 sq_in
+    candidates: 2080 (subsets <= 2)
+    searched 2080 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 2080
+    B ink_bbox_band 0.02: ranking accepts 0 of 2080
+    C arms<=5: bbox 256 (+0) rot 0 (+0) in 2.4s
+[60/64]
+
+=== 2026-11-27 coolsys lift tags.yaml  (2 labels, 2 plates, 557 sq_in, 0 rot, pack 3.9s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail rw_default_plate_1: 8 labels 23.6x11.8 = 278/384 sq_in
+    candidates: 36 (subsets <= 2)
+    searched 36 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 36
+    B ink_bbox_band 0.02: ranking accepts 0 of 36
+    C arms<=5: bbox 557 (+0) rot 0 (+0) in 3.9s
+[61/64]
+
+=== 2026-11-30 sunwest SW1463.yaml  (52 labels, 1 plates, 160 sq_in, 5 rot, pack 0.3s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 52 labels 10.0x16.0 = 160/384 sq_in
+    candidates: 1378 (subsets <= 2)
+    searched 1378 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 1378
+    B ink_bbox_band 0.02: ranking accepts 0 of 1378
+    C arms<=5: bbox 160 (+0) rot 5 (+0) in 0.3s
+[62/64]
+
+=== 2026-12-01 coolsys walmart 2482.yaml  (2 labels, 1 plates, 12 sq_in, 2 rot, pack 0.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail kw_default_plate_1: 2 labels 2.0x6.0 = 12/384 sq_in
+    candidates: 3 (subsets <= 2)
+    searched 3 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 3
+    B ink_bbox_band 0.02: ranking accepts 0 of 3
+    C arms<=5: bbox 12 (+0) rot 2 (+0) in 0.0s
+[63/64]
+
+=== 2026-12-01 math expressions.yaml  (1 labels, 1 plates, 39 sq_in, 0 rot, pack 0.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail wk-12x8: 3 labels 5.1x7.6 = 39/96 sq_in
+    candidates: 6 (subsets <= 2)
+    searched 6 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 6
+    B ink_bbox_band 0.02: ranking accepts 0 of 6
+    C arms<=5: bbox 39 (+0) rot 0 (+0) in 0.0s
+[64/64]
+
+=== 2026-12-04 inline toolpath.yaml  (7 labels, 1 plates, 192 sq_in, 0 rot, pack 0.0s; arms=34, ink_band=0.05, cross_band=0.3)
+    tail default_plate_1: 7 labels 24.0x8.0 = 192/384 sq_in
+    candidates: 28 (subsets <= 2)
+    searched 28 in 0.0s (0.0 ms each)
+    A shipped bands: ranking accepts 0 of 28
+    B ink_bbox_band 0.02: ranking accepts 0 of 28
+    C arms<=5: bbox 192 (+0) rot 0 (+0) in 0.0s

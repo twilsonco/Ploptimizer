@@ -1,0 +1,7 @@
+
+[1/1] 2026-10-29 seer 1811.yaml
+=== 2026-10-29 seer 1811.yaml: 147 labels into 2 plates, ink 576, rot 139; incumbent bbox 576; 6 singles, 0 pairs
+    single/shipped: 0/6 accepted in 63s; ink wins 0, rotation wins 0; best d_ink 0.0 d_rot 0 (arm ['r'])
+    single/rot_exact: 0/6 accepted in 63s; ink wins 0, rotation wins 0; best d_ink 0.0 d_rot 0 (arm ['r'])
+
+wrote /tmp/yield_sweep_seer.json (1 specs)
