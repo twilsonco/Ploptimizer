@@ -121,9 +121,12 @@ target-version = "py38"
 line-length = 100
 # Vendored third-party source (see plt_optimizer/vendor/CHANGES.md): linting and
 # formatting upstream code would churn the file and make every resync a merge.
-# scripts/probes/ is agent measurement scratch (gitignored, never shipped): it
-# exists to be rewritten, so formatting it would only add diff noise. ruff does
-# not honour .gitignore for an explicit "." argument, hence the entry.
+# scripts/probes/ holds the measurement probes that back the numbers in
+# docs/probes/ (tracked on purpose - those docs link the scripts; see
+# scripts/probes/README.md). It is never shipped, and a probe exists to be
+# rewritten, so formatting it would only add diff noise. Nothing is gitignored
+# here: ruff does not honour .gitignore for an explicit "." argument, so the
+# exclusion is explicit too. Disposable agent scratch lives in .probe/.
 extend-exclude = ["plt_optimizer/vendor/pyphotocollage.py", "scripts/probes"]
 lint.select = [
     "E",   # pycodestyle errors

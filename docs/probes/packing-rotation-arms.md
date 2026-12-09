@@ -283,7 +283,8 @@ at the incumbent bin, and asking each policy whether the candidate beats the
 incumbent tail. `scripts/probes/tail_pairs_summary.py` rolls it up.
 Artifacts: [`results/tail_pairs_corpus.log`](results/tail_pairs_corpus.log),
 [`results/tail_pairs_corpus.json`](results/tail_pairs_corpus.json). Both scripts
-live under `scripts/probes/`, which is gitignored by design.
+live under [`scripts/probes/`](../../scripts/probes) - tracked, so every number
+here stays reproducible (convention: `scripts/probes/README.md`).
 
 Coverage: **76 inputs, 62 swept.** 10 skipped (tail larger than 30 labels - the
 big coolsys / sunwest / CES sheets), 3 timed out in the *production* pack itself
