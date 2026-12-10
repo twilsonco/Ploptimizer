@@ -25,6 +25,7 @@ from __future__ import annotations
 import inspect
 import json
 import logging
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional, Tuple, cast
@@ -140,6 +141,11 @@ def _spec(**job_fields: Any) -> JobSpec:
         plates=[PlateSpec(id="p0", width=24, height=16)],
         **job_fields,
     )
+
+
+def _plan_of(plates: list[Any]) -> _PlanMetrics:
+    """Measure a produced plate list the way the ranker measures a plan."""
+    return _plan_metrics_from_plates(plates)
 
 
 def _pack(
@@ -411,6 +417,49 @@ class TestPackingSearch:
         exact = _policy(**{term.value: 0.0 for term in PackingTerm})
         plates = _pack(entries, exact)
         assert sum(len(plate.labels) for plate in plates) == 37
+
+    @staticmethod
+    def _rects(sizes: list[tuple[float, float]], prefix: str = "l") -> list[Any]:
+        """Raw entries with production-shaped rids (``rid[2]`` is the real width)."""
+        return [
+            (width, height, (f"{prefix}{index}", None, width, index))
+            for index, (width, height) in enumerate(sizes)
+        ]
+
+    def test_tail_arms_stand_up_one_label_and_pairs_of_the_largest(self) -> None:
+        """`packing_tail_arms` 1 = singles, 2 = singles + pairs of the K largest."""
+        rects = self._rects([(10.0 - index, 2.0) for index in range(10)])  # l0 is the largest
+        singles = packing_layout._tail_rotation_arm_subsets(rects, 1)
+        pairs = packing_layout._tail_rotation_arm_subsets(rects, 2)
+        assert singles[0] == frozenset()  # the unmodified group is always arm 0
+        assert frozenset({"l0"}) in singles
+        assert all(len(subset) == 1 for subset in singles[1:])
+        # Pairs are drawn from the largest labels only (quadratic in K, not in the
+        # tail), so 10 labels give 10 singles and C(10, 2) = 45 pairs.
+        assert len(pairs) == 1 + 10 + 45
+        assert frozenset({"l0", "l1"}) in pairs
+        assert packing_layout._tail_rotation_arm_subsets(rects, 0) == []
+
+    def test_tail_arms_never_pre_rotate_the_whole_group(self) -> None:
+        """Turning everything is the shipped all-rotated candidate; skip it."""
+        rects = self._rects([(4.0, 2.0)] * 3)
+        subsets = packing_layout._tail_rotation_arm_subsets(rects, 2)
+        assert frozenset(f"l{index}" for index in range(3)) not in subsets
+
+    def test_tail_arms_can_only_add_a_plan(self) -> None:
+        """Raising `packing_tail_arms` never returns a plan the policy ranks worse.
+
+        The search re-ranks against the same incumbent, so it can change a layout
+        and cannot degrade one.
+        """
+        rects = self._rects([(24.0, 1.0)] * 4 + [(3.0, 12.0)] * 2)
+        policy = _policy()
+        key_off = _plan_rank_key(_plan_of(_pack(rects, policy)), policy)
+        key_on = _plan_rank_key(
+            _plan_of(_pack(rects, replace(policy, packing_tail_arms=2))),
+            policy,
+        )
+        assert key_on <= key_off
 
     def test_pack_best_documented_signature_is_stable(self) -> None:
         """The public packing entry points keep the policy argument."""

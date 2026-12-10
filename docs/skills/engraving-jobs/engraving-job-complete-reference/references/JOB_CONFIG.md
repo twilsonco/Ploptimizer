@@ -511,6 +511,7 @@ excluded from the docs byte-pin.
 | `layout` | LayoutMode \| null | — | **set** | plates-layout-and-packing |
 | `packing_priority` | list[PackingTerm] \| null | — | **set** | packing-priority-tuning |
 | `rotation_arms` | ? \| null | — | **set** | packing-priority-tuning |
+| `packing_tail_arms` | ? \| null | — | unset | — |
 | `material_band` | ? \| null | — | unset | packing-priority-tuning |
 | `head_fill_band` | ? \| null | — | **set** | packing-priority-tuning |
 | `head_coverage_band` | ? \| null | — | **set** | packing-priority-tuning |

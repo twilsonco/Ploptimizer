@@ -24,6 +24,7 @@ Example:
 from __future__ import annotations
 
 import hashlib
+import itertools
 import logging
 import math
 import re
@@ -32,12 +33,14 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
+    FrozenSet,
     Iterator,
     List,
     Mapping,
     Optional,
     Protocol,
     Sequence,
+    Set,
     Tuple,
     cast,
 )
@@ -56,6 +59,7 @@ from plt_optimizer.generate.schema import (
     DEFAULT_PACKING_BANDS,
     DEFAULT_PACKING_PRIORITY,
     DEFAULT_ROTATION_ARMS,
+    DEFAULT_TAIL_ARMS,
     PACKING_BAND_FIELDS_BY_TERM,
     LabelShape,
     LayoutMode,
@@ -104,6 +108,15 @@ class PackingPolicy:
             competes against the same incumbent, so arms can only ever ADD a plan.
             Each arm costs one extra ensemble sweep, so this trades packing time for
             packing quality.
+        packing_tail_arms: How far the *tail-plate* rotation search goes (see
+            :func:`_tail_rotation_arm_subsets`): ``0`` off, ``1`` adds every single
+            label among the tail's 19 largest, ``2`` (the default) also adds every
+            pair of its 12 largest. The rotation arm stands up a PREFIX of the
+            area-sorted order, so it cannot express "stand up the two widest labels
+            and leave the bigger ones flat" -- the shape a tail plate with one wide
+            label in it needs. Measured on the 62-spec corpus: 28 specs accept such
+            a plan, 80 rotated labels disappear on 26 of them, at about 1.5x the
+            packing time of the tail group.
     """
 
     priority: Tuple[PackingTerm, ...] = DEFAULT_PACKING_PRIORITY
@@ -111,6 +124,7 @@ class PackingPolicy:
         sorted((term, float(band)) for term, band in DEFAULT_PACKING_BANDS.items())
     )
     rotation_arms: int = DEFAULT_ROTATION_ARMS
+    packing_tail_arms: int = DEFAULT_TAIL_ARMS
 
     def band_of(self, term: PackingTerm) -> float:
         """The slack this policy allows on ``term`` (0.0 when it declares none)."""
@@ -471,6 +485,83 @@ ROTATION_ARM_LADDER: Tuple[int, ...] = (1, 2, 3, 5, 8, 13, 21, 34)
 #: labels, so the extra sweeps buy little.
 _ROTATION_ARM_MAX_RECTS: int = 400
 
+#: How many of a tail's largest labels each single-label arm runs on.
+TAIL_SINGLES_TOP_K: int = 19
+
+#: Pairs are drawn from a tail's K largest labels (quadratic in K, so this caps
+#: the ensemble at K * (K - 1) / 2 pairs). Measured: K = 12 reaches every win the
+#: uncapped search found, and it mirrors the ranking production already uses to
+#: choose which labels an arm stands up.
+TAIL_PAIRS_TOP_K: int = 12
+
+
+def _rank_by_area(rectangles_with_rid: Sequence[_RectEntry]) -> List[_RectEntry]:
+    """Order a group's rectangles largest-first, deterministically.
+
+    Ties break on label id so the order never depends on dictionary order.
+
+    Args:
+        rectangles_with_rid: The group's rectangles, in real space.
+
+    Returns:
+        The same entries, sorted by descending area.
+    """
+    return sorted(
+        rectangles_with_rid,
+        key=lambda entry: (-entry[0] * entry[1], str(entry[2][0])),
+    )
+
+
+def _tail_rotation_arm_subsets(
+    rectangles_with_rid: Sequence[_RectEntry],
+    count: int,
+) -> List[FrozenSet[str]]:
+    """Which labels to stand up on a tail plate: the shipped arm's prefix, then pairs.
+
+    The rotation arm pre-rotates a PREFIX of the area-sorted order, so it cannot
+    express "stand up the two widest labels and leave the rest flat" when a
+    bigger label belongs flat on the plate -- the layout the shop asks for on a
+    tail plate with one wide label in it. This search supplies those plans, and it
+    is deliberately bounded:
+
+    * ``count`` >= 1 adds every SINGLE label among the :data:`TAIL_SINGLES_TOP_K`
+      largest.
+    * ``count`` >= 2 adds every PAIR of the :data:`TAIL_PAIRS_TOP_K` largest
+      (quadratic in K, not in the tail, which is what makes a whole-plate search
+      affordable).
+
+    Subsets of the whole group are skipped -- turning everything is the shipped
+    all-rotated candidate. Like every other arm these compete against the same
+    incumbent under the same policy, so they can only ADD a plan.
+
+    Args:
+        rectangles_with_rid: The group's rectangles, in real space.
+        count: ``0`` disables the search (returns nothing); ``1`` adds singles;
+            ``2`` adds singles and pairs.
+
+    Returns:
+        One id set per candidate, empty set first. Empty when ``count`` is 0.
+    """
+    if count <= 0:
+        return []
+    ranked = _rank_by_area(rectangles_with_rid)
+    ids = [str(entry[2][0]) for entry in ranked]
+    subsets: List[FrozenSet[str]] = [frozenset()]
+    seen: Set[FrozenSet[str]] = {frozenset()}
+
+    def add(subset: FrozenSet[str]) -> None:
+        if len(subset) >= len(ids) or subset in seen:
+            return
+        seen.add(subset)
+        subsets.append(subset)
+
+    for rid in ids[:TAIL_SINGLES_TOP_K]:
+        add(frozenset({rid}))
+    if count >= 2:
+        for first, second in itertools.combinations(ids[:TAIL_PAIRS_TOP_K], 2):
+            add(frozenset({first, second}))
+    return subsets
+
 
 def _rotation_arm_subsets(
     rectangles_with_rid: Sequence[_RectEntry],
@@ -495,10 +586,7 @@ def _rotation_arm_subsets(
         return []
     if len(rectangles_with_rid) > _ROTATION_ARM_MAX_RECTS:
         return []
-    ranked = sorted(
-        rectangles_with_rid,
-        key=lambda entry: (-entry[0] * entry[1], str(entry[2][0])),
-    )
+    ranked = _rank_by_area(rectangles_with_rid)
     subsets: list[frozenset[str]] = [frozenset()]
     seen: set[frozenset[str]] = {frozenset()}
     for size in ROTATION_ARM_LADDER[:count]:
@@ -1872,10 +1960,12 @@ def policy_from_spec(
         declared = getattr(spec, field_name, None)
         bands.append((term, fallback.band_of(term) if declared is None else float(declared)))
     arms = getattr(spec, "rotation_arms", None)
+    tail_arms = getattr(spec, "packing_tail_arms", None)
     return PackingPolicy(
         priority=priority,
         bands=tuple(bands),
         rotation_arms=fallback.rotation_arms if arms is None else int(arms),
+        packing_tail_arms=fallback.packing_tail_arms if tail_arms is None else int(tail_arms),
     )
 
 
@@ -2624,6 +2714,8 @@ def _plan_metrics_from_plates(
     plates: Sequence[PackedPlate],
     *,
     fill_is_height: bool = False,
+    sheet_area: Optional[float] = None,
+    area_fills: Optional[Sequence[float]] = None,
 ) -> _PlanMetrics:
     """Measure a produced plate list as a layout plan.
 
@@ -2638,11 +2730,19 @@ def _plan_metrics_from_plates(
             order, in **real** plate space (the grid plan is never transposed).
         fill_is_height: ``True`` for a ``columns`` group, whose fill axis is the
             plate height; ``False`` (``rows``) measures along the plate width.
+        sheet_area: Override for the nominal sheet area. Used when measuring a
+            SUBSET of a job's plates (the tail-plate rotation search) so the
+            ``material`` term stays comparable with a plan that fills every
+            plate. Defaults to the sum of the given plates' areas.
+        area_fills: Coverage of plates NOT included in ``plates``, appended
+            after the measured ones, for the same comparability reason: coverage
+            is plate-major, so a plan measured on one plate must still expose the
+            whole job's vector. ``None`` entries are skipped.
 
     Returns:
         The plan's ranking metrics.
     """
-    sheet_area = 0.0
+    sheet = 0.0
     bbox_area = 0.0
     widths: list[float] = []
     heights: list[float] = []
@@ -2662,7 +2762,7 @@ def _plan_metrics_from_plates(
         bottom = max(label.y + label.height for label in plate.labels)
         fill = bottom / plate_height if fill_is_height else right / plate_width
         cross = right / plate_width if fill_is_height else bottom / plate_height
-        sheet_area += plate_width * plate_height
+        sheet += plate_width * plate_height
         bbox_area += right * bottom
         fills.append(fill)
         widths.append(plate_width)
@@ -2676,11 +2776,11 @@ def _plan_metrics_from_plates(
         )
         rotations += sum(1 for label in plate.labels if label.rotated)
     return _PlanMetrics(
-        sheet_area=sheet_area,
+        sheet_area=sheet if sheet_area is None else sheet_area,
         fill_ratios=tuple(fills),
         fill_axis=min(fills) if fills else 0.0,
         cross_axis=min(crosses) if crosses else 0.0,
-        area_fills=tuple(areas),
+        area_fills=tuple(areas) + tuple(area for area in (area_fills or ()) if area is not None),
         bbox_area=bbox_area,
         rotations=rotations,
         plate_width=max(widths) if widths else 0.0,

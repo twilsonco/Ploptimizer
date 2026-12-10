@@ -1030,6 +1030,22 @@ class JobDefaults(BaseModel):
             "packing-priority-tuning skill."
         ),
     )
+    packing_tail_arms: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=2,
+        description=(
+            "Default tail-plate rotation search depth (job layer): 0 = off, 1 = every "
+            "single label among the tail plate's 19 largest, 2 (the schema default) = "
+            "also every pair of its 12 largest. The rotation arm stands up a prefix of "
+            "the area-sorted order, so it cannot express 'stand up the two widest "
+            "labels and leave the bigger ones flat' -- the shape a tail plate with one "
+            "wide label in it needs. Each candidate re-packs the tail and only wins if "
+            "the ranking prefers it, so the search adds plans and never removes one, at "
+            "roughly 1.5x the packing time of the tail group. See the "
+            "packing-priority-tuning skill."
+        ),
+    )
     material_band: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,

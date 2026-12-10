@@ -512,6 +512,15 @@ DEFAULT_ROTATIONS_BAND: float = 1.0
 # tomorrow.
 DEFAULT_ROTATION_ARMS: int = 0
 
+# Default `packing_tail_arms`: how far the tail-plate rotation search goes
+# (see ``packing.layout._tail_rotation_arm_subsets``). Measured on a 62-spec
+# corpus, single labels plus pairs of the tail's 12 largest are accepted by 28
+# specs and remove 80 rotated labels between them, at about 1.5x the packing
+# time of the tail group. Re-ranking only, so a plan can be added and never
+# removed -- the shop default is on, because the shop asked for fewer rotated
+# labels on tail plates.
+DEFAULT_TAIL_ARMS: int = 2
+
 # The default band of every ranking term, keyed by term (the values above, in
 # vocabulary order). Shop-level overrides live in `job-config.json`.
 DEFAULT_PACKING_BANDS: Dict[PackingTerm, float] = {
@@ -558,6 +567,7 @@ PACKING_BAND_FIELDS_BY_TERM: dict[PackingTerm, str] = {
 PACKING_CONFIG_FIELDS: tuple[str, ...] = (
     "packing_priority",
     "rotation_arms",
+    "packing_tail_arms",
 ) + PACKING_BAND_FIELDS
 
 
@@ -3180,6 +3190,17 @@ class PlateSpec(BaseModel):
             "job-level `rotation_arms`."
         ),
     )
+    packing_tail_arms: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=2,
+        description=(
+            "Per-plate override for the job-level `packing_tail_arms`: how far the "
+            "tail-plate rotation search goes on this plate's group (0 = off, "
+            "1 = single-label arms, 2 = singles and pairs). See the job-level "
+            "`packing_tail_arms`."
+        ),
+    )
     material_band: Optional[float] = Field(
         default=None,
         ge=0.0,
@@ -3749,6 +3770,23 @@ class JobSpec(LabelAttributes):
             "one. Each arm costs roughly one extra ensemble sweep, so this is a "
             "packing-time-for-packing-quality dial, and raising it can only change "
             "a job's layout for the better. See the packing-priority-tuning skill."
+        ),
+    )
+    packing_tail_arms: int = Field(
+        default=DEFAULT_TAIL_ARMS,
+        ge=0,
+        le=2,
+        description=(
+            "How far the tail-plate rotation search goes (2 = the default; 0 = off). "
+            "The rotation arm stands up a PREFIX of the area-sorted order, so it "
+            "cannot express 'stand up the two widest labels and leave the bigger ones "
+            "flat' -- the shape a tail plate with one wide label in it needs. 1 adds "
+            "every single label among the tail's 19 largest, 2 also adds every pair of "
+            "its 12 largest. Each candidate re-packs the tail and only wins if this "
+            "policy's ranking prefers it, so the search can add a plan and never "
+            "remove one. Measured on 62 specs: 28 accept such a plan and lose 80 "
+            "rotations between them, at about 1.5x the packing time of the tail group. "
+            "See the packing-priority-tuning skill."
         ),
     )
     material_band: ExprFloat = Field(

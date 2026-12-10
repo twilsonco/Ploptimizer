@@ -384,6 +384,29 @@ under the current priority. If the goal is ink, the cheaper lever is the priorit
 order (ink before the two greedy head terms), not a larger ensemble: ink-first
 banked 117 sq in from candidates the ensemble already generates.
 
+## 10.2. Shipping it: `packing_tail_arms` (0 | 1 | 2, default 2)
+
+The search is shipped as a policy field rather than a probe flag, because the
+shop's complaint (a fat tail plate) is a production complaint.
+
+- `PackingPolicy.packing_tail_arms`, `JobSpec.packing_tail_arms`,
+  `PlateSpec.packing_tail_arms` and `JobDefaults.packing_tail_arms`, cascaded
+  through `PACKING_CONFIG_FIELDS` and read in `policy_from_spec` - the same path
+  `rotation_arms` takes. `le=2` is enforced at the schema, so a typo cannot ask
+  for an unbounded search.
+- `_tail_rotation_arm_subsets(rects, count)`: ``1`` = every single label among the
+  tail's `TAIL_SINGLES_TOP_K = 19` largest; ``2`` (default) = also every pair of
+  `TAIL_PAIRS_TOP_K = 12` largest, so the pair count is quadratic in 12 and not in
+  the tail. A subset that covers the whole group is dropped (that is the shipped
+  all-rotated candidate), and the empty set stays first, so the incumbent plan is
+  always in the running.
+- Measured end to end on `2026-10-29 seer 1811.yaml` through
+  `scripts/packing_benchmark.py` with the shop config: packing is **byte-identical
+  at 0 and 2** (7.4 s -> 7.4 s, 1.01x) - `128lb/128rot/384.0` + `19lb/19rot/164.0`.
+  The seer's plate-2 shape is not bought by the search under the shop priority
+  (section 10.1: `head_coverage` at slot 2 spends ink to keep the tail wide); it is
+  bought by putting `plate_fill`/`coverage` in the priority (section 8.2).
+
 ## 11. Open questions
 
 - Tail-subset search: implement as a **plate-size-gated** search (cost is n^4)

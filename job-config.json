@@ -83,6 +83,7 @@
     "cross_axis",
     "rotations"
   ],
+  "packing_tail_arms": 2,
   "rotation_arms": 34,
   "head_fill_band": 0.0,
   "head_coverage_band": 0.0,
