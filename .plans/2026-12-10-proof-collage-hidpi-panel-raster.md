@@ -360,3 +360,44 @@ above. Commits `43b2c1d8`, `227737cb`, `def76ee3`.
 default macOS backend aborts the process (exit 134, `Abort trap: 6`) on the first
 figure — so the "plain run, backend unforced" leg and the recording of the live
 canvas class and `device_pixel_ratio` must be run by the user in a GUI session.
+
+## 2026-12-11 follow-up: the second symptom (canvas-shaped panels), and the instrument that decides it
+
+The user's next unforced Mac run produced a *different* artifact: sheet 1205x1280
+(aspect 0.9414) against the healthy 6549x2704 (2.4220), panels with white padding
+beside the plot, the title cut at its midline and the x-axis label missing.
+
+Back-solved from the rows layout (1 + 2 rows, sheet 1205x1280) the panel aspects are
+1.60 / 1.14 / 1.14, against the healthy 1.4377 / 0.5228 / 0.4653. All three drift
+toward 16/9, which is the plate figure's canvas aspect (the plate is 26 x 18 in, and
+the observation probe prints `size=16.000x9.000in` for plate 1). A panel the shape of
+the *canvas* rather than of the *content* is the signature of a crop box that overshot
+the raster and was clamped on every side.
+
+Facts pinned by probes (all in `.probe/proof_inv/` and `.probe/proof_obs/`):
+
+- `tight_content_box` is **dpi-invariant**: the panel box of a plate-shaped figure is
+  identical at screen dpi 100 / 125 / 150 / 200 / 300 (`probe_screendpi.py`). The box
+  is always `content_inches x requested_dpi`, so the crop can only desync when the
+  raster's own pixels-per-inch differs from `requested_dpi`.
+- Healthy fingerprint, printed by `.probe/proof_obs/sitecustomize.py` (a `PYTHONPATH`
+  hook; the integration test through it still yields the 6549x2704 sheet):
+  `canvas=FigureCanvasAgg dpr=1 orig=100.0 f.dpi=100 size=16.000x9.000in` and
+  `requested=300 full_raster=4800x2700 panel=3853x2680 box=3852x2678 fill=(0.976,0.971)
+  touch=-`. The probe renders the full export raster a second time to measure it -
+  `figure_to_image` restores the figure's screen dpi in a `finally`, so reading the
+  canvas after it returns reports the restored 1600x900 canvas, not the 4800x2700
+  raster the panel was cut from.
+- `probe_cocoa_contract.py` models the two rules a GUI canvas enforces and a headless
+  Agg canvas does not - `backend_macosx.py:100-106` `resize()` derives the figure's
+  inch size from the window (`scale = figure.dpi / device_pixel_ratio`), and
+  `backend_bases.py:2004-2040` `_set_device_pixel_ratio` sets
+  `figure.dpi = ratio * figure._original_dpi` (which `set_dpi` never updates). With the
+  window owning the size, the shipped code yields `panel 1181x899 ... touch=B` and the
+  crop's own warning fires; re-applying the ratio alone stays healthy. A ratio of 2.0 by
+  itself does not reproduce the user's aspects - a box/raster dpi ratio of ~1.1-1.25 does.
+
+Next run on the Mac (`PYTHONPATH=.probe/proof_obs`, backend unforced) decides between
+the two survivors: `implied=` not equal to `requested=` is a resolution-space desync
+(T7/T8); `implied == requested` with a canvas-shaped `data_in`/`size` pair is plate
+figure geometry (a new task, in figure sizing, not the crop).
