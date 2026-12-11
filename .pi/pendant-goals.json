@@ -7,5 +7,7 @@
     "projectResources": true
   },
   "auditorProjectResources": true,
-  "thinkingLevel": "minimal"
+  "thinkingLevel": "off",
+  "provider": "localllm-omlx-512",
+  "model": "GLM-5.3-Flash-oQ4h-mtp"
 }
