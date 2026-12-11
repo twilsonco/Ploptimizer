@@ -284,10 +284,9 @@ the ratio inside `draw()` (the Cocoa pattern). Measured, same figure (6×2 in at
 **Definition of done #4, amended.** Byte-identical dpr=1 output is unattainable
 given desync 2: the fix necessarily measures the content box with a renderer at
 the **export** dpi instead of the screen dpi, whose text metrics differ in the
-last pixel. Measured across six figure shapes at 100/150/300 dpi: crop bounds
-move by ≤3 px, aspect by <0.1 %, ink geometry identical, no new clipping. The
-tests pin that geometry; none claims byte identity. Windows (ratio 1) behaviour
-is unchanged in every respect a proof can show.
+last pixel. Measured across six figure shapes at 100/150/300 dpi: crop bounds,
+aspect and ink geometry are unchanged, and the output is byte-identical (see
+"Ratio-1 byte identity" below). Windows (ratio 1) behaviour is frozen.
 
 **Pre-existing failures (not from this work).** Five tests fail on clean HEAD in
 a throw-away worktree, the identical set as with this change:
@@ -304,3 +303,60 @@ separate decision.
 **Deferred to the user.** Definitions of done #1, #3 and #7 (the live GUI run
 of the CES job and a jobset on this Mac, and the visual confirmation). The
 Windows/PyInstaller side stays deferred by the user's instruction.
+
+## Verification results (measured, final)
+
+**Ratio-1 byte identity (definition of done #4).** `.probe/proof_inv/render_battery.py`
+renders 36 panels — 6 figure shapes (incl. the plate 1 content box 12.8467 × 8.9367 in)
+× dpi 100/150/300 × tight and full — and writes a SHA-256 per panel. Run against a
+throw-away `git worktree` of the pre-fix commit `533ec960` and against this tree:
+**36/36 digests identical**, so the ratio-1 (Windows / PyInstaller) panel output is
+frozen bit for bit. Run it from a worktree, never a checkout of the main tree — see
+the stash lesson above.
+
+This required one follow-up commit. `def76ee3` — the normalisation added in
+`43b2c1d8` resampled on *any* size difference, and a canvas truncates
+`size_inches * dpi`, so a fractional plate (12.8467 in at 100 dpi is 1284 px, not
+1285) triggered a 1 px LANCZOS upscale of finished plate artwork: a visible blur on
+the path that was already correct, and a break in this byte identity. It now
+resamples only when the deviation exceeds a pixel, pinned by
+`test_ratio_one_raster_keeps_the_canvas_size`.
+
+**Retina simulation (definition of done #2).** `.probe/proof_inv/probe_hidpi_sim.py`
+drives a real `FigureCanvasAgg` at device pixel ratio 1, 1.25, 2 and 3, plus a canvas
+that re-asserts ratio 2 inside `draw()` (the Cocoa behaviour a pin cannot hold).
+Pre-fix at ratio 2: a 6 × 2 in figure at 200 dpi returns a **600 × 200** raster with
+the ink fused to the right and bottom edges — the shipped symptom. Fixed: **1200 × 400**
+full raster and a **1089 × 400** panel with the ink box `(25, 8)-(1070, 396)` identical
+to the ratio-1 baseline at every ratio, no edge contact.
+
+**End-to-end on this Mac (headless `MPLBACKEND=Agg`).**
+
+| run | sheet | panels | ink margins | guard |
+|---|---|---|---|---|
+| CES, dpi 300 (`job-config.json`) | 6549 × 2704, ar 2.4220 | 3853 × 2680 / 1401 × 2680 / 1247 × 2680 | (47, 36) inset, pitch 125 px | silent |
+| CES, dpi 150 | 3324 × 1372, ar 2.4227 | 1935 × 1348 | (29, 22) inset | silent |
+| CES, dpi 600 | 12000 × 4955, ar 2.4218 | 7688 × 5342 / 2784 × 5342 / 2478 × 5342 = exactly 2 × dpi 300 | (89, 63) inset | silent |
+| jobset `examples/job_specs/job_sets/jobset example.yaml` | 3033 × 2704, ar 1.1217 | axes spines present (2273 v / 1934 h long lines) | (50, 48)-(2985, 2650) inset | silent |
+
+The dpi-300 row is the geometry of the user's `..._proof copy.jpeg` reference, and no
+panel touches its right or bottom edge at any dpi. `proof_panel_dpi` was restored to
+300 after the 600 dpi run.
+
+**Guard proven in a production run, not only in a unit test.**
+`.probe/proof_inv_inject/sitecustomize.py` wraps `proof_composite.figure_to_image` to
+hand back the pre-fix ratio-2 panel (the top-left quarter of the content, so the raster
+no longer matches the box) during a full `run_integration_test.py` run; the sheet still
+builds and `compose_proof_sheet` logs the geometry complaint, which is the point — the
+recurrence reports itself. On the fixed path the guard logs nothing.
+
+**Quality gate.** `ruff check .` all checks passed; `ruff format --check .` 259 files
+already formatted; `mypy plt_optimizer/` success, 92 source files; the three
+`.pre-commit-config.yaml` hooks (ruff-check, ruff-format, mypy) pass on every touched
+file. `pytest` is green apart from the pre-existing `job-config.json` failures listed
+above. Commits `43b2c1d8`, `227737cb`, `def76ee3`.
+
+**Sandbox limits, stated plainly.** This shell cannot create a Cocoa canvas — the
+default macOS backend aborts the process (exit 134, `Abort trap: 6`) on the first
+figure — so the "plain run, backend unforced" leg and the recording of the live
+canvas class and `device_pixel_ratio` must be run by the user in a GUI session.
