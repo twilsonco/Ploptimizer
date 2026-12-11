@@ -649,6 +649,39 @@ class TestPanelResolutionSpace:
             canvas._set_device_pixel_ratio(1.0)
             plt.close(fig)
 
+    @pytest.mark.parametrize(
+        "size,dpi",
+        [
+            ((12.8467, 8.9367), 100),
+            ((12.8467, 8.9367), 150),
+            ((4.67, 8.9367), 100),
+            ((6.0, 2.0), 200),
+        ],
+    )
+    def test_ratio_one_raster_keeps_the_canvas_size(
+        self, size: tuple[float, float], dpi: int
+    ) -> None:
+        """A ratio-1 panel is the canvas's own raster, never a resampled one.
+
+        The resolution normalisation in
+        :func:`~plt_optimizer.diagnostics.plotter.figure_to_image` exists to
+        fold a HiDPI canvas's ``ratio`` x pixels back to the promised size. A
+        canvas truncates ``size_inches * dpi`` to a whole pixel, so on a
+        fractional plate (a 12.8467in plate at 100 dpi is 1284 px, not 1285)
+        resampling the sub-pixel remainder would blur the artwork and break
+        byte-identity with the ratio-1 output the Windows build has always
+        produced. The battery in the plan's verification compares this against
+        the pre-fix tree panel for panel.
+        """
+        fig = make_panel(width_in=size[0], height_in=size[1])
+        from plt_optimizer.diagnostics.plotter import close_figure, figure_to_image
+
+        try:
+            raster = figure_to_image(fig, dpi=dpi, crop_tight=False)
+        finally:
+            close_figure(fig)
+        assert raster.size == (int(size[0] * dpi), int(size[1] * dpi))
+
     def test_panel_geometry_is_independent_of_the_device_pixel_ratio(self) -> None:
         """The same figure at canvas ratio 1, 2, 3 must give the same panel."""
         from plt_optimizer.diagnostics.plotter import figure_to_image

@@ -71,10 +71,14 @@ contraction**, not a vertical stretch.
   matplotlib documents as matching `buffer_rgba()`, with an exact-length check in
   `_canvas_pixels` and the PNG path (`_png_raster`) as the fallback.
 - The raster is then resampled to `fig.get_size_inches() * dpi` when the canvas
-  hands back anything else — a backend that re-asserts the OS ratio inside
-  `draw()` (Cocoa does) overrides the pin. Without this the panel is `r`× the
-  promised size, and the `-i`/`-S` caps tuned around `proof_panel_dpi` resample
-  the plate artwork away at the sheet stage.
+  hands back anything *at a different resolution* — a backend that re-asserts
+  the OS ratio inside `draw()` (Cocoa does) overrides the pin. Without this the
+  panel is `r`× the promised size, and the `-i`/`-S` caps tuned around
+  `proof_panel_dpi` resample the plate artwork away at the sheet stage. A
+  **sub-pixel** difference is deliberately NOT resampled: a canvas truncates
+  `size_inches * dpi`, so on a fractional plate (12.8467 in at 100 dpi is 1284
+  px, not 1285) resampling the remainder would blur the artwork and break the
+  ratio-1 byte-identity below.
 - `_crop_to_content` verifies the box against the raster it is about to cut:
   if the raster's implied dpi deviates from the requested dpi by more than 0.5 %
   it re-measures the box with a renderer built at the raster's own dpi.
@@ -97,8 +101,14 @@ emitting PLTs.
   without the fix, so the Windows/headless path is frozen.
 - `tests/test_proof_composite.py::TestPanelGeometry` — the guard fires on the
   shipped numbers and stays quiet on a healthy panel.
-- Measured effect at ratio 1 (Windows): the panel's crop bounds move by ≤3 px
-  and its aspect by <0.1 %, because the content box is now measured with a
-  renderer at the **export** dpi instead of the screen dpi. That is a
-  sub-pixel text-metric improvement, not a geometry change; the fix is not
-  byte-identical at ratio 1 and no test claims it is.
+- Measured effect at ratio 1 (Windows): **none** — a battery of 36 panels (6
+  figure shapes × dpi 100/150/300 × tight and full) rendered from the pre-fix
+  tree and the fixed tree is byte-identical (`.probe/proof_inv/render_battery.py
+  <repo_root> <out>` compares SHA-256 per panel; run it from a `git worktree` of
+  the pre-fix commit, never a checkout of the main tree). The ratio-1 crop takes
+  the same box the pre-fix code took because `tight_content_box` is called while
+  `fig.get_dpi()` equals the export dpi, and the deviation check in
+  `_crop_to_content` is therefore false.
+- `tests/test_proof_composite.py::TestPanelResolutionSpace::\
+test_ratio_one_raster_keeps_the_canvas_size` — the no-resample rule for the
+  sub-pixel remainder, on the fractional sizes the battery exposed.

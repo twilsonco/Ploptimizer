@@ -1262,11 +1262,15 @@ def figure_to_image(fig: Figure, dpi: int = RASTER_DPI, *, crop_tight: bool = Fa
             # ``-i``/``-S`` caps that are tuned around ``proof_panel_dpi``
             # resample the plate artwork away at the sheet stage.
             size_in = fig.get_size_inches()
-            wanted = (
-                max(1, int(round(float(size_in[0]) * dpi))),
-                max(1, int(round(float(size_in[1]) * dpi))),
-            )
-            if image.size != wanted:
+            target_w = float(size_in[0]) * dpi
+            target_h = float(size_in[1]) * dpi
+            wanted = (max(1, int(round(target_w))), max(1, int(round(target_h))))
+            # A canvas truncates ``size_inches * dpi`` to a whole pixel, so a
+            # sub-pixel difference IS that rounding, not a resolution change.
+            # Resampling it would blur the panel and break byte-identity with
+            # the ratio-1 output the Windows/PyInstaller build has always
+            # produced (pinned by the pre-fix/fixed render battery).
+            if abs(image.width - target_w) > 1.0 or abs(image.height - target_h) > 1.0:
                 logger.debug(
                     "plotter: canvas rasterised %dx%d at %d dpi (device pixel ratio %s); "
                     "resampling to the requested %dx%d",
