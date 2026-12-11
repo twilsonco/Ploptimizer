@@ -557,6 +557,174 @@ class TestPanelGeometry:
         assert not list(tmp_path.glob("proof_panels*"))
 
 
+class TestPanelResolutionSpace:
+    """The panel raster and its tight crop must live in one resolution space.
+
+    :func:`~plt_optimizer.diagnostics.plotter.figure_to_image` reads
+    matplotlib's Agg buffer at the size the canvas *reports*. On a High-DPI
+    (Retina) canvas matplotlib rasterises at ``dpi * device_pixel_ratio``
+    physical pixels - ``_set_device_pixel_ratio`` rewrites ``figure.dpi`` and
+    ``get_width_height()`` keeps reporting *logical* pixels - so a logical-size
+    read silently truncates the buffer (``Image.frombytes`` ignores trailing
+    bytes). The panel then shows a ``device_pixel_ratio``x zoom of the content's
+    top-left corner, hard-clipped at the right/bottom edges, and the collage's
+    panels look over-zoomed with their labels squashed vertically. Headless and
+    Windows canvases report ratio 1 (logical == physical), which is why the
+    plotter PC never showed it.
+    """
+
+    @staticmethod
+    def ink_bbox(image: Image.Image) -> tuple[int, int, int, int]:
+        """Bounding box of the dark (ink) pixels, as ``(x0, y0, x1, y1)``."""
+        mask = image.convert("L").point(lambda value: 255 if value < 128 else 0)
+        box = mask.getbbox()
+        assert box is not None, "panel raster contains no ink at all"
+        return box
+
+    @staticmethod
+    def _agg_panel(width_in: float, height_in: float) -> Figure:
+        """A proof figure on a **real Agg canvas** (the production raster path).
+
+        ``make_panel`` builds a bare ``Figure``, whose canvas has no pixel buffer,
+        so it exercises the PNG fallback. The proof pipeline draws on pyplot
+        canvases, which is where the High-DPI buffer is read.
+
+        Args:
+            width_in: Figure width in inches.
+            height_in: Figure height in inches.
+
+        Returns:
+            A figure on a canvas carrying the Agg raster API.
+        """
+        import matplotlib.pyplot as plt
+
+        fig, ax = plt.subplots(figsize=(width_in, height_in))
+        ax.plot([0, 20], [0, 10], color=RED, lw=3)
+        ax.set_xlim(-1, 21)
+        ax.set_ylim(-1, 11)
+        ax.set_title("plate 01")
+        ax.set_xlabel("Width (inches)")
+        ax.set_ylabel("Height (inches)")
+        fig.tight_layout()
+        return fig
+
+    def test_agg_canvas_raster_is_not_truncated_by_the_device_pixel_ratio(self) -> None:
+        """A ratio-2 Agg canvas must yield the ratio-1 raster, not a zoom of it.
+
+        The shipped artifact, in one assertion pair. Matplotlib rasterises a
+        High-DPI canvas at ``dpi * ratio`` **physical** pixels while
+        ``get_width_height()`` keeps reporting **logical** ones, and
+        ``Image.frombytes`` accepts a buffer that is longer than the size it is
+        given - so a logical-size read silently returns the leading
+        ``1 / ratio**2`` of the raster: the content's top-left corner at ``ratio``x
+        zoom, hard-cut at the right and bottom edges. Headless and Windows
+        canvases report ratio 1, which is why the plotter PC never showed it.
+        """
+        import matplotlib.pyplot as plt
+
+        from plt_optimizer.diagnostics.plotter import figure_to_image
+
+        dpi = 200
+        fig = self._agg_panel(6.0, 2.0)
+        canvas: Any = fig.canvas
+        try:
+            assert hasattr(canvas, "buffer_rgba"), "fixture must exercise the Agg buffer path"
+            baseline = figure_to_image(fig, dpi=dpi, crop_tight=False)
+            panel = figure_to_image(fig, dpi=dpi, crop_tight=True)
+            assert baseline.size == (1200, 400)
+            canvas._set_device_pixel_ratio(2.0)
+            hidpi_full = figure_to_image(fig, dpi=dpi, crop_tight=False)
+            hidpi_panel = figure_to_image(fig, dpi=dpi, crop_tight=True)
+            assert hidpi_full.size == baseline.size, f"HiDPI raster {hidpi_full.size}"
+            assert (
+                abs(hidpi_panel.width - panel.width) <= 2
+                and abs(hidpi_panel.height - panel.height) <= 2
+            ), f"HiDPI panel {hidpi_panel.size} != {panel.size}"
+            box, base_box = self.ink_bbox(hidpi_panel), self.ink_bbox(panel)
+            assert box[2] < hidpi_panel.width, "ink clipped at the right edge"
+            assert box[3] < hidpi_panel.height, "ink clipped at the bottom edge"
+            for name, got, want in zip(("x0", "y0", "x1", "y1"), box, base_box):
+                assert abs(got - want) <= 3, f"ink {name}={got}, expected {want}"
+        finally:
+            canvas._set_device_pixel_ratio(1.0)
+            plt.close(fig)
+
+    def test_panel_geometry_is_independent_of_the_device_pixel_ratio(self) -> None:
+        """The same figure at canvas ratio 1, 2, 3 must give the same panel."""
+        from plt_optimizer.diagnostics.plotter import figure_to_image
+
+        dpi = 100
+        fig = make_panel(width_in=6.0, height_in=2.0)
+        canvas = fig.canvas
+        assert canvas is not None
+        baseline = figure_to_image(fig, dpi=dpi, crop_tight=True)
+        base_box = self.ink_bbox(baseline)
+        for ratio in (1.0, 2.0, 3.0):
+            canvas._set_device_pixel_ratio(ratio)
+            try:
+                panel = figure_to_image(fig, dpi=dpi, crop_tight=True)
+            finally:
+                canvas._set_device_pixel_ratio(1.0)
+            box = self.ink_bbox(panel)
+            # The crop bounds are the tight box floored/ceiled, and the box is
+            # measured with a renderer at the export dpi, whose text metrics
+            # differ in the last pixel from a canvas rasterised at ratio 2/3 -
+            # so the panel may land 1 px wider/narrower. The geometry (ink box,
+            # no clipping) is pinned exactly below.
+            assert (
+                abs(panel.width - baseline.width) <= 2 and abs(panel.height - baseline.height) <= 2
+            ), f"ratio {ratio}: {panel.size} != {baseline.size}"
+            # A clipped crop glues the ink to the panel's right/bottom edge.
+            assert box[2] < panel.width, f"ratio {ratio}: ink clipped at the right edge"
+            assert box[3] < panel.height, f"ratio {ratio}: ink clipped at the bottom edge"
+            for name, got, want in zip(("x0", "y0", "x1", "y1"), box, base_box):
+                assert abs(got - want) <= 2, f"ratio {ratio}: ink {name}={got}, expected {want}"
+
+    def test_panel_raster_scales_exactly_with_dpi(self) -> None:
+        """Doubling the panel dpi doubles the panel; nothing is resampled.
+
+        The violation this pins: ink laid out at one resolution inside a box
+        sized at another, which shows up as a panel whose ink pitch (and
+        therefore every label's apparent size) no longer matches its pixel size.
+        """
+        from plt_optimizer.diagnostics.plotter import figure_to_image
+
+        fig = make_panel(width_in=6.0, height_in=2.0)
+        lo = figure_to_image(fig, dpi=100, crop_tight=True)
+        hi = figure_to_image(fig, dpi=200, crop_tight=True)
+        assert hi.width / lo.width == pytest.approx(2.0, rel=0.05)
+        assert hi.height / lo.height == pytest.approx(2.0, rel=0.05)
+        # The tight box adds a fixed `pad_px` margin on every side, which is a
+        # larger fraction of a 100 dpi raster than of a 200 dpi one, so the
+        # panel aspect drifts a few percent with dpi by design. The ink - which
+        # has no padding - is pinned exactly below.
+        assert hi.width / hi.height == pytest.approx(lo.width / lo.height, rel=0.05)
+        lo_box, hi_box = self.ink_bbox(lo), self.ink_bbox(hi)
+        assert (hi_box[2] - hi_box[0]) == pytest.approx(2 * (lo_box[2] - lo_box[0]), abs=3)
+        assert (hi_box[3] - hi_box[1]) == pytest.approx(2 * (lo_box[3] - lo_box[1]), abs=3)
+
+    def test_crop_that_disagrees_with_its_box_is_reported(self) -> None:
+        """A panel whose pixels contradict its tight box is named, not tiled.
+
+        The proof sheet is a diagnostic, so the pipeline must never raise over
+        it - it has to say which plate is wrong and keep going.
+        """
+        from plt_optimizer.diagnostics.plotter import figure_to_image, tight_content_box
+
+        fig = make_panel(width_in=6.0, height_in=2.0)
+        dpi = 100
+        raster = figure_to_image(fig, dpi=dpi, crop_tight=True)
+        box = tight_content_box(fig, dpi)
+        assert proof_composite.check_panel_geometry("plate 01", raster, box, dpi) == []
+
+        # Ink at the raster's resolution inside a box sized for twice it: the
+        # HiDPI signature (panel 1998x1340 holding 300 dpi ink on this job).
+        desynced = raster.crop((0, 0, raster.width // 2, raster.height // 2))
+        problems = proof_composite.check_panel_geometry("plate 01", desynced, box, dpi)
+        assert problems, "a clipped, resolution-desynced panel must be reported"
+        assert any("plate 01" in problem for problem in problems)
+
+
 class TestLayoutCollapse:
     """The gutter must survive the engine's row resample (the collapse bug).
 

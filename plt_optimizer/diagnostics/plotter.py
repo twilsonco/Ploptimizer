@@ -7,9 +7,11 @@ including color-coded path visualization based on cumulative distance traveled.
 from __future__ import annotations
 
 import io
+import logging
 import math
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, List, Optional, Protocol, Tuple, cast
@@ -42,6 +44,8 @@ from plt_optimizer.core.models import (
 from plt_optimizer.core.units import HPGL_UNITS_PER_INCH
 from plt_optimizer.diagnostics.stroke_geometry import StrokePolygon, expand_cutting_polygons
 from plt_optimizer.utils.geometry import calculate_cumulative_distances
+
+logger = logging.getLogger(__name__)
 
 # One plotter unit is HPGL's default 0.025 mm step, i.e. 1/1016 inch (see
 # plt_optimizer.core.units); multiply units by this for inches.
@@ -1106,6 +1110,83 @@ def tight_content_box(
         raise PlotterError(f"Measuring the figure's content box failed: {e}") from e
 
 
+@contextmanager
+def _pinned_pixel_ratio(canvas: Any, ratio: float = 1.0) -> Iterator[Any]:
+    """Temporarily force a canvas's device pixel ratio, restoring it afterwards.
+
+    Assigns the private attribute instead of calling
+    ``_set_device_pixel_ratio``, which is what matplotlib's own rasteriser does
+    (``FigureCanvasBase.print_figure`` wraps the render in
+    ``cbook._setattr_cm(canvas, _device_pixel_ratio=1)``). The setter treats a
+    ratio change as a display change: it rescales ``figure.dpi`` **and** asks
+    the backend to resize/repaint, and on the Cocoa backend that resize aborts
+    the process for an offscreen figure. A no-op on canvases without the
+    attribute, so the raster path never depends on it.
+
+    Args:
+        canvas: The figure's canvas.
+        ratio: Ratio to pin it at for the duration of the block.
+
+    Yields:
+        The same canvas, at the pinned ratio.
+    """
+    if not hasattr(canvas, "_device_pixel_ratio"):
+        yield canvas
+        return
+    previous = canvas._device_pixel_ratio  # noqa: SLF001
+    canvas._device_pixel_ratio = ratio  # noqa: SLF001
+    try:
+        yield canvas
+    finally:
+        canvas._device_pixel_ratio = previous  # noqa: SLF001
+
+
+def _canvas_pixels(canvas: Any, width: int, height: int) -> Optional[bytes]:
+    """Read a canvas's pixel buffer as ``width`` x ``height`` RGBA bytes.
+
+    ``buffer_rgba()`` hands back a memoryview of 2, 3 or 4 bytes per pixel
+    (RGBA, RGB, and the palette/GREY variants); the sizes are compared in bytes
+    so a canvas that rasterises at a different scale is detected instead of
+    being silently truncated - ``Image.frombytes`` accepts a buffer that is
+    *longer* than the size it was given and keeps the leading pixels, which is
+    exactly how a High-DPI raster turns into a zoom of its own top-left corner.
+
+    Args:
+        canvas: A canvas carrying the Agg raster API.
+        width: Expected raster width in pixels.
+        height: Expected raster height in pixels.
+
+    Returns:
+        The raw RGBA bytes, or ``None`` when the buffer's length matches no
+        interpretation of that size (the caller falls back to a PNG render).
+    """
+    buffer = bytes(canvas.buffer_rgba())
+    for stride in (4, 3, 2):
+        if len(buffer) == width * height * stride:
+            return (
+                buffer
+                if stride == 4
+                else Image.frombytes("RGB", (width, height), buffer).tobytes("raw", "RGBA")
+            )
+    return None
+
+
+def _measured_dpi(image: Image.Image, fig: Figure) -> tuple[float, float]:
+    """The resolution space ``image`` occupies for ``fig``, as ``(x, y)`` dpi.
+
+    Args:
+        image: A rasterisation of ``fig``.
+        fig: The figure ``image`` was rasterised from.
+
+    Returns:
+        Pixels per inch along each axis. Zero when the figure has no size.
+    """
+    size_in = fig.get_size_inches()
+    if size_in[0] <= 0 or size_in[1] <= 0:
+        return 0.0, 0.0
+    return image.width / float(size_in[0]), image.height / float(size_in[1])
+
+
 def figure_to_image(fig: Figure, dpi: int = RASTER_DPI, *, crop_tight: bool = False) -> Image.Image:
     """Rasterize a figure into an in-memory RGBA PIL image.
 
@@ -1121,12 +1202,22 @@ def figure_to_image(fig: Figure, dpi: int = RASTER_DPI, *, crop_tight: bool = Fa
     PNG round-trip, which every backend can write.
 
     The raster is rendered at the export ``dpi``, independent of the figure's
-    screen dpi; the figure's own dpi is restored afterwards, so the caller's
-    on-screen size is untouched. This is the rasterizer behind the generate
+    screen dpi **and** of the display's device pixel ratio, and the figure's own
+    dpi is restored afterwards, so the caller's on-screen size is untouched. A
+    High-DPI canvas (Cocoa on macOS, GTK/Qt under a compositor; Windows is
+    normally ratio 1) rasterises at ``dpi * ratio`` physical pixels while
+    ``get_width_height()`` keeps reporting *logical* ones, so the buffer is read
+    at its physical size and then normalised to the ``fig.get_size_inches() *
+    dpi`` raster promised here - reading it at the reported size consumes the
+    first ``1 / ratio**2`` of the buffer and turns the image into a ``ratio``x
+    zoom of its own top-left corner, and a content box measured at the requested
+    dpi then cuts that zoom. This is the rasterizer behind the generate
     pipeline's composite proof sheet (see
     :mod:`plt_optimizer.generate.proof_composite`), which crops with
     ``crop_tight=True`` so a panel's aspect ratio is the plate's, not the
-    16:9 canvas the proofs are drawn on.
+    16:9 canvas the proofs are drawn on; panel and box must therefore live in one
+    resolution space, and the contract is pinned by
+    ``tests/test_proof_composite.py::TestPanelResolutionSpace``.
 
     Args:
         fig: The figure to rasterize.
@@ -1150,27 +1241,80 @@ def figure_to_image(fig: Figure, dpi: int = RASTER_DPI, *, crop_tight: bool = Fa
         canvas: Any = fig.canvas
         if hasattr(canvas, "buffer_rgba"):
             screen_dpi = fig.get_dpi()
-            fig.set_dpi(dpi)
-            try:
-                canvas.draw()
-                width, height = canvas.get_width_height()
-                image = Image.frombytes("RGBA", (width, height), bytes(canvas.buffer_rgba()))
-            finally:
-                fig.set_dpi(screen_dpi)
+            with _pinned_pixel_ratio(canvas):
+                fig.set_dpi(dpi)
+                try:
+                    canvas.draw()
+                    # The Agg buffer is PHYSICAL pixels; ``get_width_height()``
+                    # returns LOGICAL ones (``int(bbox.max / device_pixel_ratio)``),
+                    # so the physical accessor is the only size that matches the
+                    # buffer. Pinned at ratio 1 the two coincide.
+                    width, height = canvas.get_width_height(physical=True)
+                    pixels = _canvas_pixels(canvas, width, height)
+                    if pixels is None:
+                        return _png_raster(fig, dpi=dpi, crop_tight=crop_tight)
+                    image = Image.frombytes("RGBA", (width, height), pixels)
+                finally:
+                    fig.set_dpi(screen_dpi)
+            # Normalise to the raster promised above. A canvas that re-asserts
+            # the OS ratio inside ``draw()`` (Cocoa does, on every draw) defeats
+            # the pin, and leaving ``ratio``x pixels in place makes the
+            # ``-i``/``-S`` caps that are tuned around ``proof_panel_dpi``
+            # resample the plate artwork away at the sheet stage.
+            size_in = fig.get_size_inches()
+            wanted = (
+                max(1, int(round(float(size_in[0]) * dpi))),
+                max(1, int(round(float(size_in[1]) * dpi))),
+            )
+            if image.size != wanted:
+                logger.debug(
+                    "plotter: canvas rasterised %dx%d at %d dpi (device pixel ratio %s); "
+                    "resampling to the requested %dx%d",
+                    image.width,
+                    image.height,
+                    dpi,
+                    getattr(canvas, "device_pixel_ratio", "?"),
+                    wanted[0],
+                    wanted[1],
+                )
+                image = image.resize(wanted, Image.Resampling.LANCZOS)
             return _crop_to_content(fig, image, dpi=dpi) if crop_tight else image
 
         # Vector-only canvas: rasterize through an in-memory PNG.
-        buffer = io.BytesIO()
-        fig.savefig(buffer, format="png", dpi=dpi)
-        buffer.seek(0)
-        image = Image.open(buffer).convert("RGBA")
-        return _crop_to_content(fig, image, dpi=dpi) if crop_tight else image
+        return _png_raster(fig, dpi=dpi, crop_tight=crop_tight)
     except Exception as e:
         raise PlotterError(f"Rasterizing figure failed: {e}") from e
 
 
+def _png_raster(fig: Figure, *, dpi: int, crop_tight: bool) -> Image.Image:
+    """Rasterize ``fig`` through an in-memory PNG (vector-only canvases).
+
+    ``FigureCanvasBase.print_figure`` pins the device pixel ratio to 1 for its
+    own saves, so this path already yields ``dpi`` pixels per inch.
+
+    Args:
+        fig: The figure to rasterize.
+        dpi: Raster resolution in dots per inch.
+        crop_tight: Crop to :func:`tight_content_box`.
+
+    Returns:
+        The rendered image in RGBA mode.
+    """
+    buffer = io.BytesIO()
+    fig.savefig(buffer, format="png", dpi=dpi)
+    buffer.seek(0)
+    image = Image.open(buffer).convert("RGBA")
+    return _crop_to_content(fig, image, dpi=dpi) if crop_tight else image
+
+
 def _crop_to_content(fig: Figure, image: Image.Image, *, dpi: int) -> Image.Image:
     """Crop ``image`` to the figure's drawn content box.
+
+    The box is measured in the raster's own resolution space: :func:
+    `tight_content_box` rescales the tight box by ``dpi / fig.get_dpi()``, which
+    is only valid when ``fig.get_dpi()`` is the dpi ``image`` was made at, so the
+    raster's implied dpi is checked against ``dpi`` and the box is re-measured
+    from a renderer built at the raster's own dpi whenever they disagree.
 
     Args:
         fig: The figure ``image`` was rasterized from.
@@ -1183,6 +1327,22 @@ def _crop_to_content(fig: Figure, image: Image.Image, *, dpi: int) -> Image.Imag
         box or the box is degenerate.
     """
     box = tight_content_box(fig, dpi)
+    dpi_x, dpi_y = _measured_dpi(image, fig)
+    if (
+        box is not None
+        and dpi > 0
+        and (abs(dpi_x - dpi) > 0.005 * dpi or abs(dpi_y - dpi) > 0.005 * dpi)
+    ):
+        measured = max(1, int(round(min(dpi_x, dpi_y))))
+        logger.warning(
+            "plotter: raster came back at %.1fx%.1f dpi, not the requested %d dpi; "
+            "measuring the content box at %d dpi so the crop cannot zoom the content",
+            dpi_x,
+            dpi_y,
+            dpi,
+            measured,
+        )
+        box = tight_content_box(fig, measured)
     if box is None:
         return image
     # Display coordinates have their origin at the canvas' BOTTOM left; PIL

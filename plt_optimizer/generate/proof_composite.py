@@ -332,6 +332,90 @@ def panel_aspect_inches(box: Optional[transforms.BboxBase]) -> Optional[float]:
     return width / height
 
 
+def check_panel_geometry(
+    panel_name: str,
+    raster: Image.Image,
+    box: Optional[transforms.BboxBase],
+    dpi: int,
+) -> List[str]:
+    """Report every way a panel's pixels contradict its own content box.
+
+    The collage engine never crops and never scales anisotropically, so a panel
+    that arrives broken is tiled faithfully and the sheet becomes unreadable
+    while its layout stays arithmetically correct - which is why the check
+    belongs here, at the point where the raster and the box are both in hand.
+    The signature this catches is a raster laid out at a higher resolution than
+    the box that holds it (a High-DPI canvas reporting logical pixel sizes, see
+    :func:`~plt_optimizer.diagnostics.plotter.figure_to_image`): the panel then
+    shows a zoom of the plate's top-left corner, hard-cut at the right and
+    bottom edges, and its labels read as squashed vertically.
+
+    Never raises - a proof sheet is a diagnostic, and the headless watch daemon
+    has to keep emitting PLTs, so a broken panel is reported and tiled anyway.
+
+    Args:
+        panel_name: Label for the messages (the panel's caption).
+        raster: The tight-cropped panel image.
+        box: The content box it was cropped with, from
+            :func:`~plt_optimizer.diagnostics.plotter.tight_content_box`.
+        dpi: The dpi both were asked for.
+
+    Returns:
+        One message per problem; empty when the panel is self-consistent.
+    """
+    if box is None:
+        return []
+    box_w = float(box.x1 - box.x0)
+    box_h = float(box.y1 - box.y0)
+    if box_w <= 0 or box_h <= 0 or raster.width < 2 or raster.height < 2:
+        return []
+
+    problems: List[str] = []
+    # The crop is the box modulo floor/ceil rounding, so a raster materially
+    # smaller than its box was cut out of a bigger one: content laid out at a
+    # higher resolution than the panel that holds it.
+    if raster.width < box_w - 4 or raster.height < box_h - 4:
+        problems.append(
+            f"{panel_name}: panel is {raster.width}x{raster.height} px but its content box is "
+            f"{box_w:.0f}x{box_h:.0f} px at {dpi} dpi - the plate is drawn at a higher "
+            "resolution than the panel that holds it, so the panel shows a zoom of the "
+            "plate's corner (check the canvas' device pixel ratio)"
+        )
+    else:
+        raster_ar = raster.width / raster.height
+        box_ar = box_w / box_h
+        if abs(raster_ar - box_ar) > 0.02 * box_ar:
+            problems.append(
+                f"{panel_name}: panel aspect {raster_ar:.4f} contradicts its content box "
+                f"aspect {box_ar:.4f} - pixels and crop box are not in one resolution space"
+            )
+    if _edge_has_ink(raster, "right") and _edge_has_ink(raster, "bottom"):
+        problems.append(
+            f"{panel_name}: drawn ink reaches the panel's right and bottom edges - the crop "
+            f"cut the plate off (the tight box adds {8} px of margin on a healthy panel)"
+        )
+    return problems
+
+
+def _edge_has_ink(image: Image.Image, edge: str) -> bool:
+    """Whether drawn ink reaches the outermost row/column of ``image``.
+
+    Args:
+        image: The panel raster.
+        edge: ``"right"`` or ``"bottom"``.
+
+    Returns:
+        ``True`` when a dark pixel sits in that edge strip.
+    """
+    gray = image.convert("L")
+    if edge == "right":
+        strip = gray.crop((gray.width - 1, 0, gray.width, gray.height)).tobytes()
+    else:
+        strip = gray.crop((0, gray.height - 1, gray.width, gray.height)).tobytes()
+    step = max(1, len(strip) // 512)
+    return any(value < 128 for value in strip[::step])
+
+
 def collage_layout(
     opts: argparse.Namespace,
     aspects: Sequence[float],
@@ -678,10 +762,13 @@ def compose_proof_sheet(
                 # plate's toolpath aspect ratio, which is what the collage's
                 # row layout needs to leave every panel inside its frame.
                 raster = figure_to_image(fig, dpi=dpi, crop_tight=True)
-                aspect = panel_aspect_inches(tight_content_box(fig, dpi))
+                box = tight_content_box(fig, dpi)
+                aspect = panel_aspect_inches(box)
             except (PlotterError, RuntimeError, OSError, ValueError) as exc:
                 logger.warning("Skipping uncapturable proof panel %s: %s", caption, exc)
                 continue
+            for problem in check_panel_geometry(caption, raster, box, dpi):
+                logger.warning("Proof panel is not trustworthy: %s", problem)
             if scratch is not None:
                 _write_panel_jpeg(raster, scratch / f"plate{index:02d}.jpeg")
             captioned.append((caption, raster.convert("RGBA")))
