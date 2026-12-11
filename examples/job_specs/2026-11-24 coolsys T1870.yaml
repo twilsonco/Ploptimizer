@@ -4,7 +4,9 @@ job:
   material: wk
   height: 1
   width: 3
+  top_clearance: 3
   text_height: 0.5
+  layout: columns-simple
   holes:
     - location: sides
   replacement_text_file: "2026-11-24 coolsys T1870.txt"

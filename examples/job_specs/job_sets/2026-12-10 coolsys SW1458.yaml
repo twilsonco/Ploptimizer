@@ -1,0 +1,19 @@
+job:
+  name: 2026-12-10 coolsys SW1458
+  material: kw
+  font: helv1
+  width: 3
+  height: 1
+  text_height: 0.75
+  layout: columns-simple
+  holes:
+    - location: sides
+  labels:
+    - id: a
+      count: 5
+      content:
+        - text: "1-3"
+    - id: b
+      count: 1
+      content:
+        - text: "1-5A"
