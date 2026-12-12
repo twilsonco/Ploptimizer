@@ -86,14 +86,18 @@ try:  # pragma: no cover - import-guarded: matplotlib is skipped on Windows 7
     from plt_optimizer.diagnostics.plotter import (
         PlotterError,
         figure_to_image,
+        figure_to_image_tight,
         tight_content_box,
+        tight_figure_box,
     )
 
     PLOTTER_AVAILABLE = True
 except ImportError:  # pragma: no cover
     PlotterError = Exception  # type: ignore[assignment,misc,unused-ignore]
     figure_to_image = None  # type: ignore[assignment]
+    figure_to_image_tight = None  # type: ignore[assignment]
     tight_content_box = None  # type: ignore[assignment]
+    tight_figure_box = None  # type: ignore[assignment]
     PLOTTER_AVAILABLE = False
 
 # ---------------------------------------------------------------------------
@@ -735,7 +739,12 @@ def compose_proof_sheet(
         OSError: The JPEG could not be written (the caller degrades).
         SystemExit: ``args`` is not valid for the collage's argument parser.
     """
-    if not PLOTTER_AVAILABLE or figure_to_image is None or tight_content_box is None:
+    if (
+        not PLOTTER_AVAILABLE
+        or figure_to_image_tight is None
+        or tight_figure_box is None
+        or tight_content_box is None
+    ):
         logger.warning("matplotlib is unavailable; skipping the composite proof sheet")
         return None
     if not panels:
@@ -761,8 +770,21 @@ def compose_proof_sheet(
                 # Cropped to the drawn content: the panel's aspect ratio is the
                 # plate's toolpath aspect ratio, which is what the collage's
                 # row layout needs to leave every panel inside its frame.
-                raster = figure_to_image(fig, dpi=dpi, crop_tight=True)
-                box = tight_content_box(fig, dpi)
+                #
+                # Exported through matplotlib's own save path at an explicit
+                # box (the machinery that writes the plate PDFs), NOT read off
+                # the live canvas: a canvas rasterises at its device pixel ratio
+                # and rewrites ``figure.dpi`` from inside ``draw()``, and a panel
+                # taken from it inherits the display - which is how Retina proof
+                # sheets came out over-zoomed with squashed labels. The box and
+                # the raster must come from the same measurement.
+                raster = figure_to_image_tight(fig, dpi=dpi)
+                box = tight_figure_box(fig, dpi)
+                if box is not None:
+                    scale = float(dpi)
+                    box = transforms.Bbox(
+                        [[box.x0 * scale, box.y0 * scale], [box.x1 * scale, box.y1 * scale]]
+                    )
                 aspect = panel_aspect_inches(box)
             except (PlotterError, RuntimeError, OSError, ValueError) as exc:
                 logger.warning("Skipping uncapturable proof panel %s: %s", caption, exc)

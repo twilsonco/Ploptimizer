@@ -173,6 +173,17 @@ def jpeg_sampling_factors(path: Path) -> list[tuple[int, int]]:
     raise AssertionError(f"no start-of-frame segment in {path}")
 
 
+def close_panel(fig: Any) -> None:
+    """Release a panel figure; pyplot's state machine keeps every figure alive.
+
+    Imported lazily so a test's ``finally`` cannot mask the real failure under
+    test (an ``ImportError`` for the API a red test is pinning).
+    """
+    import matplotlib.pyplot as plt
+
+    plt.close(fig)
+
+
 def stub_figure() -> Figure:
     """A panel figure that cannot be rasterized (the plotting-stub case)."""
     return cast(Figure, object())
@@ -756,6 +767,364 @@ class TestPanelResolutionSpace:
         problems = proof_composite.check_panel_geometry("plate 01", desynced, box, dpi)
         assert problems, "a clipped, resolution-desynced panel must be reported"
         assert any("plate 01" in problem for problem in problems)
+
+
+class _DpiStampingCanvas:
+    """Mixin: a canvas that re-applies a High-DPI ratio inside :meth:`draw`.
+
+    This is the canvas behaviour measured on the user's Mac. Matplotlib's
+    ``_set_device_pixel_ratio`` sets ``figure.dpi = ratio * _original_dpi``, and
+    the macOS canvas re-applies the OS ratio during its own ``resize`` - i.e.
+    *inside* the draw, after any caller-scoped pin. A panel raster derived
+    through ``figure.dpi`` moves with it; a panel raster derived from the
+    requested export box cannot.
+    """
+
+    def draw(self) -> None:  # pragma: no cover - overridden below
+        raise NotImplementedError
+
+
+class TestPanelExportPath:
+    """A proof panel must be produced by matplotlib's own export path.
+
+    :func:`~plt_optimizer.diagnostics.plotter.figure_to_image` reads the live
+    canvas's pixel buffer, so its result depends on the canvas that happens to
+    own the figure: its device pixel ratio, and the ``figure.dpi`` that ratio
+    rewrites. Matplotlib's export path does not have that dependency -
+    :meth:`~matplotlib.backend_bases.FigureBase.print_figure` pins the ratio to
+    1 and renders into a fresh ``RendererAgg`` sized by ``bbox_inches`` - and it
+    is the same machinery that already produces the pipeline's correct plate
+    PDFs, which is why the proof sheet is now built the same way.
+
+    The traps below are measured, not theorised; each pins one.
+    """
+
+    @staticmethod
+    def _content_panel(width_in: float = 6.0, height_in: float = 2.0) -> Figure:
+        """A plate-shaped panel: ink, a title, and axis labels."""
+        fig = Figure(figsize=(width_in, height_in))
+        ax = fig.add_subplot(111)
+        ax.plot([0, 20], [0, 10], color=RED, lw=3)
+        ax.set_xlim(-1, 21)
+        ax.set_ylim(-1, 11)
+        ax.set_title("plate 01 - 26.0 x 18.0 in ACM")
+        ax.set_xlabel("Width (inches)")
+        ax.set_ylabel("Height (inches)")
+        fig.tight_layout()
+        return fig
+
+    @staticmethod
+    def _stamping_figure(width_in: float = 6.0, height_in: float = 2.0) -> Figure:
+        """A figure whose canvas stamps ``figure.dpi`` from inside ``draw()``.
+
+        Returns:
+            A figure on an Agg canvas wrapped so every ``draw()`` applies
+            ``_set_device_pixel_ratio(2.0)`` first, exactly as a Retina canvas
+            does, and restores it afterwards.
+        """
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+        class StampingCanvas(FigureCanvasAgg):
+            def draw(self) -> None:
+                self._set_device_pixel_ratio(2.0)
+                try:
+                    super().draw()
+                finally:
+                    self._set_device_pixel_ratio(1.0)
+
+        fig = Figure(figsize=(width_in, height_in))
+        ax = fig.add_subplot(111)
+        ax.plot([0, 20], [0, 10], color=RED, lw=3)
+        ax.set_xlim(-1, 21)
+        ax.set_ylim(-1, 11)
+        ax.set_title("plate 01")
+        fig.tight_layout()
+        StampingCanvas(fig)
+        return fig
+
+    @staticmethod
+    def ink_bbox(image: Image.Image) -> tuple[int, int, int, int]:
+        """Bounding box of the dark (ink) pixels, as ``(x0, y0, x1, y1)``."""
+        mask = image.convert("L").point(lambda value: 255 if value < 128 else 0)
+        box = mask.getbbox()
+        assert box is not None, "panel raster contains no ink at all"
+        return box
+
+    def test_tight_box_is_in_inches_and_never_reads_figure_dpi(self) -> None:
+        """The export box is inches; scaling it by dpi gives the raster size.
+
+        ``tight_content_box`` returns pixels and rescales by
+        ``dpi / figure.dpi``, so a canvas that rewrites ``figure.dpi`` during a
+        draw shrinks it. The inches-space box must not move, and it must agree
+        with the pixel view when ``figure.dpi`` already equals the export dpi.
+        """
+        from matplotlib.figure import Figure as _Fig
+
+        from plt_optimizer.diagnostics.plotter import (
+            tight_content_box,
+            tight_figure_box,
+        )
+
+        dpi = 150
+        fig = self._content_panel()
+        assert isinstance(fig, _Fig)
+        try:
+            box = tight_figure_box(fig, dpi)
+            assert 0.0 < box.x0 < box.x1 < 6.0 + 1.0, (
+                f"box not in inches: {box} (a pixel-space box at 150 dpi is ~900 wide)"
+            )
+            px = tight_content_box(fig, dpi)
+            # The two views of one measurement, modulo the pixel floor/ceil.
+            assert box.x0 * dpi == pytest.approx(px.x0, abs=2.0)
+            assert box.y0 * dpi == pytest.approx(px.y0, abs=2.0)
+            assert box.width * dpi == pytest.approx(px.width, abs=3.0)
+            assert box.height * dpi == pytest.approx(px.height, abs=3.0)
+
+            # A canvas rewriting figure.dpi must not move the inches box.
+            fig.set_dpi(300)
+            moved = tight_figure_box(fig, dpi)
+            assert moved.x0 == pytest.approx(box.x0, abs=1e-6)
+            assert moved.width == pytest.approx(box.width, abs=1e-6)
+            assert moved.height == pytest.approx(box.height, abs=1e-6)
+        finally:
+            close_panel(fig)
+
+    def test_panel_size_comes_from_the_requested_box(self) -> None:
+        """The raster is ``int(box * dpi)``, matching matplotlib's own floor.
+
+        ``FigureCanvasAgg.print_figure`` sizes the output with ``int(bbox.width *
+        dpi)`` - it floors, it does not round - so a raster derived any other way
+        is a pixel off from the export the PDFs use.
+        """
+        from plt_optimizer.diagnostics.plotter import (
+            figure_to_image_tight,
+            tight_figure_box,
+        )
+
+        dpi = 150
+        fig = self._content_panel()
+        try:
+            box = tight_figure_box(fig, dpi)
+            raster = figure_to_image_tight(fig, dpi=dpi)
+            assert raster.size == (int(box.width * dpi), int(box.height * dpi)), (
+                f"raster {raster.size} != requested box "
+                f"{(int(box.width * dpi), int(box.height * dpi))}"
+            )
+        finally:
+            close_panel(fig)
+
+    def test_landscape_figure_decodes_wider_than_tall(self) -> None:
+        """Orientation regression: a buffer's byte count cannot tell the two.
+
+        ``Image.frombytes("RGBA", (w, h))`` accepts a ``w*h*4`` buffer for any
+        ``w``/``h`` pair, so a swapped (height, width) decode of a square byte
+        count is silent. The size must come from the box, not from the buffer.
+        """
+        from plt_optimizer.diagnostics.plotter import (
+            figure_to_image_tight,
+        )
+
+        fig = self._content_panel(width_in=8.0, height_in=2.0)
+        try:
+            raster = figure_to_image_tight(fig, dpi=150)
+            assert raster.width > raster.height, f"landscape panel decoded as {raster.size}"
+        finally:
+            close_panel(fig)
+
+    @pytest.mark.parametrize("ratio", [1.0, 2.0, 3.0])
+    def test_panel_is_independent_of_the_device_pixel_ratio(self, ratio: float) -> None:
+        """Ratio 1/2/3 canvases must produce the same panel, not a zoom of it."""
+        from plt_optimizer.diagnostics.plotter import (
+            figure_to_image_tight,
+        )
+
+        dpi = 100
+        fig = self._content_panel()
+        canvas = fig.canvas
+        assert canvas is not None
+        try:
+            baseline = figure_to_image_tight(fig, dpi=dpi)
+            base_box = self.ink_bbox(baseline)
+            canvas._set_device_pixel_ratio(ratio)
+            try:
+                panel = figure_to_image_tight(fig, dpi=dpi)
+            finally:
+                canvas._set_device_pixel_ratio(1.0)
+            box = self.ink_bbox(panel)
+            assert panel.size == baseline.size, f"ratio {ratio}: {panel.size} != {baseline.size}"
+            for name, got, want in zip(("x0", "y0", "x1", "y1"), box, base_box):
+                assert abs(got - want) <= 2, f"ratio {ratio}: ink {name}={got}, want {want}"
+            assert box[2] < panel.width, f"ratio {ratio}: ink clipped at the right edge"
+            assert box[3] < panel.height, f"ratio {ratio}: ink clipped at the bottom edge"
+        finally:
+            close_panel(fig)
+
+    def test_panel_survives_a_canvas_that_stamps_figure_dpi(self) -> None:
+        """Trap A: ``draw()`` rewriting ``figure.dpi`` must not move the panel.
+
+        Measured: a box derived through ``figure.dpi`` shrank the whole CES
+        proof sheet by 1.464x (6415x2648 -> 4378x1809) once the canvas stamped
+        ``figure.dpi = 2 * dpi`` inside ``draw()``. The export path is immune
+        because the box is in inches and ``print_figure`` renders at the
+        requested dpi.
+        """
+        from plt_optimizer.diagnostics.plotter import (
+            close_figure,
+            figure_to_image_tight,
+        )
+
+        dpi = 100
+        clean = self._content_panel()
+        hostile = self._stamping_figure()
+        try:
+            reference = figure_to_image_tight(clean, dpi=dpi)
+            panel = figure_to_image_tight(hostile, dpi=dpi)
+            assert panel.size == reference.size, (
+                f"a canvas that stamps figure.dpi moved the panel: {panel.size} != {reference.size}"
+            )
+            base_box = self.ink_bbox(reference)
+            box = self.ink_bbox(panel)
+            assert box[2] < panel.width, "ink clipped at the right edge"
+            assert box[3] < panel.height, "ink clipped at the bottom edge"
+            for name, got, want in zip(("x0", "y0", "x1", "y1"), box, base_box):
+                assert abs(got - want) <= 2, f"ink {name}={got}, want {want}"
+        finally:
+            close_figure(clean)
+            close_figure(hostile)
+
+    def test_panel_survives_a_canvas_that_leaves_figure_dpi_stamped(self) -> None:
+        """The stamp must OUTLIVE the draw, as a real Retina canvas's does.
+
+        ``_set_device_pixel_ratio`` sets ``figure.dpi = ratio * _original_dpi``
+        and nothing restores it, so ``figure.dpi`` stays doubled after the
+        draw. Measured on the raw export before it was pinned to a private
+        canvas: a box wanting 3775x2624 px came back as 2517x1749
+        (3775 * 200/300) - the export honoured the STAMPED dpi, which shrank a
+        whole CES proof sheet by 1.49x. Passing ``backend="agg"`` makes
+        matplotlib build and draw on its own ratio-1 ``FigureCanvasAgg``, so a
+        display canvas cannot lean on the export through the figure.
+        """
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+        from plt_optimizer.diagnostics.plotter import (
+            close_figure,
+            figure_to_image_tight,
+        )
+
+        class LeakingCanvas(FigureCanvasAgg):
+            """Applies the Retina stamp on every draw and never restores it."""
+
+            def draw(self) -> None:
+                self._set_device_pixel_ratio(2.0)
+                super().draw()
+
+        dpi = 100
+        fig = self._content_panel()
+        try:
+            reference = figure_to_image_tight(fig, dpi=dpi)
+            LeakingCanvas(fig)
+            assert fig.get_dpi() == 100  # not stamped until a draw happens
+            panel = figure_to_image_tight(fig, dpi=dpi)
+            assert fig.get_dpi() == 200, "the stamp did not leak - the test is inert"
+            assert panel.size == reference.size, (
+                f"a leaked figure.dpi moved the panel: {panel.size} != "
+                f"{reference.size} (the export honoured the stamped dpi)"
+            )
+            base_box = self.ink_bbox(reference)
+            box = self.ink_bbox(panel)
+            assert box[2] < panel.width, "ink clipped at the right edge"
+            assert box[3] < panel.height, "ink clipped at the bottom edge"
+            for name, got, want in zip(("x0", "y0", "x1", "y1"), box, base_box):
+                assert abs(got - want) <= 2, f"ink {name}={got}, want {want}"
+        finally:
+            close_figure(fig)
+
+    @pytest.mark.parametrize("dpi", [100, 150, 300, 600])
+    def test_panel_geometry_scales_with_dpi(self, dpi: int) -> None:
+        """Ink geometry is dpi-invariant; only the *frame* moves by a few px.
+
+        The measured ink aspect of this panel is 3.3214 / 3.3135 / 3.3241 /
+        3.3211 at dpi 100/150/300/600 - invariant to 0.3 %. The *raster* aspect
+        is not: the tight box is measured with a renderer built at the export
+        dpi, text metrics grow slightly with it, and a fixed ``pad_px`` shrinks
+        in inch terms, so the frame ranges 3.08 -> 3.25 across that span. The
+        plate PDFs share that behaviour, which is why the assertions are on ink.
+        """
+        from plt_optimizer.diagnostics.plotter import figure_to_image_tight
+
+        fig = self._content_panel()
+        try:
+            raster = figure_to_image_tight(fig, dpi=dpi)
+        finally:
+            close_panel(fig)
+        box = self.ink_bbox(raster)
+        ink_aspect = (box[2] - box[0]) / (box[3] - box[1])
+        assert ink_aspect == pytest.approx(3.32, rel=0.02), f"dpi {dpi}: {ink_aspect}"
+        assert raster.width / raster.height == pytest.approx(3.15, rel=0.05)
+        # Ink inset on every side: a crop that touches an edge is a truncated
+        # raster, which is the shape of this whole bug class.
+        assert box[0] >= 1 and box[1] >= 1, f"dpi {dpi}: ink on the left/bottom edge {box}"
+        assert box[2] < raster.width and box[3] < raster.height, (
+            f"dpi {dpi}: ink clipped at the right/bottom edge {box} of {raster.size}"
+        )
+
+    @pytest.mark.parametrize(
+        "factory",
+        ["bare", "empty_axes"],
+    )
+    def test_degenerate_figures_return_a_raster(self, factory: str) -> None:
+        """A panel with no ink must not raise: the proof sheet is best-effort."""
+        from plt_optimizer.diagnostics.plotter import (
+            figure_to_image_tight,
+        )
+
+        fig = Figure(figsize=(2.0, 1.5))
+        if factory == "empty_axes":
+            fig.add_subplot(111)
+        try:
+            raster = figure_to_image_tight(fig, dpi=100)
+            assert raster.mode == "RGB"
+            assert raster.width >= 1 and raster.height >= 1
+        finally:
+            close_panel(fig)
+
+    def test_payload_mismatch_falls_back_to_the_png_path(self, caplog, monkeypatch) -> None:
+        """A short ``raw`` payload is caught, never truncated into a panel.
+
+        ``Image.frombytes`` ignores trailing bytes and raises on missing ones, so
+        a silently short payload would produce a zoomed panel exactly like the
+        shipped bug. The length check must fire, warn, and fall back to the PNG
+        export **of the same box**, so the panel keeps its shape.
+        """
+        import logging
+
+        from plt_optimizer.diagnostics import plotter
+
+        dpi = 100
+        fig = self._content_panel()
+        real_savefig = fig.savefig
+        box = plotter.tight_figure_box(fig, dpi)
+        assert box is not None
+        want = (int(box.width * dpi), int(box.height * dpi))
+
+        def short_raw_only(*args, **kwargs):
+            # Only the raw export is sabotaged, so the fallback itself is real.
+            if kwargs.get("format") == "raw" and args and hasattr(args[0], "write"):
+                args[0].write(b"\x00" * 16)  # far short of w*h*4
+                return None
+            return real_savefig(*args, **kwargs)
+
+        monkeypatch.setattr(fig, "savefig", short_raw_only)
+        with caplog.at_level(logging.WARNING, logger="plt_optimizer"):
+            try:
+                raster = plotter.figure_to_image_tight(fig, dpi=dpi)
+            finally:
+                close_panel(fig)
+        assert raster.mode == "RGB"
+        assert raster.size == want, f"fallback changed the panel shape: {raster.size} != {want}"
+        assert any("raw export" in rec.getMessage() for rec in caplog.records), (
+            f"no fallback warning recorded: {[r.getMessage() for r in caplog.records]}"
+        )
 
 
 class TestLayoutCollapse:

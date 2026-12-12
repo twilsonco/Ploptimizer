@@ -1088,24 +1088,85 @@ def tight_content_box(
         PlotterError: If measuring fails.
     """
     try:
+        tight_inches = tight_figure_box(fig, dpi, pad_px=pad_px)
+        if tight_inches is None:
+            return None
+        # One measurement, two views: the box is in inches, and pixels are
+        # inches * the export dpi. Scaling by ``fig.dpi`` (the old route through
+        # ``fig.dpi_scale_trans``) ties the crop to the display's device pixel
+        # ratio; ``Bbox.expanded`` is out of the question here because it grows a
+        # box by an ABSOLUTE amount, not a factor.
+        scale = transforms.Affine2D().scale(float(dpi))
+        return tight_inches.transformed(scale)
+    except Exception as e:
+        raise PlotterError(f"Measuring the figure's content box failed: {e}") from e
+
+
+def tight_figure_box(
+    fig: Figure,
+    dpi: int = RASTER_DPI,
+    *,
+    pad_px: float = 8.0,
+) -> Optional[transforms.Bbox]:
+    """The figure's drawn-content box in **inches**, for an export at ``dpi``.
+
+    This is the canvas-independent half of the panel crop, and the box
+    :func:`figure_to_image_tight` exports with. It is deliberately expressed in
+    inches and never reads :meth:`Figure.get_dpi`:
+    ``_set_device_pixel_ratio`` rewrites ``figure.dpi`` to ``ratio * dpi`` and a
+    High-DPI canvas re-applies that from inside its own ``draw()``, so any box
+    derived through ``figure.dpi`` moves with the display - measured, a box
+    derived that way shrank the whole CES proof sheet by 1.464x (6415x2648 ->
+    4378x1809) once the canvas stamped ``figure.dpi = 2 * dpi``.
+
+    The tight box itself is measured with a renderer built at ``dpi`` (text
+    metrics move by a few pixels with the renderer's dpi), and ``pad_px`` is
+    padding *at that dpi*, so :func:`tight_content_box` is exactly this box
+    scaled by ``dpi`` and the two views of one measurement cannot drift.
+
+    Args:
+        fig: The rendered figure.
+        dpi: Dots per inch of the export this box crops/pads; sets the padding
+            and the measuring renderer, not the returned units.
+        pad_px: Pixels of margin added on every side, measured at ``dpi``.
+
+    Returns:
+        The content box in inches (bottom-up origin), or ``None`` when the
+        figure has no drawable content (a plotting stub).
+
+    Raises:
+        PlotterError: If measuring fails.
+    """
+    try:
         canvas: Any = fig.canvas
         if not hasattr(canvas, "get_renderer"):
             from matplotlib.backends.backend_agg import FigureCanvasAgg
 
             canvas = FigureCanvasAgg(fig)
         canvas.draw()
-        renderer = canvas.get_renderer()
-        tight_inches = fig.get_tightbbox(renderer).transformed(fig.dpi_scale_trans)
-        scale = float(dpi) / max(1.0, float(fig.get_dpi()))
-        x0 = float(tight_inches.x0) * scale
-        y0 = float(tight_inches.y0) * scale
-        x1 = float(tight_inches.x1) * scale
-        y1 = float(tight_inches.y1) * scale
+        # The renderer factory builds from ``fig.dpi``, so the dpi is stamped
+        # for the measurement and restored - the figure's own dpi is the
+        # caller's business (their on-screen size), never this function's.
+        #
+        # ``get_tightbbox`` is documented to return the box **in inches** and
+        # does exactly that on matplotlib 3.11; it must NOT be pushed through
+        # ``fig.dpi_scale_trans`` (an ``Affine2D().scale(fig.dpi)``) as the
+        # pixel-space view below does - stamping ``fig.dpi = dpi`` a few lines
+        # above turns that transform into a ``dpi``x inflation, which is how a
+        # 6x2in panel's box became ``Bbox(23, 22.5, 877.5, 277.5)``.
+        screen_dpi = fig.get_dpi()
+        fig.set_dpi(dpi)
+        try:
+            renderer = canvas.get_renderer()
+            tight_inches = fig.get_tightbbox(renderer)
+        finally:
+            fig.set_dpi(screen_dpi)
+        x0, y0 = float(tight_inches.x0), float(tight_inches.y0)
+        x1, y1 = float(tight_inches.x1), float(tight_inches.y1)
         if x1 <= x0 or y1 <= y0:
             return None
-        grow_x = (x1 - x0) * 0.01 + max(0, pad_px)
-        grow_y = (y1 - y0) * 0.01 + max(0, pad_px)
-        return transforms.Bbox([[x0 - grow_x, y0 - grow_y], [x1 + grow_x, y1 + grow_y]])
+        grow = (min(x1 - x0, y1 - y0) * 0.01 + max(0.0, pad_px)) / max(1, int(dpi))
+        return transforms.Bbox([[x0 - grow, y0 - grow], [x1 + grow, y1 + grow]])
     except Exception as e:
         raise PlotterError(f"Measuring the figure's content box failed: {e}") from e
 
@@ -1290,7 +1351,116 @@ def figure_to_image(fig: Figure, dpi: int = RASTER_DPI, *, crop_tight: bool = Fa
         raise PlotterError(f"Rasterizing figure failed: {e}") from e
 
 
-def _png_raster(fig: Figure, *, dpi: int, crop_tight: bool) -> Image.Image:
+def figure_to_image_tight(
+    fig: Figure,
+    dpi: int = RASTER_DPI,
+    *,
+    facecolor: str = "#FFFFFF",
+) -> Image.Image:
+    """Rasterize a figure's drawn content through matplotlib's **export path**.
+
+    This is how the generate pipeline renders a proof panel. It uses the same
+    machinery that already produces the pipeline's correct plate PDFs -
+    :meth:`~matplotlib.backend_bases.FigureBase.print_figure` with an explicit
+    ``bbox_inches`` - which pins the device pixel ratio to 1 and renders into a
+    fresh ``RendererAgg`` sized by that box. It therefore cannot inherit the
+    canvas's display state, unlike :func:`figure_to_image`, whose result is read
+    out of the live canvas's pixel buffer.
+
+    Two measured traps shape this function:
+
+    * **A buffer's byte count cannot identify the raster.** ``w * h * 4`` equals
+      ``h * w * 4``, so a transposed decode is silent - the size comes from the
+      requested box, and matplotlib floors it (``int(bbox.width * dpi)``), so we
+      floor identically instead of rounding.
+    * **A box derived through ``figure.dpi`` is not canvas-proof.** A High-DPI
+      canvas rewrites ``figure.dpi`` from inside ``draw()``; a box built that way
+      shrank a whole CES proof sheet by 1.464x. :func:`tight_figure_box` is in
+      inches and never reads it.
+
+    A canvas that cannot serve the raw export (a vector-only backend) falls back
+    to an in-memory PNG at the same box, which is byte-equivalent on the Agg
+    path.
+
+    Args:
+        fig: The figure to rasterize.
+        dpi: Raster resolution in dots per inch for the exported box.
+        facecolor: Background the content is composited onto; the proof sheet
+            wants white, matching the plate PDFs.
+
+    Returns:
+        The exported content as an RGB image.
+
+    Raises:
+        PlotterError: If the export fails.
+    """
+    try:
+        box = tight_figure_box(fig, dpi)
+        if box is None:
+            # Nothing measurable: export the whole canvas rather than fail a job
+            # over a figure with no drawn content.
+            width_in, height_in = fig.get_size_inches()
+            box = transforms.Bbox([[0.0, 0.0], [max(width_in, 1e-3), max(height_in, 1e-3)]])
+        # print_figure sizes the raster with int(bbox.width * dpi) - floored, not
+        # rounded - and Image.frombytes accepts any w/h whose product matches the
+        # buffer, so the box is the only trustworthy source of the shape.
+        width = max(1, int(box.width * dpi))
+        height = max(1, int(box.height * dpi))
+
+        payload = io.BytesIO()
+        # ``backend="agg"``: matplotlib builds a private ``FigureCanvasAgg``,
+        # pins its device pixel ratio to 1 and stamps ``figure.dpi`` for the
+        # duration of the export (``print_figure`` in backend_bases.py). The
+        # exported SIZE is correct with or without it - measured, with
+        # ``bbox_inches`` the raster is sized from the dpi argument, and a canvas
+        # that leaves ``figure.dpi`` doubled after a draw does not change it
+        # (that was a probe artifact, not production behaviour). It is passed
+        # for what happens on the way there: without it the export draws on the
+        # figure's live canvas, so on a Retina display the content is rasterised
+        # at ``dpi * ratio`` and then resampled down by ``print_figure``'s final
+        # resize, and a window-system canvas can be resized mid-export. Drawing
+        # on our own ratio-1 canvas skips both, and the proof sheet never
+        # touches the display.
+        fig.savefig(
+            payload,
+            format="raw",
+            dpi=dpi,
+            facecolor=facecolor,
+            bbox_inches=box,
+            backend="agg",
+        )
+        payload.seek(0)
+        data = payload.getvalue()
+        if len(data) != width * height * 4:
+            logger.warning(
+                "plotter: raw export returned %d bytes, expected %d for %dx%d at %d dpi; "
+                "using the PNG export instead",
+                len(data),
+                width * height * 4,
+                width,
+                height,
+                dpi,
+            )
+            return _png_raster(fig, dpi=dpi, crop_tight=False, bbox_inches=box).convert("RGB")
+
+        image = Image.frombytes("RGBA", (width, height), data)
+        if facecolor and facecolor != "none":
+            # Composite over the requested background: the raw buffer carries
+            # alpha, and the collage/JPEG stage downstream wants opaque RGB.
+            background = Image.new("RGBA", image.size, facecolor)
+            image = Image.alpha_composite(background, image)
+        return image.convert("RGB")
+    except Exception as e:
+        raise PlotterError(f"Rasterizing figure failed: {e}") from e
+
+
+def _png_raster(
+    fig: Figure,
+    *,
+    dpi: int,
+    crop_tight: bool,
+    bbox_inches: Optional[transforms.BboxBase] = None,
+) -> Image.Image:
     """Rasterize ``fig`` through an in-memory PNG (vector-only canvases).
 
     ``FigureCanvasBase.print_figure`` pins the device pixel ratio to 1 for its
@@ -1300,14 +1470,21 @@ def _png_raster(fig: Figure, *, dpi: int, crop_tight: bool) -> Image.Image:
         fig: The figure to rasterize.
         dpi: Raster resolution in dots per inch.
         crop_tight: Crop to :func:`tight_content_box`.
+        bbox_inches: Export box in inches, passed straight to ``savefig``; when
+            given it replaces ``crop_tight`` (the box is already the content).
 
     Returns:
         The rendered image in RGBA mode.
     """
     buffer = io.BytesIO()
-    fig.savefig(buffer, format="png", dpi=dpi)
+    if bbox_inches is not None:
+        fig.savefig(buffer, format="png", dpi=dpi, bbox_inches=bbox_inches, backend="agg")
+    else:
+        fig.savefig(buffer, format="png", dpi=dpi, backend="agg")
     buffer.seek(0)
     image = Image.open(buffer).convert("RGBA")
+    if bbox_inches is not None:
+        return image
     return _crop_to_content(fig, image, dpi=dpi) if crop_tight else image
 
 
