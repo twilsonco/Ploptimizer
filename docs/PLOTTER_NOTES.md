@@ -190,3 +190,48 @@ emitting PLTs.
 - `tests/test_proof_composite.py::TestPanelResolutionSpace::\
 test_ratio_one_raster_keeps_the_canvas_size` — the no-resample rule for the
   sub-pixel remainder, on the fractional sizes the battery exposed.
+
+## The margin inside a proof plot is configured, in inches
+
+Both proof plotters (`plot_plt_document`, `plot_physical_strokes`) used to pad
+the axis limits by **10% of the content range on EACH side** — 20% per axis, not
+the 5% the code comment claimed. Because the range is the plate size, the waste
+was proportional to the job: the CES job's 24x16in plate proofed with 2.4 x 1.6
+inches of empty band between the labels and the plot edge, and every proof page
+in the job showed the same ink/envelope ratio (24·16 / 28.8·19.2 = **69.4%**) no
+matter what it depicted. That 30.6% dead area is a plot artifact, not the packing
+margin, and it is what `proof_plot_padding` (job level, `job-config.json`
+`defaults`, default **0.0**) replaces.
+
+`_axis_padding(lo, hi, pad_inches)` returns a fixed number of inches per side.
+Two rules keep it honest:
+
+- **It is inches, never a fraction.** A fraction of the range is exactly what
+  made every page 1.2x the ink, and it cannot be read off a proof.
+- **A degenerate extent keeps the `_safe_range` floor.** A zero-width stroke
+  (a vertical line) frames nothing, so `_axis_padding` falls back to
+  `_safe_range(lo, hi) * 0.1` rather than producing a zero-width axis. A
+  zero-span axis is an unusable plot; a wide one is only ugly.
+
+The knob frames the ink; it does not resize the page. The proof figure is a
+fixed 16x9 canvas (`DEFAULT_FIGURE_SIZE`) with `set_aspect("equal",
+adjustable="box")`, so the plot box is fitted to the *aspect* of the data and
+more padding shrinks the ink's share of the box rather than growing the page —
+measured on the CES plate-1 cutter, a 2.4in pad made the page 11.81in wide and
+0.0 made it 12.79in. Judge the knob by the band inside the plot, not by the page
+size. Measured at the shipped default, the emitted per-cutter PDFs now have
+0.08–0.11in page margins (matplotlib's own `savefig.pad_inches`) and 93–96% of
+the page is drawn content; the collage sheet went 6726x2648 (ar 2.5400) at
+pad 2.4 to 6452x2648 (ar 2.4366) at pad 0.0.
+
+## Regression pins (padding)
+
+- `tests/test_plotter.py::TestAxisPadding` — 0.0 frames the ink exactly, a set
+  value adds those inches per side on both axes, the pad does not scale with the
+  content range (the 10%-of-range regression), the physical-stroke preview
+  measures the pad from the half-cutter ink envelope, and degenerate extents keep
+  a positive span.
+- `tests/test_phase3_export.py` — the resolver precedence (spec value, including
+  an explicit `0.0`, then the shop config, then 0.0) and every proof-plot call
+  site receiving the resolved value (a call site that drops the argument shows up
+  as `MISSING`).

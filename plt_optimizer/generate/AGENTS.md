@@ -1436,6 +1436,15 @@ other artifact carries. It is reported on `PerCutterExport.proof_jpeg`, in `repo
   and the panels are written as JPEGs into `<output_dir>/proof_panels/` (`panel_jpeg_dir`) because the
   engine reads its images from disk — that directory is scratch: the `plate*.jpeg` files are deleted on
   the way out (the directory itself only when this call created it).
+- **The margin inside a proof plot is a job-level number of inches.**
+  `export_per_cutter_plts` resolves `proof_plot_padding` once
+  (`_resolve_proof_axis_padding`: spec value, including an explicit `0.0`, then
+  `job-config.json` `defaults.proof_plot_padding`, then 0.0 — shipped at **0.0**) and
+  forwards it to every `plot_plt_document` / `plot_physical_strokes` call as
+  `axis_padding_inches`, so the PDFs and the collage panel frame the same ink. It replaced a
+  hardcoded 10%-of-content-range pad (2.4 x 1.6in of dead band on a 24x16 plate, 30.6% of every
+  page); it is inches per side, so it does not scale with the plate. Not the packing margin
+  (`margin`/`h_margin`/`v_margin`), which is engraved geometry.
 - **No captions, no title band** (`m02021`): the sheet is the tight-cropped previews themselves. Nothing
   is drawn on a panel, so a panel's aspect ratio is exactly its plate's drawn content, which is what the
   layout math below is computed from. `panel_caption()` survives as the panel's *log* label (and the

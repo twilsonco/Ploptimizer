@@ -53,6 +53,14 @@ never raises on matplotlib-free machines. Therefore:
   never touches emitted toolpaths.
 - `_safe_range` keeps degenerate spans from collapsing axes, using
   `math.isclose` per root §1.
+- **Proof-plot margin is configured inches, never a fraction of the range.**
+  `plot_plt_document` / `plot_physical_strokes` take `axis_padding_inches` and
+  route it through `_axis_padding(lo, hi, pad_inches)`; the plotters used to pad
+  by 10% of the content range per side, so a 24in plate lost 2.4in per side and
+  30.6% of every proof page. The value resolves from
+  `JobSpec.proof_plot_padding` -> `job-config.json` `defaults.proof_plot_padding`
+  -> 0.0 (`vectorize._resolve_proof_axis_padding`); a degenerate extent keeps the
+  `_safe_range` floor. Why: [`../../docs/PLOTTER_NOTES.md`](../../docs/PLOTTER_NOTES.md).
 - **Raster paths, two of them, and only one touches the display.**
   `figure_to_image_tight(fig, dpi)` + `tight_figure_box(fig, dpi)` render the
   proof panels through matplotlib's own export (`savefig(format="raw",
