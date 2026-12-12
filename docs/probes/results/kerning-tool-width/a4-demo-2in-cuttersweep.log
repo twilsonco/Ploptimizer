@@ -1,0 +1,5 @@
+# A4 demo spec, 2in text, cutter sweep
+  File "/Users/haiiro/NoSync/PLT-Optimizer/scripts/probes/kern_tool_width.py", line 222
+    y_dilate: grow every envelope's y-extent by the tool radius.
+                                 ^
+SyntaxError: unterminated string literal (detected at line 222)

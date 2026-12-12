@@ -1,0 +1,564 @@
+2026-12-12 14:51:45 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+2026-12-12 14:51:45 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:45 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'Available fault current: 100,000 amps' horizontally compressed to fit margin (5.611in -> 5.465in, scale 0.974).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'Available fault current: 100,000 amps' horizontally compressed to fit margin (5.611in -> 5.465in, scale 0.974).
+2026-12-12 14:51:45 | WARNING  | plt_optimizer.generate.h_compress | Label label_0000: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0000: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:45 | WARNING  | plt_optimizer.generate.h_compress | Label label_0000: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0000: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:45 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+2026-12-12 14:51:45 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:45 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'Available fault current: 100,000 amps' horizontally compressed to fit margin (5.611in -> 5.465in, scale 0.974).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'Available fault current: 100,000 amps' horizontally compressed to fit margin (5.611in -> 5.465in, scale 0.974).
+2026-12-12 14:51:45 | WARNING  | plt_optimizer.generate.h_compress | Label label_0001: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0001: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:45 | WARNING  | plt_optimizer.generate.h_compress | Label label_0001: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0001: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0002: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0002: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0002: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0002: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.h_compress | Label label_0002: text line 3 ('Available fault current: 5,400 amps') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0002: text line 3 ('Available fault current: 5,400 amps') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.h_compress | Label label_0002: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0002: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.h_compress | Label label_0002: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0002: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0003: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0003: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0003: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0003: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.h_compress | Label label_0003: text line 3 ('Available fault current: 5,400 amps') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0003: text line 3 ('Available fault current: 5,400 amps') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.h_compress | Label label_0003: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0003: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.h_compress | Label label_0003: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0003: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0004: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0004: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0004: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0004: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.h_compress | Label label_0004: text line 3 ('Available fault current: 5,400 amps') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0004: text line 3 ('Available fault current: 5,400 amps') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.h_compress | Label label_0004: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0004: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.h_compress | Label label_0004: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0004: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0005: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0005: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0005: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0005: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.h_compress | Label label_0005: text line 3 ('Available fault current: 5,400 amps') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0005: text line 3 ('Available fault current: 5,400 amps') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.h_compress | Label label_0005: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0005: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:46 | WARNING  | plt_optimizer.generate.h_compress | Label label_0005: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0005: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0006: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0006: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0006: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0006: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.h_compress | Label label_0006: text line 3 ('Available fault current: 5,400 amps') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0006: text line 3 ('Available fault current: 5,400 amps') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.h_compress | Label label_0006: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0006: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.h_compress | Label label_0006: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0006: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0007: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0007: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 5.465in, scale 0.914).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0007: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0007: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.h_compress | Label label_0007: text line 3 ('Available fault current: 5,400 amps') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0007: text line 3 ('Available fault current: 5,400 amps') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.h_compress | Label label_0007: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0007: text line 4 ('Installation date: 08/26/2026') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.h_compress | Label label_0007: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+WARNING:plt_optimizer.generate.h_compress:Label label_0007: text line 5 ('For service call: ADK (303) 781-7400') sharing the label's horizontal compression at scale 0.7807 (21.9%).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'Available fault current: 100,000 amps' horizontally compressed to fit margin (5.611in -> 4.380in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'Available fault current: 100,000 amps' horizontally compressed to fit margin (5.611in -> 4.380in, scale 0.781).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0000 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0000 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0000 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0000 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0000 line 3 ('Available fault current: 100,000 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0000 line 3 ('Available fault current: 100,000 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0000 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0000 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0000 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0000 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'Available fault current: 100,000 amps' horizontally compressed to fit margin (5.611in -> 4.380in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'Available fault current: 100,000 amps' horizontally compressed to fit margin (5.611in -> 4.380in, scale 0.781).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+2026-12-12 14:51:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0001 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0001 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0001 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0001 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0001 line 3 ('Available fault current: 100,000 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0001 line 3 ('Available fault current: 100,000 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0001 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0001 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0001 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0001 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0002: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0002: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0002: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0002: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0002: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.296in -> 4.134in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0002: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.296in -> 4.134in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0002: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0002: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0002: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0002: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0002 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0002 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0002 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0002 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0002 line 3 ('Available fault current: 5,400 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0002 line 3 ('Available fault current: 5,400 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0002 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0002 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0002 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0002 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0003: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0003: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0003: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0003: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0003: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.296in -> 4.134in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0003: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.296in -> 4.134in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0003: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0003: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0003: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0003: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0003 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0003 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0003 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0003 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0003 line 3 ('Available fault current: 5,400 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0003 line 3 ('Available fault current: 5,400 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0003 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0003 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0003 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0003 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0004: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0004: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0004: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0004: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0004: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.296in -> 4.134in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0004: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.296in -> 4.134in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0004: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0004: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0004: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0004: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0004 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0004 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0004 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0004 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0004 line 3 ('Available fault current: 5,400 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0004 line 3 ('Available fault current: 5,400 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0004 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0004 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:48 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0004 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0004 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0005: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0005: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0005: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0005: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0005: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.296in -> 4.134in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0005: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.296in -> 4.134in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0005: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0005: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0005: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0005: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0005 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0005 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0005 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0005 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0005 line 3 ('Available fault current: 5,400 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0005 line 3 ('Available fault current: 5,400 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0005 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0005 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0005 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0005 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0006: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0006: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0006: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0006: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0006: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.296in -> 4.134in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0006: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.296in -> 4.134in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0006: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0006: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0006: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0006: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0006 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0006 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0006 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0006 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0006 line 3 ('Available fault current: 5,400 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0006 line 3 ('Available fault current: 5,400 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0006 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0006 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0006 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0006 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0007: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0007: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.979in -> 4.667in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0007: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0007: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (7.000in -> 5.465in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0007: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.296in -> 4.134in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0007: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.296in -> 4.134in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0007: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0007: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.470in -> 3.490in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0007: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0007: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.398in -> 4.214in, scale 0.781).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0007 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0007 line 1 ('ARC Flash Hazard — Refer to NFPA 70E'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0007 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0007 line 2 ('Failure to comply can result in death or injury'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0007 line 3 ('Available fault current: 5,400 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0007 line 3 ('Available fault current: 5,400 amps'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0007 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0007 line 4 ('Installation date: 08/26/2026'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:49 | WARNING  | plt_optimizer.generate.cutter_downsize | Label label_0007 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+WARNING:plt_optimizer.generate.cutter_downsize:Label label_0007 line 5 ('For service call: ADK (303) 781-7400'): compressed to 78.1% width, downsizing the automatic cutter from 0.020in to 0.015in (toolpath height 0.190in).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'Available fault current: 100,000 amps' horizontally compressed to fit margin (5.551in -> 4.333in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'Available fault current: 100,000 amps' horizontally compressed to fit margin (5.551in -> 4.333in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0000: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0000: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'Available fault current: 100,000 amps' horizontally compressed to fit margin (5.551in -> 4.333in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'Available fault current: 100,000 amps' horizontally compressed to fit margin (5.551in -> 4.333in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0001: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0001: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0002: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0002: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0002: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0002: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0002: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.242in -> 4.092in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0002: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.242in -> 4.092in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0002: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0002: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+2026-12-12 14:51:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0002: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0002: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0003: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0003: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0003: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0003: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0003: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.242in -> 4.092in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0003: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.242in -> 4.092in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0003: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0003: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0003: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0003: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0004: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0004: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0004: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0004: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0004: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.242in -> 4.092in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0004: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.242in -> 4.092in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0004: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0004: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0004: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0004: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0005: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0005: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0005: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0005: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0005: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.242in -> 4.092in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0005: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.242in -> 4.092in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0005: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0005: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+2026-12-12 14:51:51 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0005: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0005: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+2026-12-12 14:51:52 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0006: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0006: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+2026-12-12 14:51:52 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0006: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0006: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+2026-12-12 14:51:52 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0006: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.242in -> 4.092in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0006: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.242in -> 4.092in, scale 0.781).
+2026-12-12 14:51:52 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0006: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0006: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+2026-12-12 14:51:52 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0006: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0006: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+2026-12-12 14:51:52 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0007: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0007: text line 'ARC Flash Hazard — Refer to NFPA 70E' horizontally compressed to fit margin (5.976in -> 4.665in, scale 0.781).
+2026-12-12 14:51:52 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0007: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0007: text line 'Failure to comply can result in death or injury' horizontally compressed to fit margin (6.957in -> 5.431in, scale 0.781).
+2026-12-12 14:51:52 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0007: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.242in -> 4.092in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0007: text line 'Available fault current: 5,400 amps' horizontally compressed to fit margin (5.242in -> 4.092in, scale 0.781).
+2026-12-12 14:51:52 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0007: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0007: text line 'Installation date: 08/26/2026' horizontally compressed to fit margin (4.411in -> 3.444in, scale 0.781).
+2026-12-12 14:51:52 | WARNING  | plt_optimizer.generate.label_renderer | Label label_0007: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+WARNING:plt_optimizer.generate.label_renderer:Label label_0007: text line 'For service call: ADK (303) 781-7400' horizontally compressed to fit margin (5.353in -> 4.179in, scale 0.781).
+Generated 'ADK 111577 UPS2': 3 PLT file(s), 0 PDF(s) in .probe/out (report: .probe/out/generation_report/report.json)
+
+captured 13760 kerned pairs
+  pair     font      h    r/h    clg |            base |            rect |           rectb
+    !!     Dino  0.425  0.088  0.075 |  +0.0865 0.4213 |  +0.0790 0.4138 |  +0.0865 0.4213
+    (3     Dino  0.185  0.095  0.035 |  +0.0442 0.1780 |  +0.0414 0.1751 |  +0.0447 0.1786
+    ,0     Dino  0.185  0.095  0.035 |  +0.0571 0.0921 |  +0.0490 0.0840 |  +0.0525 0.0875
+    ,4     Dino  0.185  0.095  0.035 |  +0.0419 0.1800 |  +0.0387 0.1765 |  +0.0419 0.1800
+    -7     Dino  0.185  0.095  0.035 |  +0.0522 0.1038 |  +0.0492 0.1007 |  +0.0527 0.1042
+    /2     Dino  0.185  0.095  0.035 |  +0.0417 0.1819 |  +0.0385 0.1784 |  +0.0417 0.1819
+    0,     Dino  0.185  0.095  0.035 |  +0.0419 0.1800 |  +0.0387 0.1765 |  +0.0419 0.1800
+    00     Dino  0.185  0.095  0.035 |  +0.0376 0.2179 |  +0.0345 0.2144 |  +0.0376 0.2179
+    02     Dino  0.185  0.095  0.035 |  +0.0418 0.1810 |  +0.0386 0.1775 |  +0.0418 0.1810
+    03     Dino  0.185  0.095  0.035 |  +0.0443 0.1780 |  +0.0416 0.1751 |  +0.0449 0.1786
+    08     Dino  0.185  0.095  0.035 |  +0.0419 0.1817 |  +0.0387 0.1782 |  +0.0419 0.1817
+    0E     Dino  0.185  0.095  0.035 |  +0.0497 0.1339 |  +0.0494 0.1335 |  +0.0523 0.1370
+    1-     Dino  0.185  0.095  0.035 |  +0.0522 0.1038 |  +0.0492 0.1007 |  +0.0527 0.1042
+    10     Dino  0.185  0.095  0.035 |  +0.0417 0.1902 |  +0.0435 0.1939 |  +0.0462 0.1974
+    20     Dino  0.185  0.095  0.035 |  +0.0417 0.1819 |  +0.0385 0.1784 |  +0.0417 0.1819
+    26     Dino  0.185  0.095  0.035 |  +0.0418 0.1810 |  +0.0386 0.1775 |  +0.0418 0.1810
+    3)     Dino  0.185  0.095  0.035 |  +0.0443 0.1780 |  +0.0416 0.1751 |  +0.0449 0.1786
+    30     Dino  0.185  0.095  0.035 |  +0.0442 0.1780 |  +0.0414 0.1751 |  +0.0447 0.1786
+    40     Dino  0.185  0.095  0.035 |  +0.0419 0.1800 |  +0.0387 0.1765 |  +0.0419 0.1800
+    5,     Dino  0.185  0.095  0.035 |  +0.0417 0.1902 |  +0.0435 0.1939 |  +0.0462 0.1974
+    6/     Dino  0.185  0.095  0.035 |  +0.0525 0.0875 |  +0.0490 0.0840 |  +0.0525 0.0875
+    70     Dino  0.185  0.095  0.035 |  +0.0397 0.1996 |  +0.0366 0.1961 |  +0.0397 0.1996
+    74     Dino  0.185  0.095  0.035 |  +0.0506 0.1042 |  +0.0471 0.1007 |  +0.0506 0.1042
+    78     Dino  0.185  0.095  0.035 |  +0.0420 0.1995 |  +0.0388 0.1961 |  +0.0421 0.1996
+    8/     Dino  0.185  0.095  0.035 |  +0.0472 0.1340 |  +0.0438 0.1305 |  +0.0472 0.1340
+    81     Dino  0.185  0.095  0.035 |  +0.0420 0.1995 |  +0.0388 0.1961 |  +0.0421 0.1996
+    ??     Dino  0.425  0.088  0.075 |  +0.0356 0.4426 |  +0.0326 0.4351 |  +0.0356 0.4426
+    AD     Dino  0.185  0.095  0.035 |  +0.0536 0.0875 |  +0.0501 0.0840 |  +0.0536 0.0875
+    AR     Dino  0.425  0.088  0.075 |  +0.0376 0.2179 |  +0.0345 0.2144 |  +0.0376 0.2179
+    Av     Dino  0.185  0.095  0.035 |  +0.0463 0.1822 |  +0.0473 0.1847 |  +0.0500 0.1882
+    DK     Dino  0.185  0.095  0.035 |  +0.0536 0.0875 |  +0.0501 0.0840 |  +0.0536 0.0875
+    FP     Dino  0.185  0.095  0.035 |  +0.0439 0.1704 |  +0.0463 0.1736 |  +0.0491 0.1771
+    Fa     Dino  0.185  0.095  0.035 |  +0.0434 0.1788 |  +0.0469 0.1845 |  +0.0445 0.1800
+    Fl     Dino  0.185  0.095  0.035 |  +0.0419 0.1886 |  +0.0391 0.1856 |  +0.0423 0.1891
+    Fo     Dino  0.185  0.095  0.035 |  +0.0433 0.1795 |  +0.0473 0.1856 |  +0.0438 0.1800
+    Ha     Dino  0.185  0.095  0.035 |  +0.0512 0.0936 |  +0.0534 0.0977 |  +0.0562 0.1012
+    IN     Dino  0.425  0.088  0.075 |  +0.0792 0.4871 |  +0.0717 0.4796 |  +0.0792 0.4871
+    In     Dino  0.185  0.095  0.035 |  +0.0525 0.0875 |  +0.0490 0.0840 |  +0.0525 0.0875
+    NF     Dino  0.185  0.095  0.035 |  +0.0439 0.1704 |  +0.0463 0.1736 |  +0.0491 0.1771
+    NG     Dino  0.425  0.088  0.075 |  +0.0792 0.4871 |  +0.0717 0.4796 |  +0.0792 0.4871
+    NI     Dino  0.425  0.088  0.075 |  +0.0873 0.5167 |  +0.1757 0.6052 |  +0.1662 0.5956
+    PA     Dino  0.185  0.095  0.035 |  +0.0397 0.1996 |  +0.0366 0.1961 |  +0.0397 0.1996
+    RC     Dino  0.185  0.095  0.035 |  +0.0376 0.2179 |  +0.0345 0.2144 |  +0.0376 0.2179
+    RN     Dino  0.425  0.088  0.075 |  +0.0873 0.5167 |  +0.1757 0.6052 |  +0.1662 0.5956
+    Re     Dino  0.185  0.095  0.035 |  +0.0428 0.1725 |  +0.0396 0.1690 |  +0.0428 0.1725
+    WA     Dino  0.425  0.088  0.075 |  +0.1125 0.1875 |  +0.1050 0.1800 |  +0.1125 0.1875
+    ab     Dino  0.185  0.095  0.035 |  +0.0397 0.1996 |  +0.0366 0.1961 |  +0.0397 0.1996
+    ai     Dino  0.185  0.095  0.035 |  +0.0434 0.1788 |  +0.0469 0.1845 |  +0.0445 0.1800
+    al     Dino  0.185  0.095  0.035 |  +0.0458 0.1704 |  +0.0428 0.1672 |  +0.0461 0.1707
+    am     Dino  0.185  0.095  0.035 |  +0.0440 0.1785 |  +0.0408 0.1751 |  +0.0441 0.1786
+    an     Dino  0.185  0.095  0.035 |  +0.0499 0.1270 |  +0.0510 0.1286 |  +0.0538 0.1321
+    ar     Dino  0.185  0.095  0.035 |  +0.0421 0.1955 |  +0.0411 0.1944 |  +0.0444 0.1979
+    as     Dino  0.185  0.095  0.035 |  +0.0398 0.1986 |  +0.0367 0.1951 |  +0.0398 0.1986
+    at     Dino  0.185  0.095  0.035 |  +0.0492 0.1252 |  +0.0510 0.1285 |  +0.0538 0.1320
+    au     Dino  0.185  0.095  0.035 |  +0.0512 0.0936 |  +0.0534 0.0977 |  +0.0562 0.1012
+    az     Dino  0.185  0.095  0.035 |  +0.0512 0.0936 |  +0.0534 0.0977 |  +0.0562 0.1012
+    bl     Dino  0.185  0.095  0.035 |  +0.0525 0.0875 |  +0.0490 0.0840 |  +0.0525 0.0875
+    ca     Dino  0.185  0.095  0.035 |  +0.0478 0.1375 |  +0.0444 0.1340 |  +0.0478 0.1375
+    ce     Dino  0.185  0.095  0.035 |  +0.0417 0.1827 |  +0.0384 0.1792 |  +0.0417 0.1827
+    co     Dino  0.185  0.095  0.035 |  +0.0515 0.0948 |  +0.0535 0.0978 |  +0.0563 0.1013
+    cu     Dino  0.185  0.095  0.035 |  +0.0419 0.1802 |  +0.0387 0.1767 |  +0.0419 0.1802
+    da     Dino  0.185  0.095  0.035 |  +0.0522 0.1038 |  +0.0492 0.1007 |  +0.0527 0.1042
+    de     Dino  0.185  0.095  0.035 |  +0.0419 0.1800 |  +0.0387 0.1765 |  +0.0419 0.1800
+    e:     Dino  0.185  0.095  0.035 |  +0.0419 0.1817 |  +0.0387 0.1782 |  +0.0419 0.1817
+    ea     Dino  0.185  0.095  0.035 |  +0.0419 0.1800 |  +0.0387 0.1765 |  +0.0419 0.1800
+    ef     Dino  0.185  0.095  0.035 |  +0.0426 0.1985 |  +0.0393 0.1950 |  +0.0426 0.1985
+    en     Dino  0.185  0.095  0.035 |  +0.0494 0.1250 |  +0.0512 0.1274 |  +0.0540 0.1309
+    er     Dino  0.185  0.095  0.035 |  +0.0397 0.1996 |  +0.0366 0.1961 |  +0.0397 0.1996
+    es     Dino  0.185  0.095  0.035 |  +0.0440 0.1785 |  +0.0407 0.1751 |  +0.0441 0.1786
+    fa     Dino  0.185  0.095  0.035 |  +0.0512 0.0936 |  +0.0534 0.0977 |  +0.0562 0.1012
+    fe     Dino  0.185  0.095  0.035 |  +0.0426 0.1985 |  +0.0393 0.1950 |  +0.0426 0.1985
+    ic     Dino  0.185  0.095  0.035 |  +0.0417 0.1827 |  +0.0384 0.1792 |  +0.0417 0.1827
+    il     Dino  0.185  0.095  0.035 |  +0.0397 0.1996 |  +0.0366 0.1961 |  +0.0397 0.1996
+    in     Dino  0.185  0.095  0.035 |  +0.0356 0.2355 |  +0.0326 0.2320 |  +0.0356 0.2355
+    io     Dino  0.185  0.095  0.035 |  +0.0420 0.1995 |  +0.0388 0.1961 |  +0.0421 0.1996
+    ju     Dino  0.185  0.095  0.035 |  +0.0397 0.1996 |  +0.0366 0.1961 |  +0.0397 0.1996
+    l:     Dino  0.185  0.095  0.035 |  +0.0419 0.1800 |  +0.0387 0.1765 |  +0.0419 0.1800
+    la     Dino  0.185  0.095  0.035 |  +0.0397 0.1996 |  +0.0366 0.1961 |  +0.0397 0.1996
+    le     Dino  0.185  0.095  0.035 |  +0.0525 0.0875 |  +0.0490 0.0840 |  +0.0525 0.0875
+    ll     Dino  0.185  0.095  0.035 |  +0.0419 0.1800 |  +0.0387 0.1765 |  +0.0419 0.1800
+    lt     Dino  0.185  0.095  0.035 |  +0.0356 0.2355 |  +0.0326 0.2320 |  +0.0356 0.2355
+    lu     Dino  0.185  0.095  0.035 |  +0.0397 0.1996 |  +0.0366 0.1961 |  +0.0397 0.1996
+    ly     Dino  0.185  0.095  0.035 |  +0.0495 0.1338 |  +0.0488 0.1334 |  +0.0517 0.1369
+    mp     Dino  0.185  0.095  0.035 |  +0.0419 0.1800 |  +0.0387 0.1765 |  +0.0419 0.1800
+    nj     Dino  0.185  0.095  0.035 |  +0.0397 0.1996 |  +0.0366 0.1961 |  +0.0397 0.1996
+    ns     Dino  0.185  0.095  0.035 |  +0.0525 0.0875 |  +0.0490 0.0840 |  +0.0525 0.0875
+    nt     Dino  0.185  0.095  0.035 |  +0.0494 0.1250 |  +0.0512 0.1274 |  +0.0540 0.1309
+    om     Dino  0.185  0.095  0.035 |  +0.0419 0.1800 |  +0.0387 0.1765 |  +0.0419 0.1800
+    on     Dino  0.185  0.095  0.035 |  +0.0522 0.1038 |  +0.0492 0.1007 |  +0.0527 0.1042
+    or     Dino  0.185  0.095  0.035 |  +0.0433 0.1795 |  +0.0416 0.1856 |  +0.0438 0.1800
+    pl     Dino  0.185  0.095  0.035 |  +0.0495 0.1338 |  +0.0488 0.1334 |  +0.0517 0.1369
+    ps     Dino  0.185  0.095  0.035 |  +0.0419 0.1800 |  +0.0387 0.1765 |  +0.0419 0.1800
+    rd     Dino  0.185  0.095  0.035 |  +0.0428 0.1725 |  +0.0396 0.1690 |  +0.0428 0.1725
+    re     Dino  0.185  0.095  0.035 |  +0.0440 0.1785 |  +0.0407 0.1751 |  +0.0441 0.1786
+    rr     Dino  0.185  0.095  0.035 |  +0.0513 0.0942 |  +0.0534 0.0980 |  +0.0561 0.1015
+    rv     Dino  0.185  0.095  0.035 |  +0.0449 0.1722 |  +0.0418 0.1690 |  +0.0451 0.1725
+    ry     Dino  0.185  0.095  0.035 |  +0.0495 0.1338 |  +0.0488 0.1334 |  +0.0517 0.1369
+    se     Dino  0.185  0.095  0.035 |  +0.0417 0.1819 |  +0.0385 0.1784 |  +0.0417 0.1819
+    sh     Dino  0.185  0.095  0.035 |  +0.0398 0.1986 |  +0.0367 0.1951 |  +0.0398 0.1986
+    st     Dino  0.185  0.095  0.035 |  +0.0438 0.1799 |  +0.0406 0.1765 |  +0.0439 0.1800
+    su     Dino  0.185  0.095  0.035 |  +0.0417 0.1819 |  +0.0385 0.1784 |  +0.0417 0.1819
+    t:     Dino  0.185  0.095  0.035 |  +0.0417 0.1902 |  +0.0435 0.1939 |  +0.0462 0.1974
+    ta     Dino  0.185  0.095  0.035 |  +0.0438 0.1799 |  +0.0406 0.1765 |  +0.0439 0.1800
+    te     Dino  0.185  0.095  0.035 |  +0.0512 0.0936 |  +0.0534 0.0977 |  +0.0562 0.1012
+    th     Dino  0.185  0.095  0.035 |  +0.0602 0.0921 |  +0.0540 0.0840 |  +0.0566 0.0875
+    ti     Dino  0.185  0.095  0.035 |  +0.0420 0.1995 |  +0.0388 0.1961 |  +0.0421 0.1996
+    to     Dino  0.185  0.095  0.035 |  +0.0397 0.1996 |  +0.0366 0.1961 |  +0.0397 0.1996
+    ul     Dino  0.185  0.095  0.035 |  +0.0397 0.1995 |  +0.0366 0.1960 |  +0.0397 0.1995
+    ur     Dino  0.185  0.095  0.035 |  +0.0419 0.1802 |  +0.0387 0.1767 |  +0.0419 0.1802
+    va     Dino  0.185  0.095  0.035 |  +0.0463 0.1822 |  +0.0473 0.1847 |  +0.0500 0.1882
+    vi     Dino  0.185  0.095  0.035 |  +0.0449 0.1722 |  +0.0418 0.1690 |  +0.0451 0.1725
+    za     Dino  0.185  0.095  0.035 |  +0.0421 0.1955 |  +0.0411 0.1944 |  +0.0444 0.1979
+
+Worst ink gap per pair across fonts (negative = strokes overlap):
+  pair         base         rect        rectb   d_adv(dil vs base)
+    !!      +0.0865      +0.0790      +0.0865   +0.0000..+0.0000
+    (3      +0.0442      +0.0414      +0.0447   +0.0006..+0.0006
+    ,0      +0.0571      +0.0490      +0.0525   -0.0046..-0.0046
+    ,4      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    -7      +0.0522      +0.0492      +0.0527   +0.0005..+0.0005
+    /2      +0.0417      +0.0385      +0.0417   +0.0000..+0.0000
+    0,      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    00      +0.0376      +0.0345      +0.0376   +0.0000..+0.0000
+    02      +0.0418      +0.0386      +0.0418   +0.0000..+0.0000
+    03      +0.0443      +0.0416      +0.0449   +0.0006..+0.0006
+    08      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    0E      +0.0497      +0.0494      +0.0523   +0.0031..+0.0031
+    1-      +0.0522      +0.0492      +0.0527   +0.0005..+0.0005
+    10      +0.0417      +0.0435      +0.0462   +0.0072..+0.0072
+    20      +0.0417      +0.0385      +0.0417   +0.0000..+0.0000
+    26      +0.0418      +0.0386      +0.0418   +0.0000..+0.0000
+    3)      +0.0443      +0.0416      +0.0449   +0.0006..+0.0006
+    30      +0.0442      +0.0414      +0.0447   +0.0006..+0.0006
+    40      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    5,      +0.0417      +0.0435      +0.0462   +0.0072..+0.0072
+    6/      +0.0525      +0.0490      +0.0525   +0.0000..+0.0000
+    70      +0.0397      +0.0366      +0.0397   +0.0000..+0.0000
+    74      +0.0506      +0.0471      +0.0506   +0.0000..+0.0000
+    78      +0.0420      +0.0388      +0.0421   +0.0002..+0.0002
+    8/      +0.0472      +0.0438      +0.0472   +0.0000..+0.0000
+    81      +0.0420      +0.0388      +0.0421   +0.0002..+0.0002
+    ??      +0.0356      +0.0326      +0.0356   +0.0000..+0.0000
+    AD      +0.0536      +0.0501      +0.0536   +0.0000..+0.0000
+    AR      +0.0376      +0.0345      +0.0376   +0.0000..+0.0000
+    Av      +0.0463      +0.0473      +0.0500   +0.0060..+0.0060
+    DK      +0.0536      +0.0501      +0.0536   +0.0000..+0.0000
+    FP      +0.0439      +0.0463      +0.0491   +0.0068..+0.0068
+    Fa      +0.0434      +0.0469      +0.0445   +0.0013..+0.0013
+    Fl      +0.0419      +0.0391      +0.0423   +0.0005..+0.0005
+    Fo      +0.0433      +0.0473      +0.0438   +0.0005..+0.0005
+    Ha      +0.0512      +0.0534      +0.0562   +0.0076..+0.0076
+    IN      +0.0792      +0.0717      +0.0792   +0.0000..+0.0000
+    In      +0.0525      +0.0490      +0.0525   +0.0000..+0.0000
+    NF      +0.0439      +0.0463      +0.0491   +0.0068..+0.0068
+    NG      +0.0792      +0.0717      +0.0792   +0.0000..+0.0000
+    NI      +0.0873      +0.1757      +0.1662   +0.0789..+0.0789
+    PA      +0.0397      +0.0366      +0.0397   +0.0000..+0.0000
+    RC      +0.0376      +0.0345      +0.0376   +0.0000..+0.0000
+    RN      +0.0873      +0.1757      +0.1662   +0.0789..+0.0789
+    Re      +0.0428      +0.0396      +0.0428   +0.0000..+0.0000
+    WA      +0.1125      +0.1050      +0.1125   +0.0000..+0.0000
+    ab      +0.0397      +0.0366      +0.0397   -0.0000..-0.0000
+    ai      +0.0434      +0.0469      +0.0445   +0.0013..+0.0013
+    al      +0.0458      +0.0428      +0.0461   +0.0004..+0.0004
+    am      +0.0440      +0.0408      +0.0441   +0.0001..+0.0001
+    an      +0.0499      +0.0510      +0.0538   +0.0051..+0.0051
+    ar      +0.0421      +0.0411      +0.0444   +0.0024..+0.0024
+    as      +0.0398      +0.0367      +0.0398   +0.0000..+0.0000
+    at      +0.0492      +0.0510      +0.0538   +0.0068..+0.0068
+    au      +0.0512      +0.0534      +0.0562   +0.0076..+0.0076
+    az      +0.0512      +0.0534      +0.0562   +0.0076..+0.0076
+    bl      +0.0525      +0.0490      +0.0525   +0.0000..+0.0000
+    ca      +0.0478      +0.0444      +0.0478   +0.0000..+0.0000
+    ce      +0.0417      +0.0384      +0.0417   +0.0000..+0.0000
+    co      +0.0515      +0.0535      +0.0563   +0.0064..+0.0064
+    cu      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    da      +0.0522      +0.0492      +0.0527   +0.0005..+0.0005
+    de      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    e:      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    ea      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    ef      +0.0426      +0.0393      +0.0426   +0.0000..+0.0000
+    en      +0.0494      +0.0512      +0.0540   +0.0060..+0.0060
+    er      +0.0397      +0.0366      +0.0397   -0.0000..-0.0000
+    es      +0.0440      +0.0407      +0.0441   +0.0001..+0.0001
+    fa      +0.0512      +0.0534      +0.0562   +0.0076..+0.0076
+    fe      +0.0426      +0.0393      +0.0426   +0.0000..+0.0000
+    ic      +0.0417      +0.0384      +0.0417   +0.0000..+0.0000
+    il      +0.0397      +0.0366      +0.0397   -0.0000..-0.0000
+    in      +0.0356      +0.0326      +0.0356   +0.0000..+0.0000
+    io      +0.0420      +0.0388      +0.0421   +0.0002..+0.0002
+    ju      +0.0397      +0.0366      +0.0397   -0.0000..-0.0000
+    l:      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    la      +0.0397      +0.0366      +0.0397   -0.0000..-0.0000
+    le      +0.0525      +0.0490      +0.0525   +0.0000..+0.0000
+    ll      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    lt      +0.0356      +0.0326      +0.0356   +0.0000..+0.0000
+    lu      +0.0397      +0.0366      +0.0397   -0.0000..-0.0000
+    ly      +0.0495      +0.0488      +0.0517   +0.0032..+0.0032
+    mp      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    nj      +0.0397      +0.0366      +0.0397   -0.0000..-0.0000
+    ns      +0.0525      +0.0490      +0.0525   +0.0000..+0.0000
+    nt      +0.0494      +0.0512      +0.0540   +0.0060..+0.0060
+    om      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    on      +0.0522      +0.0492      +0.0527   +0.0005..+0.0005
+    or      +0.0433      +0.0416      +0.0438   +0.0005..+0.0005
+    pl      +0.0495      +0.0488      +0.0517   +0.0032..+0.0032
+    ps      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    rd      +0.0428      +0.0396      +0.0428   +0.0000..+0.0000
+    re      +0.0440      +0.0407      +0.0441   +0.0001..+0.0001
+    rr      +0.0513      +0.0534      +0.0561   +0.0073..+0.0073
+    rv      +0.0449      +0.0418      +0.0451   +0.0003..+0.0003
+    ry      +0.0495      +0.0488      +0.0517   +0.0032..+0.0032
+    se      +0.0417      +0.0385      +0.0417   +0.0000..+0.0000
+    sh      +0.0398      +0.0367      +0.0398   +0.0000..+0.0000
+    st      +0.0438      +0.0406      +0.0439   +0.0001..+0.0001
+    su      +0.0417      +0.0385      +0.0417   +0.0000..+0.0000
+    t:      +0.0417      +0.0435      +0.0462   +0.0072..+0.0072
+    ta      +0.0438      +0.0406      +0.0439   +0.0001..+0.0001
+    te      +0.0512      +0.0534      +0.0562   +0.0076..+0.0076
+    th      +0.0602      +0.0540      +0.0566   -0.0046..-0.0046
+    ti      +0.0420      +0.0388      +0.0421   +0.0002..+0.0002
+    to      +0.0397      +0.0366      +0.0397   -0.0000..-0.0000
+    ul      +0.0397      +0.0366      +0.0397   +0.0000..+0.0000
+    ur      +0.0419      +0.0387      +0.0419   +0.0000..+0.0000
+    va      +0.0463      +0.0473      +0.0500   +0.0060..+0.0060
+    vi      +0.0449      +0.0418      +0.0451   +0.0003..+0.0003
+    za      +0.0421      +0.0411      +0.0444   +0.0024..+0.0024
+
+thresholds: ink gap < 0.007 in = overlap; < 0.040 = too tight
+
+advance cost, rectb vs base (all 112 captured pairs, em units):
+  mean +0.0027 em (+1.3% of cap)  median +0.0000  min -0.0046  max +0.0789
+  pairs widened: 51  unchanged: 59  tightened: 2
+  |delta| > 0.005 em:   20 / 112
+  |delta| > 0.020 em:    2 / 112
+  |delta| > 0.050 em:    2 / 112
+  |delta| > 0.100 em:    0 / 112
+       base:   0 overlap,  19 too tight, of 112
+       rect:   0 overlap,  50 too tight, of 112
+      rectb:   0 overlap,  19 too tight, of 112

@@ -1,0 +1,401 @@
+2026-12-12 15:10:44 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always charge 2ndary CO2 system through a filter drier. Do not trap liquid by closing charging station and isolation valves while servicing. Always vacuum charging line after charging is complete. Charge secondary CO2 system with 99.9% pure or higher food and beverage grade CO2.' horizontally compressed to fit margin (188.663in -> 21.860in, scale 0.116).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always charge 2ndary CO2 system through a filter drier. Do not trap liquid by closing charging station and isolation valves while servicing. Always vacuum charging line after charging is complete. Charge secondary CO2 system with 99.9% pure or higher food and beverage grade CO2.' horizontally compressed to fit margin (188.663in -> 21.860in, scale 0.116).
+2026-12-12 15:10:45 | WARNING  | plt_optimizer.generate.text_geometry | 4 text arcs were flattened to polylines during horizontal compression of label a 'Always charge 2ndary CO2 system through a filter drier. Do not trap liquid by closing charging station and isolation valves while servicing. Always vacuum charging line after charging is complete. Charge secondary CO2 system with 99.9% pure or higher food and beverage grade CO2.' (chord error <= 0.0002in); the ellipse refit declined them.
+WARNING:plt_optimizer.generate.text_geometry:4 text arcs were flattened to polylines during horizontal compression of label a 'Always charge 2ndary CO2 system through a filter drier. Do not trap liquid by closing charging station and isolation valves while servicing. Always vacuum charging line after charging is complete. Charge secondary CO2 system with 99.9% pure or higher food and beverage grade CO2.' (chord error <= 0.0002in); the ellipse refit declined them.
+2026-12-12 15:10:45 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always charge 2ndary CO2 system through a filter drier. Do not trap liquid by closing charging station and isolation valves while servicing.' horizontally compressed to fit margin (92.393in -> 21.860in, scale 0.237).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always charge 2ndary CO2 system through a filter drier. Do not trap liquid by closing charging station and isolation valves while servicing.' horizontally compressed to fit margin (92.393in -> 21.860in, scale 0.237).
+2026-12-12 15:10:45 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always vacuum charging line after charging is complete. Charge secondary CO2 system with 99.9% pure or higher food and beverage grade CO2.' horizontally compressed to fit margin (95.458in -> 21.860in, scale 0.229).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always vacuum charging line after charging is complete. Charge secondary CO2 system with 99.9% pure or higher food and beverage grade CO2.' horizontally compressed to fit margin (95.458in -> 21.860in, scale 0.229).
+2026-12-12 15:10:46 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always charge 2ndary CO2 system through a filter drier. Do not trap liquid by closing charging' horizontally compressed to fit margin (63.503in -> 21.860in, scale 0.344).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always charge 2ndary CO2 system through a filter drier. Do not trap liquid by closing charging' horizontally compressed to fit margin (63.503in -> 21.860in, scale 0.344).
+2026-12-12 15:10:46 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'station and isolation valves while servicing. Always vacuum charging line after charging is' horizontally compressed to fit margin (59.636in -> 21.860in, scale 0.367).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'station and isolation valves while servicing. Always vacuum charging line after charging is' horizontally compressed to fit margin (59.636in -> 21.860in, scale 0.367).
+2026-12-12 15:10:46 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'complete. Charge secondary CO2 system with 99.9% pure or higher food and beverage grade CO2.' horizontally compressed to fit margin (64.382in -> 21.860in, scale 0.340).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'complete. Charge secondary CO2 system with 99.9% pure or higher food and beverage grade CO2.' horizontally compressed to fit margin (64.382in -> 21.860in, scale 0.340).
+2026-12-12 15:10:46 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always charge 2ndary CO2 system through a filter drier. Do not trap' horizontally compressed to fit margin (45.727in -> 21.860in, scale 0.478).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always charge 2ndary CO2 system through a filter drier. Do not trap' horizontally compressed to fit margin (45.727in -> 21.860in, scale 0.478).
+2026-12-12 15:10:46 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'liquid by closing charging station and isolation valves while servicing.' horizontally compressed to fit margin (45.944in -> 21.860in, scale 0.476).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'liquid by closing charging station and isolation valves while servicing.' horizontally compressed to fit margin (45.944in -> 21.860in, scale 0.476).
+2026-12-12 15:10:46 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always vacuum charging line after charging is complete. Charge secondary' horizontally compressed to fit margin (49.245in -> 21.860in, scale 0.444).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always vacuum charging line after charging is complete. Charge secondary' horizontally compressed to fit margin (49.245in -> 21.860in, scale 0.444).
+2026-12-12 15:10:47 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'CO2 system with 99.9% pure or higher food and beverage grade CO2.' horizontally compressed to fit margin (45.400in -> 21.860in, scale 0.481).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'CO2 system with 99.9% pure or higher food and beverage grade CO2.' horizontally compressed to fit margin (45.400in -> 21.860in, scale 0.481).
+2026-12-12 15:10:47 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always charge 2ndary CO2 system through a filter drier.' horizontally compressed to fit margin (37.158in -> 21.860in, scale 0.588).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always charge 2ndary CO2 system through a filter drier.' horizontally compressed to fit margin (37.158in -> 21.860in, scale 0.588).
+2026-12-12 15:10:47 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Do not trap liquid by closing charging station and isolation' horizontally compressed to fit margin (39.108in -> 21.860in, scale 0.559).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Do not trap liquid by closing charging station and isolation' horizontally compressed to fit margin (39.108in -> 21.860in, scale 0.559).
+2026-12-12 15:10:47 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'valves while servicing. Always vacuum charging line after' horizontally compressed to fit margin (36.906in -> 21.860in, scale 0.592).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'valves while servicing. Always vacuum charging line after' horizontally compressed to fit margin (36.906in -> 21.860in, scale 0.592).
+2026-12-12 15:10:47 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'charging is complete. Charge secondary CO2 system' horizontally compressed to fit margin (34.772in -> 21.860in, scale 0.629).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'charging is complete. Charge secondary CO2 system' horizontally compressed to fit margin (34.772in -> 21.860in, scale 0.629).
+2026-12-12 15:10:47 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'with 99.9% pure or higher food and beverage grade CO2.' horizontally compressed to fit margin (37.375in -> 21.860in, scale 0.585).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'with 99.9% pure or higher food and beverage grade CO2.' horizontally compressed to fit margin (37.375in -> 21.860in, scale 0.585).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always charge 2ndary CO2 system through a' horizontally compressed to fit margin (29.655in -> 21.860in, scale 0.737).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always charge 2ndary CO2 system through a' horizontally compressed to fit margin (29.655in -> 21.860in, scale 0.737).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'filter drier. Do not trap liquid by closing charging' horizontally compressed to fit margin (33.036in -> 21.860in, scale 0.662).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'filter drier. Do not trap liquid by closing charging' horizontally compressed to fit margin (33.036in -> 21.860in, scale 0.662).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'station and isolation valves while servicing. Always' horizontally compressed to fit margin (33.773in -> 21.860in, scale 0.647).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'station and isolation valves while servicing. Always' horizontally compressed to fit margin (33.773in -> 21.860in, scale 0.647).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'vacuum charging line after charging is complete.' horizontally compressed to fit margin (31.747in -> 21.860in, scale 0.689).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'vacuum charging line after charging is complete.' horizontally compressed to fit margin (31.747in -> 21.860in, scale 0.689).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Charge secondary CO2 system with 99.9%' horizontally compressed to fit margin (27.061in -> 21.860in, scale 0.808).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Charge secondary CO2 system with 99.9%' horizontally compressed to fit margin (27.061in -> 21.860in, scale 0.808).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'pure or higher food and beverage grade CO2.' horizontally compressed to fit margin (29.813in -> 21.860in, scale 0.733).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'pure or higher food and beverage grade CO2.' horizontally compressed to fit margin (29.813in -> 21.860in, scale 0.733).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always charge 2ndary CO2 system through' horizontally compressed to fit margin (28.264in -> 21.860in, scale 0.773).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always charge 2ndary CO2 system through' horizontally compressed to fit margin (28.264in -> 21.860in, scale 0.773).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'a filter drier. Do not trap liquid by closing' horizontally compressed to fit margin (28.049in -> 21.860in, scale 0.779).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'a filter drier. Do not trap liquid by closing' horizontally compressed to fit margin (28.049in -> 21.860in, scale 0.779).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'charging station and isolation valves' horizontally compressed to fit margin (23.886in -> 21.860in, scale 0.915).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'charging station and isolation valves' horizontally compressed to fit margin (23.886in -> 21.860in, scale 0.915).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'while servicing. Always vacuum charging' horizontally compressed to fit margin (26.562in -> 21.860in, scale 0.823).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'while servicing. Always vacuum charging' horizontally compressed to fit margin (26.562in -> 21.860in, scale 0.823).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'line after charging is complete. Charge' horizontally compressed to fit margin (25.424in -> 21.860in, scale 0.860).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'line after charging is complete. Charge' horizontally compressed to fit margin (25.424in -> 21.860in, scale 0.860).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'secondary CO2 system with 99.9% pure' horizontally compressed to fit margin (25.458in -> 21.860in, scale 0.859).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'secondary CO2 system with 99.9% pure' horizontally compressed to fit margin (25.458in -> 21.860in, scale 0.859).
+2026-12-12 15:10:48 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'or higher food and beverage grade CO2.' horizontally compressed to fit margin (26.345in -> 21.860in, scale 0.830).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'or higher food and beverage grade CO2.' horizontally compressed to fit margin (26.345in -> 21.860in, scale 0.830).
+2026-12-12 15:10:49 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always charge 2ndary CO2 system' horizontally compressed to fit margin (22.214in -> 21.860in, scale 0.984).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always charge 2ndary CO2 system' horizontally compressed to fit margin (22.214in -> 21.860in, scale 0.984).
+2026-12-12 15:10:49 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'through a filter drier. Do not trap' horizontally compressed to fit margin (22.702in -> 21.860in, scale 0.963).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'through a filter drier. Do not trap' horizontally compressed to fit margin (22.702in -> 21.860in, scale 0.963).
+2026-12-12 15:10:49 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'liquid by closing charging station and' horizontally compressed to fit margin (25.097in -> 21.860in, scale 0.871).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'liquid by closing charging station and' horizontally compressed to fit margin (25.097in -> 21.860in, scale 0.871).
+2026-12-12 15:10:49 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'isolation valves while servicing. Always' horizontally compressed to fit margin (25.357in -> 21.860in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'isolation valves while servicing. Always' horizontally compressed to fit margin (25.357in -> 21.860in, scale 0.862).
+2026-12-12 15:10:49 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'vacuum charging line after charging' horizontally compressed to fit margin (23.437in -> 21.860in, scale 0.933).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'vacuum charging line after charging' horizontally compressed to fit margin (23.437in -> 21.860in, scale 0.933).
+2026-12-12 15:10:49 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'is complete. Charge secondary CO2' horizontally compressed to fit margin (22.598in -> 21.860in, scale 0.967).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'is complete. Charge secondary CO2' horizontally compressed to fit margin (22.598in -> 21.860in, scale 0.967).
+2026-12-12 15:10:49 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'system with 99.9% pure or higher' horizontally compressed to fit margin (22.044in -> 21.860in, scale 0.992).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'system with 99.9% pure or higher' horizontally compressed to fit margin (22.044in -> 21.860in, scale 0.992).
+2026-12-12 15:10:49 | WARNING  | plt_optimizer.generate.line_content | Label a: lines 0-0 still need horizontal compression at the optimize_line_content_max_lines cap (8 lines); keeping the widest layout.
+WARNING:plt_optimizer.generate.line_content:Label a: lines 0-0 still need horizontal compression at the optimize_line_content_max_lines cap (8 lines); keeping the widest layout.
+2026-12-12 15:10:49 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always charge 2ndary CO2 system' horizontally compressed to fit margin (22.214in -> 21.860in, scale 0.984).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always charge 2ndary CO2 system' horizontally compressed to fit margin (22.214in -> 21.860in, scale 0.984).
+2026-12-12 15:10:49 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'through a filter drier. Do not trap' horizontally compressed to fit margin (22.702in -> 21.860in, scale 0.963).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'through a filter drier. Do not trap' horizontally compressed to fit margin (22.702in -> 21.860in, scale 0.963).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'liquid by closing charging station and' horizontally compressed to fit margin (25.097in -> 21.860in, scale 0.871).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'liquid by closing charging station and' horizontally compressed to fit margin (25.097in -> 21.860in, scale 0.871).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'isolation valves while servicing. Always' horizontally compressed to fit margin (25.357in -> 21.860in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'isolation valves while servicing. Always' horizontally compressed to fit margin (25.357in -> 21.860in, scale 0.862).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'vacuum charging line after charging' horizontally compressed to fit margin (23.437in -> 21.860in, scale 0.933).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'vacuum charging line after charging' horizontally compressed to fit margin (23.437in -> 21.860in, scale 0.933).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'is complete. Charge secondary CO2' horizontally compressed to fit margin (22.598in -> 21.860in, scale 0.967).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'is complete. Charge secondary CO2' horizontally compressed to fit margin (22.598in -> 21.860in, scale 0.967).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'system with 99.9% pure or higher' horizontally compressed to fit margin (22.044in -> 21.860in, scale 0.992).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'system with 99.9% pure or higher' horizontally compressed to fit margin (22.044in -> 21.860in, scale 0.992).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.h_compress | Label a: text line 7 ('<b>food</b> and <u>beverage grade</u> CO<sub>2</sub>.') sharing the label's horizontal compression at scale 0.8621 (13.8%).
+WARNING:plt_optimizer.generate.h_compress:Label a: text line 7 ('<b>food</b> and <u>beverage grade</u> CO<sub>2</sub>.') sharing the label's horizontal compression at scale 0.8621 (13.8%).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always charge 2ndary CO2 system' horizontally compressed to fit margin (22.214in -> 19.150in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always charge 2ndary CO2 system' horizontally compressed to fit margin (22.214in -> 19.150in, scale 0.862).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'through a filter drier. Do not trap' horizontally compressed to fit margin (22.702in -> 19.571in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'through a filter drier. Do not trap' horizontally compressed to fit margin (22.702in -> 19.571in, scale 0.862).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'liquid by closing charging station and' horizontally compressed to fit margin (25.097in -> 21.635in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'liquid by closing charging station and' horizontally compressed to fit margin (25.097in -> 21.635in, scale 0.862).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'isolation valves while servicing. Always' horizontally compressed to fit margin (25.357in -> 21.860in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'isolation valves while servicing. Always' horizontally compressed to fit margin (25.357in -> 21.860in, scale 0.862).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'vacuum charging line after charging' horizontally compressed to fit margin (23.437in -> 20.204in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'vacuum charging line after charging' horizontally compressed to fit margin (23.437in -> 20.204in, scale 0.862).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'is complete. Charge secondary CO2' horizontally compressed to fit margin (22.598in -> 19.481in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'is complete. Charge secondary CO2' horizontally compressed to fit margin (22.598in -> 19.481in, scale 0.862).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'system with 99.9% pure or higher' horizontally compressed to fit margin (22.044in -> 19.004in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'system with 99.9% pure or higher' horizontally compressed to fit margin (22.044in -> 19.004in, scale 0.862).
+2026-12-12 15:10:50 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'food and beverage grade CO2.' horizontally compressed to fit margin (19.730in -> 17.009in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'food and beverage grade CO2.' horizontally compressed to fit margin (19.730in -> 17.009in, scale 0.862).
+2026-12-12 15:10:51 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'Always charge 2ndary CO2 system' horizontally compressed to fit margin (22.214in -> 19.150in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'Always charge 2ndary CO2 system' horizontally compressed to fit margin (22.214in -> 19.150in, scale 0.862).
+2026-12-12 15:10:51 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'through a filter drier. Do not trap' horizontally compressed to fit margin (22.702in -> 19.571in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'through a filter drier. Do not trap' horizontally compressed to fit margin (22.702in -> 19.571in, scale 0.862).
+2026-12-12 15:10:51 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'liquid by closing charging station and' horizontally compressed to fit margin (25.097in -> 21.635in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'liquid by closing charging station and' horizontally compressed to fit margin (25.097in -> 21.635in, scale 0.862).
+2026-12-12 15:10:51 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'isolation valves while servicing. Always' horizontally compressed to fit margin (25.357in -> 21.860in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'isolation valves while servicing. Always' horizontally compressed to fit margin (25.357in -> 21.860in, scale 0.862).
+2026-12-12 15:10:51 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'vacuum charging line after charging' horizontally compressed to fit margin (23.437in -> 20.204in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'vacuum charging line after charging' horizontally compressed to fit margin (23.437in -> 20.204in, scale 0.862).
+2026-12-12 15:10:51 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'is complete. Charge secondary CO2' horizontally compressed to fit margin (22.598in -> 19.481in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'is complete. Charge secondary CO2' horizontally compressed to fit margin (22.598in -> 19.481in, scale 0.862).
+2026-12-12 15:10:51 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'system with 99.9% pure or higher' horizontally compressed to fit margin (22.044in -> 19.004in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'system with 99.9% pure or higher' horizontally compressed to fit margin (22.044in -> 19.004in, scale 0.862).
+2026-12-12 15:10:51 | WARNING  | plt_optimizer.generate.label_renderer | Label a: text line 'food and beverage grade CO2.' horizontally compressed to fit margin (19.730in -> 17.009in, scale 0.862).
+WARNING:plt_optimizer.generate.label_renderer:Label a: text line 'food and beverage grade CO2.' horizontally compressed to fit margin (19.730in -> 17.009in, scale 0.862).
+2026-12-12 15:10:51 | WARNING  | plt_optimizer | Plate wk: the txt tool 125 is split into 2 files because these jobs' tool_options headers differ, so the cutter is re-run (; ).
+WARNING:plt_optimizer:Plate wk: the txt tool 125 is split into 2 files because these jobs' tool_options headers differ, so the cutter is re-run (; ).
+Generated 'Coolsys Walmart 5168': 5 PLT file(s), 0 PDF(s) in .probe/out (report: .probe/out/generation_report/report.json)
+
+captured 8616 kerned pairs
+  pair     font      h    r/h    clg |            base |            rect |           rectb
+    .9     Dino  0.860  0.081  0.140 |  +0.1336 1.0381 |  +0.1196 1.0241 |  +0.1336 1.0381
+    2.     Dino  0.860  0.044  0.108 |  +0.1621 0.8387 |  +0.1513 0.8290 |  +0.1621 0.8398
+    2n     Dino  0.860  0.081  0.108 |  +0.1629 0.7410 |  +0.1522 0.7302 |  +0.1629 0.7410
+    9%     Dino  0.860  0.081  0.140 |  +0.1336 1.0381 |  +0.1196 1.0241 |  +0.1336 1.0381
+    9.     Dino  0.860  0.081  0.140 |  +0.1541 0.8712 |  +0.1401 0.8583 |  +0.1541 0.8723
+    99     Dino  0.860  0.081  0.140 |  +0.1609 0.8712 |  +0.1469 0.8583 |  +0.1609 0.8723
+    ??     Dino  0.860  0.081  0.140 |  +0.1335 1.0381 |  +0.1195 1.0241 |  +0.1335 1.0381
+    Al     Dino  0.860  0.081  0.140 |  +0.1532 0.9561 |  +0.1396 0.9422 |  +0.1533 0.9562
+    CO     Dino  0.860  0.081  0.140 |  +0.1387 0.9924 |  +0.1247 0.9784 |  +0.1387 0.9924
+    Ch     Dino  0.860  0.081  0.140 |  +0.1503 0.8881 |  +0.1364 0.8741 |  +0.1504 0.8881
+    Do     Dino  0.860  0.081  0.140 |  +0.1614 0.8851 |  +0.1477 0.8822 |  +0.1617 0.8962
+    O2     Dino  0.860  0.081  0.108 |  +0.1609 0.8119 |  +0.1501 0.8012 |  +0.1609 0.8120
+    ac     Dino  0.860  0.081  0.140 |  +0.1620 0.7880 |  +0.1480 0.7740 |  +0.1620 0.7880
+    ad     Dino  0.860  0.081  0.140 |  +0.1635 0.7802 |  +0.1495 0.7662 |  +0.1635 0.7802
+    af     Dino  0.860  0.044  0.075 |  +0.1561 0.7700 |  +0.1486 0.7625 |  +0.1561 0.7700
+    ag     Dino  0.860  0.081  0.140 |  +0.1609 0.7925 |  +0.1469 0.7785 |  +0.1609 0.7925
+    an     Dino  0.860  0.081  0.140 |  +0.1521 0.8712 |  +0.1381 0.8572 |  +0.1521 0.8712
+    ap     Dino  0.860  0.081  0.140 |  +0.1609 0.7931 |  +0.1469 0.7892 |  +0.1609 0.8032
+    ar     Dino  0.860  0.081  0.140 |  +0.1533 0.8876 |  +0.1393 0.9394 |  +0.1533 0.9399
+    at     Dino  0.860  0.081  0.140 |  +0.1586 0.8138 |  +0.1446 0.7998 |  +0.1586 0.8138
+    ay     Dino  0.860  0.081  0.140 |  +0.2146 0.3715 |  +0.2005 0.3360 |  +0.2146 0.3500
+    be     Dino  0.860  0.081  0.140 |  +0.1503 0.8881 |  +0.1364 0.8741 |  +0.1504 0.8881
+    by     Dino  0.860  0.081  0.140 |  +0.1609 0.8865 |  +0.1529 0.8945 |  +0.1669 0.9085
+    ch     Dino  0.860  0.081  0.140 |  +0.1520 1.0056 |  +0.1380 1.0076 |  +0.1520 1.0216
+    ci     Dino  0.860  0.081  0.140 |  +0.1756 0.7436 |  +0.1632 0.7311 |  +0.1771 0.7451
+    cl     Dino  0.860  0.081  0.140 |  +0.1629 0.7956 |  +0.1489 0.7919 |  +0.1629 0.8059
+    co     Dino  0.860  0.081  0.140 |  +0.1508 0.8831 |  +0.1368 0.8691 |  +0.1508 0.8831
+    cu     Dino  0.860  0.081  0.140 |  +0.1620 0.8074 |  +0.1480 0.8093 |  +0.1620 0.8233
+    da     Dino  0.860  0.044  0.108 |  +0.1503 0.8881 |  +0.1364 0.8741 |  +0.1504 0.8881
+    de     Dino  0.860  0.081  0.140 |  +0.1521 0.8712 |  +0.1381 0.8572 |  +0.1521 0.8712
+    dr     Dino  0.860  0.081  0.140 |  +0.1574 0.8712 |  +0.1434 0.8583 |  +0.1574 0.8723
+    e.     Dino  0.860  0.081  0.140 |  +0.1508 0.8831 |  +0.1368 0.8691 |  +0.1508 0.8831
+    ec     Dino  0.860  0.081  0.140 |  +0.1622 0.7802 |  +0.1482 0.7662 |  +0.1622 0.7802
+    em     Dino  0.860  0.044  0.075 |  +0.1630 0.7762 |  +0.1534 0.7657 |  +0.1630 0.7797
+    er     Dino  0.860  0.081  0.140 |  +0.1574 0.9192 |  +0.1434 0.9319 |  +0.1574 0.9453
+    et     Dino  0.860  0.081  0.140 |  +0.1335 1.0381 |  +0.1195 1.0241 |  +0.1335 1.0381
+    ev     Dino  0.860  0.081  0.140 |  +0.1521 0.8712 |  +0.1381 0.8572 |  +0.1521 0.8712
+    fi     Dino  0.860  0.081  0.140 |  +0.1634 0.7705 |  +0.1721 0.7919 |  +0.1861 0.8059
+    fo     Dino  0.860  0.108  0.186 |  +0.1607 0.9172 |  +0.1435 0.8997 |  +0.1617 0.9183
+    ft     Dino  0.860  0.044  0.075 |  +0.1641 0.6979 |  +0.1566 0.6904 |  +0.1641 0.6979
+    g.     Dino  0.860  0.081  0.140 |  +0.1892 0.5825 |  +0.1754 0.5685 |  +0.1892 0.5825
+    ge     Dino  0.860  0.081  0.140 |  +0.1335 1.0381 |  +0.1195 1.0241 |  +0.1335 1.0381
+    gh     Dino  0.860  0.044  0.075 |  +0.1521 0.8348 |  +0.1426 0.8162 |  +0.1521 0.8348
+    gi     Dino  0.860  0.081  0.140 |  +0.1387 0.9924 |  +0.1247 0.9784 |  +0.1387 0.9924
+    gr     Dino  0.860  0.081  0.140 |  +0.1336 1.0381 |  +0.1196 1.0241 |  +0.1336 1.0381
+    ha     Dino  0.860  0.081  0.140 |  +0.1503 0.8881 |  +0.1364 0.8741 |  +0.1504 0.8881
+    he     Dino  0.860  0.108  0.186 |  +0.1612 0.8904 |  +0.1426 0.8719 |  +0.1612 0.8905
+    hi     Dino  0.860  0.081  0.140 |  +0.1336 1.0381 |  +0.1196 1.0241 |  +0.1336 1.0381
+    hr     Dino  0.860  0.044  0.075 |  +0.1699 0.7117 |  +0.1624 0.7042 |  +0.1699 0.7117
+    ic     Dino  0.860  0.081  0.140 |  +0.1756 0.7436 |  +0.1632 0.7311 |  +0.1771 0.7451
+    id     Dino  0.860  0.081  0.140 |  +0.1538 0.9715 |  +0.1444 0.9957 |  +0.1622 1.0182
+    ie     Dino  0.860  0.081  0.140 |  +0.1686 0.7238 |  +0.1546 0.7098 |  +0.1686 0.7238
+    ig     Dino  0.860  0.108  0.186 |  +0.1620 0.8330 |  +0.1434 0.8144 |  +0.1620 0.8330
+    il     Dino  0.860  0.081  0.140 |  +0.1622 0.7802 |  +0.1482 0.7919 |  +0.1622 0.8059
+    in     Dino  0.860  0.081  0.140 |  +0.1387 0.9924 |  +0.1247 0.9784 |  +0.1387 0.9924
+    io     Dino  0.860  0.081  0.140 |  +0.1639 0.7802 |  +0.1499 0.7662 |  +0.1639 0.7802
+    iq     Dino  0.860  0.081  0.140 |  +0.1609 0.8775 |  +0.1384 0.8550 |  +0.1609 0.8775
+    is     Dino  0.860  0.081  0.140 |  +0.1520 0.8720 |  +0.1380 0.8580 |  +0.1520 0.8720
+    it     Dino  0.860  0.081  0.140 |  +0.1336 1.0381 |  +0.1196 1.0241 |  +0.1336 1.0381
+    le     Dino  0.860  0.081  0.140 |  +0.1335 1.0381 |  +0.1195 1.0241 |  +0.1335 1.0381
+    li     Dino  0.860  0.081  0.140 |  +0.1609 0.8775 |  +0.1384 0.8550 |  +0.1609 0.8775
+    lo     Dino  0.860  0.081  0.140 |  +0.1629 0.7956 |  +0.1489 0.7919 |  +0.1629 0.8059
+    lt     Dino  0.860  0.081  0.140 |  +0.1621 0.8444 |  +0.1491 0.8576 |  +0.1629 0.8716
+    lw     Dino  0.860  0.081  0.140 |  +0.1532 0.9561 |  +0.1396 0.9422 |  +0.1533 0.9562
+    mp     Dino  0.860  0.081  0.140 |  +0.1533 0.8802 |  +0.1393 0.8662 |  +0.1533 0.8802
+    nd     Dino  0.860  0.044  0.075 |  +0.1503 0.8881 |  +0.1364 0.8741 |  +0.1504 0.8881
+    ne     Dino  0.860  0.081  0.140 |  +0.1561 0.8350 |  +0.1421 0.8210 |  +0.1561 0.8350
+    ng     Dino  0.860  0.081  0.140 |  +0.1574 0.8232 |  +0.1434 0.8092 |  +0.1574 0.8232
+    no     Dino  0.860  0.081  0.140 |  +0.1617 0.7956 |  +0.1477 0.7919 |  +0.1617 0.8059
+    od     Dino  0.860  0.108  0.186 |  +0.1638 0.8114 |  +0.1452 0.8199 |  +0.1638 0.8385
+    om     Dino  0.860  0.081  0.140 |  +0.1508 0.8831 |  +0.1368 0.8691 |  +0.1508 0.8831
+    on     Dino  0.860  0.081  0.140 |  +0.1503 0.8881 |  +0.1364 0.8741 |  +0.1504 0.8881
+    oo     Dino  0.860  0.108  0.186 |  +0.1607 0.9172 |  +0.1435 0.8997 |  +0.1617 0.9183
+    or     Dino  0.860  0.081  0.140 |  +0.1612 0.7888 |  +0.1472 0.7748 |  +0.1612 0.7888
+    os     Dino  0.860  0.081  0.140 |  +0.1621 0.8441 |  +0.1742 0.8576 |  +0.1866 0.8716
+    ot     Dino  0.860  0.081  0.140 |  +0.1699 0.7956 |  +0.1591 0.7919 |  +0.1731 0.8059
+    ou     Dino  0.860  0.044  0.075 |  +0.1523 0.8058 |  +0.1448 0.7983 |  +0.1523 0.8058
+    pl     Dino  0.860  0.081  0.140 |  +0.1387 0.9924 |  +0.1247 0.9784 |  +0.1387 0.9924
+    pu     Dino  0.860  0.081  0.140 |  +0.1336 1.0381 |  +0.1196 1.0241 |  +0.1336 1.0381
+    qu     Dino  0.860  0.081  0.140 |  +0.1522 0.9558 |  +0.1297 0.9333 |  +0.1522 0.9558
+    r.     Dino  0.860  0.081  0.140 |  +0.1609 0.9192 |  +0.1469 0.9319 |  +0.1609 0.9453
+    ra     Dino  0.860  0.081  0.140 |  +0.1336 1.0381 |  +0.1196 1.0241 |  +0.1336 1.0381
+    re     Dino  0.860  0.081  0.140 |  +0.1335 1.0381 |  +0.1195 1.0241 |  +0.1335 1.0381
+    rg     Dino  0.860  0.081  0.140 |  +0.1532 0.9561 |  +0.1393 0.9422 |  +0.1533 0.9562
+    ri     Dino  0.860  0.081  0.140 |  +0.1617 0.7846 |  +0.1477 0.7706 |  +0.1617 0.7846
+    ro     Dino  0.860  0.044  0.075 |  +0.1523 0.8058 |  +0.1448 0.7983 |  +0.1523 0.8058
+    rv     Dino  0.860  0.081  0.140 |  +0.1609 0.7925 |  +0.1469 0.7785 |  +0.1609 0.7925
+    ry     Dino  0.860  0.081  0.140 |  +0.1387 0.9924 |  +0.1247 0.9784 |  +0.1387 0.9924
+    se     Dino  0.860  0.081  0.140 |  +0.1335 1.0381 |  +0.1195 1.0241 |  +0.1335 1.0381
+    si     Dino  0.860  0.081  0.140 |  +0.1621 0.8441 |  +0.1742 0.8576 |  +0.1866 0.8716
+    st     Dino  0.860  0.044  0.075 |  +0.1503 0.8881 |  +0.1364 0.8741 |  +0.1504 0.8881
+    sy     Dino  0.860  0.044  0.075 |  +0.1606 0.8712 |  +0.1467 0.8583 |  +0.1607 0.8723
+    ta     Dino  0.860  0.081  0.140 |  +0.1905 0.6633 |  +0.1827 0.6552 |  +0.1961 0.6692
+    te     Dino  0.860  0.044  0.075 |  +0.1335 1.0381 |  +0.1195 1.0241 |  +0.1335 1.0381
+    th     Dino  0.860  0.044  0.075 |  +0.1628 0.8444 |  +0.1491 0.8305 |  +0.1629 0.8445
+    ti     Dino  0.860  0.081  0.140 |  +0.1586 0.8138 |  +0.1446 0.7998 |  +0.1586 0.8138
+    tr     Dino  0.860  0.081  0.140 |  +0.1699 0.7767 |  +0.1591 0.7658 |  +0.1731 0.7798
+    ug     Dino  0.860  0.044  0.075 |  +0.1521 0.8215 |  +0.1447 0.8140 |  +0.1521 0.8215
+    ui     Dino  0.860  0.081  0.140 |  +0.1522 0.9558 |  +0.1297 0.9333 |  +0.1522 0.9558
+    um     Dino  0.860  0.081  0.140 |  +0.1639 0.7802 |  +0.1499 0.7662 |  +0.1639 0.7802
+    ur     Dino  0.860  0.081  0.140 |  +0.1335 1.0381 |  +0.1195 1.0241 |  +0.1335 1.0381
+    uu     Dino  0.860  0.081  0.140 |  +0.1746 0.8074 |  +0.1666 0.8093 |  +0.1800 0.8233
+    va     Dino  0.860  0.081  0.140 |  +0.1615 1.0056 |  +0.1489 1.0076 |  +0.1629 1.0216
+    ve     Dino  0.860  0.081  0.140 |  +0.1521 0.8712 |  +0.1381 0.8572 |  +0.1521 0.8712
+    vi     Dino  0.860  0.081  0.140 |  +0.1609 0.7925 |  +0.1469 0.7785 |  +0.1609 0.7925
+    wa     Dino  0.860  0.081  0.140 |  +0.1622 0.7802 |  +0.1482 0.7662 |  +0.1622 0.7802
+    wh     Dino  0.860  0.081  0.140 |  +0.1336 1.0381 |  +0.1196 1.0241 |  +0.1336 1.0381
+    wi     Dino  0.860  0.081  0.140 |  +0.1336 1.0381 |  +0.1196 1.0241 |  +0.1336 1.0381
+    ys     Dino  0.860  0.081  0.140 |  +0.1503 1.0056 |  +0.1364 1.0076 |  +0.1504 1.0216
+    ??  Jhanuni  0.860  0.081  0.140 |  +0.1588 0.8110 |  +0.1448 0.7971 |  +0.1588 0.8111
+    Ch  Jhanuni  0.860  0.081  0.140 |  +0.1503 0.8881 |  +0.1364 0.8741 |  +0.1504 0.8881
+    ar  Jhanuni  0.860  0.081  0.140 |  +0.1541 0.8535 |  +0.1401 0.8395 |  +0.1541 0.8535
+    co  Jhanuni  0.860  0.081  0.140 |  +0.1623 0.7871 |  +0.1483 0.7731 |  +0.1623 0.7871
+    da  Jhanuni  0.860  0.081  0.140 |  +0.1662 0.6644 |  +0.1850 0.6850 |  +0.1978 0.6990
+    ec  Jhanuni  0.860  0.081  0.140 |  +0.1875 0.6330 |  +0.1774 0.6228 |  +0.1912 0.6368
+    ge  Jhanuni  0.860  0.081  0.140 |  +0.1683 0.7376 |  +0.1543 0.7236 |  +0.1683 0.7376
+    ha  Jhanuni  0.860  0.081  0.140 |  +0.1503 0.8881 |  +0.1364 0.8741 |  +0.1504 0.8881
+    nd  Jhanuni  0.860  0.081  0.140 |  +0.1662 0.6644 |  +0.1850 0.6850 |  +0.1978 0.6990
+    on  Jhanuni  0.860  0.081  0.140 |  +0.1623 0.7871 |  +0.1483 0.7731 |  +0.1623 0.7871
+    rg  Jhanuni  0.860  0.081  0.140 |  +0.1852 0.7521 |  +0.1718 0.7382 |  +0.1853 0.7522
+    ry  Jhanuni  0.860  0.081  0.140 |  +0.1541 0.8535 |  +0.1401 0.8395 |  +0.1541 0.8535
+    se  Jhanuni  0.860  0.081  0.140 |  +0.1875 0.6330 |  +0.1774 0.6228 |  +0.1912 0.6368
+    ??  Romaine  0.925  0.041  0.075 |  +0.1574 0.7791 |  +0.1499 0.7716 |  +0.1574 0.7791
+    em  Romaine  0.925  0.041  0.075 |  +0.1690 0.6568 |  +0.1615 0.6493 |  +0.1690 0.6568
+    gh  Romaine  0.925  0.041  0.075 |  +0.1675 0.8215 |  +0.1609 0.8140 |  +0.1675 0.8215
+    hr  Romaine  0.925  0.041  0.075 |  +0.1699 0.7117 |  +0.1624 0.7042 |  +0.1699 0.7117
+    ou  Romaine  0.925  0.041  0.075 |  +0.1523 0.8058 |  +0.1448 0.7983 |  +0.1523 0.8058
+    ro  Romaine  0.925  0.041  0.075 |  +0.1523 0.8058 |  +0.1448 0.7983 |  +0.1523 0.8058
+    st  Romaine  0.925  0.041  0.075 |  +0.1674 0.8542 |  +0.1852 0.8734 |  +0.1913 0.8799
+    sy  Romaine  0.925  0.041  0.075 |  +0.1686 0.6588 |  +0.1612 0.6513 |  +0.1686 0.6588
+    te  Romaine  0.925  0.041  0.075 |  +0.1674 0.8542 |  +0.1852 0.8734 |  +0.1913 0.8799
+    th  Romaine  0.925  0.041  0.075 |  +0.1699 0.7117 |  +0.1624 0.7042 |  +0.1699 0.7117
+    ug  Romaine  0.925  0.041  0.075 |  +0.1675 0.8215 |  +0.1609 0.8140 |  +0.1675 0.8215
+    ys  Romaine  0.925  0.041  0.075 |  +0.1686 0.6588 |  +0.1612 0.6513 |  +0.1686 0.6588
+    ??   Stengo  0.860  0.081  0.140 |  +0.1620 0.7832 |  +0.1480 0.7692 |  +0.1620 0.7832
+    ar   Stengo  0.860  0.081  0.140 |  +0.1816 0.6748 |  +0.1676 0.6608 |  +0.1816 0.6748
+    at   Stengo  0.860  0.081  0.140 |  +0.1586 0.8138 |  +0.1446 0.7998 |  +0.1586 0.8138
+    ch   Stengo  0.860  0.081  0.140 |  +0.1739 0.6747 |  +0.1599 0.6607 |  +0.1739 0.6747
+    gi   Stengo  0.860  0.081  0.140 |  +0.1587 0.8113 |  +0.1447 0.7973 |  +0.1587 0.8113
+    ha   Stengo  0.860  0.081  0.140 |  +0.1739 0.6747 |  +0.1599 0.6607 |  +0.1739 0.6747
+    in   Stengo  0.860  0.081  0.140 |  +0.1587 0.8113 |  +0.1447 0.7973 |  +0.1587 0.8113
+    io   Stengo  0.860  0.081  0.140 |  +0.1874 0.6746 |  +0.1804 0.6673 |  +0.1937 0.6813
+    ng   Stengo  0.860  0.081  0.140 |  +0.1787 0.6592 |  +0.1648 0.6452 |  +0.1787 0.6592
+    on   Stengo  0.860  0.081  0.140 |  +0.1874 0.6746 |  +0.1804 0.6673 |  +0.1937 0.6813
+    rg   Stengo  0.860  0.081  0.140 |  +0.1816 0.6748 |  +0.1676 0.6608 |  +0.1816 0.6748
+    st   Stengo  0.860  0.081  0.140 |  +0.1905 0.6633 |  +0.1827 0.6552 |  +0.1961 0.6692
+    ta   Stengo  0.860  0.081  0.140 |  +0.1905 0.6633 |  +0.1827 0.6552 |  +0.1961 0.6692
+    ti   Stengo  0.860  0.081  0.140 |  +0.1586 0.8138 |  +0.1446 0.7998 |  +0.1586 0.8138
+
+Worst ink gap per pair across fonts (negative = strokes overlap):
+  pair         base         rect        rectb   d_adv(last vs first)
+    .9      +0.1336      +0.1196      +0.1336   +0.0000..+0.0000
+    2.      +0.1621      +0.1513      +0.1621   +0.0010..+0.0010
+    2n      +0.1629      +0.1522      +0.1629   +0.0000..+0.0000
+    9%      +0.1336      +0.1196      +0.1336   +0.0000..+0.0000
+    9.      +0.1541      +0.1401      +0.1541   +0.0010..+0.0010
+    99      +0.1609      +0.1469      +0.1609   +0.0010..+0.0010
+    ??      +0.1335      +0.1195      +0.1335   +0.0000..+0.0001
+    Al      +0.1532      +0.1396      +0.1533   +0.0001..+0.0001
+    CO      +0.1387      +0.1247      +0.1387   +0.0000..+0.0000
+    Ch      +0.1503      +0.1364      +0.1504   +0.0001..+0.0001
+    Do      +0.1614      +0.1477      +0.1617   +0.0110..+0.0110
+    O2      +0.1609      +0.1501      +0.1609   +0.0000..+0.0000
+    ac      +0.1620      +0.1480      +0.1620   +0.0000..+0.0000
+    ad      +0.1635      +0.1495      +0.1635   +0.0000..+0.0000
+    af      +0.1561      +0.1486      +0.1561   -0.0000..-0.0000
+    ag      +0.1609      +0.1469      +0.1609   -0.0000..-0.0000
+    an      +0.1521      +0.1381      +0.1521   -0.0000..-0.0000
+    ap      +0.1609      +0.1469      +0.1609   +0.0101..+0.0101
+    ar      +0.1533      +0.1393      +0.1533   +0.0000..+0.0522
+    at      +0.1586      +0.1446      +0.1586   +0.0000..+0.0000
+    ay      +0.2146      +0.2005      +0.2146   -0.0215..-0.0215
+    be      +0.1503      +0.1364      +0.1504   +0.0001..+0.0001
+    by      +0.1609      +0.1529      +0.1669   +0.0220..+0.0220
+    ch      +0.1520      +0.1380      +0.1520   +0.0000..+0.0160
+    ci      +0.1756      +0.1632      +0.1771   +0.0015..+0.0015
+    cl      +0.1629      +0.1489      +0.1629   +0.0103..+0.0103
+    co      +0.1508      +0.1368      +0.1508   +0.0000..+0.0000
+    cu      +0.1620      +0.1480      +0.1620   +0.0159..+0.0159
+    da      +0.1503      +0.1364      +0.1504   +0.0001..+0.0345
+    de      +0.1521      +0.1381      +0.1521   -0.0000..-0.0000
+    dr      +0.1574      +0.1434      +0.1574   +0.0010..+0.0010
+    e.      +0.1508      +0.1368      +0.1508   +0.0000..+0.0000
+    ec      +0.1622      +0.1482      +0.1622   +0.0000..+0.0038
+    em      +0.1630      +0.1534      +0.1630   +0.0000..+0.0035
+    er      +0.1574      +0.1434      +0.1574   +0.0261..+0.0261
+    et      +0.1335      +0.1195      +0.1335   +0.0000..+0.0000
+    ev      +0.1521      +0.1381      +0.1521   -0.0000..-0.0000
+    fi      +0.1634      +0.1721      +0.1861   +0.0354..+0.0354
+    fo      +0.1607      +0.1435      +0.1617   +0.0010..+0.0010
+    ft      +0.1641      +0.1566      +0.1641   -0.0000..-0.0000
+    g.      +0.1892      +0.1754      +0.1892   +0.0000..+0.0000
+    ge      +0.1335      +0.1195      +0.1335   +0.0000..+0.0001
+    gh      +0.1521      +0.1426      +0.1521   +0.0000..+0.0000
+    gi      +0.1387      +0.1247      +0.1387   +0.0000..+0.0000
+    gr      +0.1336      +0.1196      +0.1336   +0.0000..+0.0000
+    ha      +0.1503      +0.1364      +0.1504   +0.0000..+0.0001
+    he      +0.1612      +0.1426      +0.1612   +0.0000..+0.0000
+    hi      +0.1336      +0.1196      +0.1336   +0.0000..+0.0000
+    hr      +0.1699      +0.1624      +0.1699   -0.0000..+0.0000
+    ic      +0.1756      +0.1632      +0.1771   +0.0015..+0.0015
+    id      +0.1538      +0.1444      +0.1622   +0.0467..+0.0467
+    ie      +0.1686      +0.1546      +0.1686   -0.0000..-0.0000
+    ig      +0.1620      +0.1434      +0.1620   +0.0000..+0.0000
+    il      +0.1622      +0.1482      +0.1622   +0.0257..+0.0257
+    in      +0.1387      +0.1247      +0.1387   +0.0000..+0.0000
+    io      +0.1639      +0.1499      +0.1639   +0.0000..+0.0066
+    iq      +0.1609      +0.1384      +0.1609   +0.0000..+0.0000
+    is      +0.1520      +0.1380      +0.1520   +0.0000..+0.0000
+    it      +0.1336      +0.1196      +0.1336   +0.0000..+0.0000
+    le      +0.1335      +0.1195      +0.1335   +0.0000..+0.0000
+    li      +0.1609      +0.1384      +0.1609   +0.0000..+0.0000
+    lo      +0.1629      +0.1489      +0.1629   +0.0103..+0.0103
+    lt      +0.1621      +0.1491      +0.1629   +0.0272..+0.0272
+    lw      +0.1532      +0.1396      +0.1533   +0.0001..+0.0001
+    mp      +0.1533      +0.1393      +0.1533   +0.0000..+0.0000
+    nd      +0.1503      +0.1364      +0.1504   +0.0001..+0.0345
+    ne      +0.1561      +0.1421      +0.1561   +0.0000..+0.0000
+    ng      +0.1574      +0.1434      +0.1574   +0.0000..+0.0000
+    no      +0.1617      +0.1477      +0.1617   +0.0103..+0.0103
+    od      +0.1638      +0.1452      +0.1638   +0.0271..+0.0271
+    om      +0.1508      +0.1368      +0.1508   +0.0000..+0.0000
+    on      +0.1503      +0.1364      +0.1504   +0.0000..+0.0066
+    oo      +0.1607      +0.1435      +0.1617   +0.0010..+0.0010
+    or      +0.1612      +0.1472      +0.1612   +0.0000..+0.0000
+    os      +0.1621      +0.1742      +0.1866   +0.0275..+0.0275
+    ot      +0.1699      +0.1591      +0.1731   +0.0103..+0.0103
+    ou      +0.1523      +0.1448      +0.1523   -0.0000..+0.0000
+    pl      +0.1387      +0.1247      +0.1387   +0.0000..+0.0000
+    pu      +0.1336      +0.1196      +0.1336   +0.0000..+0.0000
+    qu      +0.1522      +0.1297      +0.1522   +0.0000..+0.0000
+    r.      +0.1609      +0.1469      +0.1609   +0.0261..+0.0261
+    ra      +0.1336      +0.1196      +0.1336   +0.0000..+0.0000
+    re      +0.1335      +0.1195      +0.1335   +0.0000..+0.0000
+    rg      +0.1532      +0.1393      +0.1533   +0.0000..+0.0001
+    ri      +0.1617      +0.1477      +0.1617   +0.0000..+0.0000
+    ro      +0.1523      +0.1448      +0.1523   -0.0000..+0.0000
+    rv      +0.1609      +0.1469      +0.1609   -0.0000..-0.0000
+    ry      +0.1387      +0.1247      +0.1387   +0.0000..+0.0000
+    se      +0.1335      +0.1195      +0.1335   +0.0000..+0.0038
+    si      +0.1621      +0.1742      +0.1866   +0.0275..+0.0275
+    st      +0.1503      +0.1364      +0.1504   +0.0001..+0.0257
+    sy      +0.1606      +0.1467      +0.1607   +0.0000..+0.0010
+    ta      +0.1905      +0.1827      +0.1961   +0.0058..+0.0058
+    te      +0.1335      +0.1195      +0.1335   +0.0000..+0.0257
+    th      +0.1628      +0.1491      +0.1629   +0.0000..+0.0000
+    ti      +0.1586      +0.1446      +0.1586   +0.0000..+0.0000
+    tr      +0.1699      +0.1591      +0.1731   +0.0031..+0.0031
+    ug      +0.1521      +0.1447      +0.1521   +0.0000..+0.0000
+    ui      +0.1522      +0.1297      +0.1522   +0.0000..+0.0000
+    um      +0.1639      +0.1499      +0.1639   +0.0000..+0.0000
+    ur      +0.1335      +0.1195      +0.1335   +0.0000..+0.0000
+    uu      +0.1746      +0.1666      +0.1800   +0.0159..+0.0159
+    va      +0.1615      +0.1489      +0.1629   +0.0160..+0.0160
+    ve      +0.1521      +0.1381      +0.1521   -0.0000..-0.0000
+    vi      +0.1609      +0.1469      +0.1609   -0.0000..-0.0000
+    wa      +0.1622      +0.1482      +0.1622   +0.0000..+0.0000
+    wh      +0.1336      +0.1196      +0.1336   +0.0000..+0.0000
+    wi      +0.1336      +0.1196      +0.1336   +0.0000..+0.0000
+    ys      +0.1503      +0.1364      +0.1504   +0.0000..+0.0160
+
+thresholds: ink gap < 0.007 in = overlap; < 0.040 = too tight
+
+advance cost, rectb vs base (all 148 captured pairs, em units):
+  mean +0.0043 em (+0.5% of cap)  median +0.0000  min -0.0215  max +0.0522
+  pairs widened: 66  unchanged: 81  tightened: 1
+  |delta| > 0.005 em:   32 / 148
+  |delta| > 0.020 em:   16 / 148
+  |delta| > 0.050 em:    1 / 148
+  |delta| > 0.100 em:    0 / 148
+       base:   0 overlap,   0 too tight, of 148
+       rect:   0 overlap,   0 too tight, of 148
+      rectb:   0 overlap,   0 too tight, of 148

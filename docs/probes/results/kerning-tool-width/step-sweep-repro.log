@@ -1,0 +1,16 @@
+step=0.05 bands=20 h=0.425        rectb:   2 overlap,   4 too tight, of 28
+step=0.05 bands=20 h=1.0        rectb:   2 overlap,   0 too tight, of 28
+step=0.04 bands=25 h=0.425        rectb:   2 overlap,   4 too tight, of 28
+step=0.04 bands=25 h=1.0        rectb:   2 overlap,   0 too tight, of 28
+step=0.0333 bands=30 h=0.425        rectb:   2 overlap,   4 too tight, of 28
+step=0.0333 bands=30 h=1.0        rectb:   2 overlap,   0 too tight, of 28
+step=0.025 bands=40 h=0.425        rectb:   2 overlap,   4 too tight, of 28
+step=0.025 bands=40 h=1.0        rectb:   2 overlap,   0 too tight, of 28
+step=0.02 bands=50 h=0.425        rectb:   2 overlap,   4 too tight, of 28
+step=0.02 bands=50 h=1.0        rectb:   2 overlap,   0 too tight, of 28
+step=0.0154 bands=65 h=0.425        rectb:   2 overlap,   4 too tight, of 28
+step=0.0154 bands=65 h=1.0        rectb:   2 overlap,   0 too tight, of 28
+step=0.0125 bands=80 h=0.425        rectb:   2 overlap,   4 too tight, of 28
+step=0.0125 bands=80 h=1.0        rectb:   2 overlap,   0 too tight, of 28
+step=0.0078 bands=128 h=0.425        rectb:   2 overlap,   4 too tight, of 28
+step=0.0078 bands=128 h=1.0        rectb:   2 overlap,   0 too tight, of 28

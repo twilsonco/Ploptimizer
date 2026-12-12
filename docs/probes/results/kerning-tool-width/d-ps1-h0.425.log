@@ -1,0 +1,66 @@
+2026-12-12 14:58:58 | WARNING  | plt_optimizer.generate.schema | layout 'columns-simple' never rotates labels (simple grid fill), so the 'rotations' term of `packing_priority` never decides anything for this job. The other terms still apply.
+WARNING:plt_optimizer.generate.schema:layout 'columns-simple' never rotates labels (simple grid fill), so the 'rotations' term of `packing_priority` never decides anything for this job. The other terms still apply.
+2026-12-12 14:58:58 | WARNING  | plt_optimizer.generate.resolution | Label helv3 line 0 ('L4. L-C-3'): multi-stroke font 'Helv3' (S3) snapped to 0.0200in, below the gap-free floor 0.0238in; stepped up to 0.0300in to keep the passes overlapping.
+WARNING:plt_optimizer.generate.resolution:Label helv3 line 0 ('L4. L-C-3'): multi-stroke font 'Helv3' (S3) snapped to 0.0200in, below the gap-free floor 0.0238in; stepped up to 0.0300in to keep the passes overlapping.
+2026-12-12 14:58:58 | WARNING  | plt_optimizer.generate.resolution | Label romaine line 0 ('L4. L-C-3'): multi-stroke font 'Romaine' (S3) snapped to 0.0200in, below the gap-free floor 0.0238in; stepped up to 0.0300in to keep the passes overlapping.
+WARNING:plt_optimizer.generate.resolution:Label romaine line 0 ('L4. L-C-3'): multi-stroke font 'Romaine' (S3) snapped to 0.0200in, below the gap-free floor 0.0238in; stepped up to 0.0300in to keep the passes overlapping.
+Generated 'font kern test': 5 PLT file(s), 0 PDF(s) in .probe/out (report: .probe/out/generation_report/report.json)
+
+============================== kerning_penetration_scale=1 text_height=0.425 ==============================
+
+captured 288 kerned pairs
+  pair     font      h    r/h    clg |            base |            rect |           rectb
+    -3     Dino  0.365  0.082  0.060 |  +0.0618 0.1591 |  +0.0618 0.1500 |  +0.0618 0.1500
+    -C     Dino  0.365  0.082  0.060 |  +0.0762 0.3329 |  +0.0954 0.3529 |  +0.0954 0.3529
+    4.     Dino  0.365  0.082  0.060 |  +0.0008 0.1907 |  +0.0008 0.1907 |  +0.0008 0.1907
+    ??     Dino  0.365  0.082  0.060 |  +0.0310 0.3832 |  +0.0913 0.3832 |  +0.0913 0.3832
+    C-     Dino  0.365  0.082  0.060 |  +0.0618 0.1591 |  +0.0618 0.1500 |  +0.0618 0.1500
+    L-     Dino  0.365  0.082  0.060 |  +0.0762 0.3329 |  +0.0954 0.3529 |  +0.0954 0.3529
+    L4     Dino  0.365  0.082  0.060 |  +0.0008 0.1907 |  +0.0008 0.1907 |  +0.0008 0.1907
+    -3    Helv1  0.365  0.082  0.060 |  +0.0965 0.1591 |  +0.0903 0.1543 |  +0.0903 0.1543
+    -C    Helv1  0.365  0.082  0.060 |  +0.0548 0.3390 |  +0.1073 0.4061 |  +0.1073 0.4061
+    4.    Helv1  0.365  0.082  0.060 |  +0.0390 0.1830 |  +0.0390 0.1830 |  +0.0390 0.1830
+    ??    Helv1  0.365  0.082  0.060 |  -0.0042 0.3304 |  +0.0908 0.3995 |  +0.0908 0.3995
+    C-    Helv1  0.365  0.082  0.060 |  +0.0965 0.1591 |  +0.0903 0.1543 |  +0.0903 0.1543
+    L-    Helv1  0.365  0.082  0.060 |  +0.0548 0.3390 |  +0.1073 0.4061 |  +0.1073 0.4061
+    L4    Helv1  0.365  0.082  0.060 |  +0.0390 0.1830 |  +0.0390 0.1830 |  +0.0390 0.1830
+    -3    Helv3  0.380  0.059  0.045 |  +0.0683 0.1497 |  +0.0694 0.1508 |  +0.0694 0.1508
+    -C    Helv3  0.380  0.059  0.045 |  +0.0314 0.3255 |  +0.0822 0.3888 |  +0.0822 0.3888
+    4.    Helv3  0.380  0.059  0.045 |  +0.0156 0.1818 |  +0.0156 0.1832 |  +0.0156 0.1832
+    ??    Helv3  0.380  0.059  0.045 |  +0.0094 0.3026 |  +0.0680 0.4506 |  +0.0680 0.4506
+    C-    Helv3  0.380  0.059  0.045 |  +0.0683 0.1497 |  +0.0694 0.1508 |  +0.0694 0.1508
+    L-    Helv3  0.380  0.059  0.045 |  +0.0314 0.3255 |  +0.0822 0.3888 |  +0.0822 0.3888
+    L4    Helv3  0.380  0.059  0.045 |  +0.0156 0.1818 |  +0.0156 0.1832 |  +0.0156 0.1832
+    -3  Romaine  0.380  0.059  0.045 |  +0.0191 0.1915 |  +0.0845 0.3963 |  +0.0845 0.3963
+    -C  Romaine  0.380  0.059  0.045 |  +0.0678 0.3602 |  +0.0755 0.3679 |  +0.0755 0.3679
+    4.  Romaine  0.380  0.059  0.045 |  +0.0724 0.3963 |  +0.0724 0.3963 |  +0.0724 0.3963
+    ??  Romaine  0.380  0.059  0.045 |  +0.0122 0.3656 |  +0.0382 0.3977 |  +0.0382 0.3977
+    C-  Romaine  0.380  0.059  0.045 |  +0.0191 0.1915 |  +0.0845 0.3963 |  +0.0845 0.3963
+    L-  Romaine  0.380  0.059  0.045 |  +0.0678 0.3602 |  +0.0755 0.3679 |  +0.0755 0.3679
+    L4  Romaine  0.380  0.059  0.045 |  +0.0724 0.3963 |  +0.0724 0.3963 |  +0.0724 0.3963
+
+Worst ink gap per pair across fonts (negative = strokes overlap):
+  pair         base         rect        rectb   d_adv(dil vs base)
+    -3      +0.0191      +0.0618      +0.0618   -0.0091..+0.2048
+    -C      +0.0314      +0.0755      +0.0755   +0.0077..+0.0670
+    4.      +0.0008      +0.0008      +0.0008   +0.0000..+0.0014
+    ??      -0.0042      +0.0382      +0.0382   +0.0000..+0.1480
+    C-      +0.0191      +0.0618      +0.0618   -0.0091..+0.2048
+    L-      +0.0314      +0.0755      +0.0755   +0.0077..+0.0670
+    L4      +0.0008      +0.0008      +0.0008   +0.0000..+0.0014
+
+thresholds: ink gap < 0.007 in = overlap; < 0.040 = too tight
+
+advance cost, rectb vs base (all 28 captured pairs, em units):
+  mean +0.0340 em (+9.1% of cap)  median +0.0014  min -0.0091  max +0.2048
+  pairs widened: 17  unchanged: 7  tightened: 4
+  |delta| > 0.005 em:   15 / 28
+  |delta| > 0.020 em:    9 / 28
+  |delta| > 0.050 em:    8 / 28
+  |delta| > 0.100 em:    3 / 28
+       base:   3 overlap,  11 too tight, of 28
+             overlap: Dino-4., Dino-L4, Helv1-??
+       rect:   2 overlap,   5 too tight, of 28
+             overlap: Dino-4., Dino-L4
+      rectb:   2 overlap,   5 too tight, of 28
+             overlap: Dino-4., Dino-L4
