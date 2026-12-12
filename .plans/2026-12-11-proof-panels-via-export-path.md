@@ -223,7 +223,6 @@ and for ratio 1 vs ratio 2 at a fixed `fig.dpi`.
 5. Docs updated; commits green; plan doc marked done with measured numbers.
 
 ## 7. Probe inventory (all in gitignored `.probe/`, reusable)
-
 * `proof_pdfpath/probe_pdf_panels.py` — PDF page box vs tight-savefig vs shipped geometry.
 * `proof_pdfpath/probe_pdf_pipeline.py` — in-pipeline panel rasters (3 plates, 23 panels).
 * `proof_pdfpath/probe_pipeline_savefig.py` — patched full run + `measure_sheet` on the sheet.
@@ -235,3 +234,50 @@ and for ratio 1 vs ratio 2 at a fixed `fig.dpi`.
 * `proof_inv/probe_hidpi_sim.py`, `proof_inv/measure_panels.py`, `proof_obs/` (canvas
   observer for the user's Mac).
 * `cocoa_probe.py`, `xvfb_cocoa.py` — proof that no display canvas can be created here.
+
+Note (2026-12-12): `.probe/` is disposable scratch and is cleaned periodically — the
+`proof_pdfpath/*` entries above were gone mid-project. What survived, and what the
+verification now runs on, is `.probe/proof_obs/`: `sitecustomize.py` (the observer, tracked
+in git; `PLT_PROOF_OBSERVE_ALL=1` to install it in the panel workers),
+`cocoa_model/sitecustomize.py` (Retina model on every canvas, every draw),
+`probe_hidpi_tight.py` (the export-vs-canvas A/B) and `measure.py` (sheet/panel geometry).
+
+## 8. Result (measured, 2026-12-12)
+
+Shipped: `plotter.tight_figure_box` (inches, never reads `figure.dpi`) +
+`plotter.figure_to_image_tight` (`savefig(format="raw", bbox_inches=box, backend="agg")`,
+size from `int(box * dpi)`, exact `w*h*4` payload check, PNG fallback with a WARNING,
+RGBA composited on white), wired into `compose_proof_sheet`, with `check_panel_geometry`
+comparing against the same box.
+
+| check | result |
+|---|---|
+| CES job, 300 dpi, Agg | sheet **6415x2648, ar 2.4226** (healthy reference 2.4220), **0** geometry warnings |
+| CES job, every canvas stamped `device_pixel_ratio = 2.0` on every draw (44 canvases) | **byte-identical** proof JPEG (MD5 `8bf8a27e866dff00ed8edefcef5d7049`), 0 warnings |
+| determinism, two plain runs | byte-identical proofs |
+| jobset `jobset example.yaml` (2 jobs, shared sheet) | 2973x2648, 0 warnings |
+| one figure, ratios 1.0/1.25/2.0/3.0 | export path **invariant** (1067x452, ar 2.3606, identical ink box); canvas path changes at every ratio (1069x400, ar 2.6725) |
+| gates | `ruff check` clean, `ruff format --check` clean, `mypy plt_optimizer` clean (92 files), full `pytest` = only the 5 known pre-existing failures |
+
+Deviations and corrections to this plan:
+
+1. **The 1.49x production shrink in §3.1 did not exist.** It came from a probe that patched
+  `figure_to_image`, an entry point the panels no longer call. The export with `bbox_inches`
+  is size-correct with or without `backend="agg"`, and with or without a canvas that leaves
+  `figure.dpi` doubled (measured all four combinations: 3549448 bytes = 1687x526 every time).
+  `backend="agg"` is kept for what happens *on the way* — no drawing on the live canvas, no
+  resample by `print_figure`'s final resize — and the code comment says exactly that. The
+  regression test that was written to pin the shrink was **inert and has been deleted**; an
+  inert pin is worse than none.
+2. **Tolerance**: the plan's item (4) said "within a few px"; the floor is **±2 px** at equal
+  dpi (the tight box moves by 1-2 px with the renderer dpi, an honest limit of the
+  measurement, shared with the plate PDFs).
+3. **`-r` removal** (user ruling, m01137): `job-config.json` `proof_collage_args` is now
+  `"-t rows"`. The model field description already said `-r` is deliberately unset — the shop
+  config was the outlier, not the docs, so no schema/JOB_CONFIG.md regeneration was needed.
+4. **T3.4's dpi-600 pipeline run** was replaced by unit-level coverage (`dpi` 100/150/300/600
+  panel geometry + the `-i`/`-S` clamp tests): `proof_panel_dpi` is not a cascading default, so
+  a pipeline run at 600 would mean editing the shop's `job-config.json`.
+5. **T4 (the user's Mac) stays open.** The observer probe now prints the live canvas class and
+  ratio per panel; a headless run shows the pipeline's plate figures sit on a bare
+  `FigureCanvasBase` at ratio 1.0, which is why this never reproduced here.
