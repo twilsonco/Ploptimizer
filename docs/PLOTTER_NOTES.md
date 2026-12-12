@@ -1,8 +1,80 @@
 # Plotter Notes — resolution space of a rasterised figure
 
 Contract for `plt_optimizer/diagnostics/plotter.py`'s raster path
-(`figure_to_image`, `tight_content_box`, `save_figure`). Parent contract:
+(`figure_to_image_tight`, `tight_figure_box`, `figure_to_image`,
+`tight_content_box`, `save_figure`). Parent contract:
 [`../plt_optimizer/diagnostics/AGENTS.md`](../plt_optimizer/diagnostics/AGENTS.md).
+
+## The proof panels use the export path, not the canvas
+
+`figure_to_image_tight(fig, dpi=N)` renders a proof panel by asking matplotlib
+for the same export it uses for the plate PDFs:
+
+```
+box = tight_figure_box(fig, N)                      # INCHES, never reads figure.dpi
+fig.savefig(payload, format="raw", dpi=N, bbox_inches=box, backend="agg")
+size = int(box.width * N), int(box.height * N)      # matplotlib floors, it does not round
+```
+
+then checks the payload is exactly `width * height * 4` bytes (a mismatch logs a
+WARNING and re-renders through `_png_raster`, which decodes its own dimensions),
+and composites the RGBA export onto the requested facecolor.
+
+`backend="agg"` makes matplotlib build a private `FigureCanvasAgg`, pin its
+device pixel ratio to 1 and stamp `figure.dpi` for the export. The exported
+*size* is correct with or without it; it is passed so the export never draws on
+the figure's live canvas, which on a Retina display means rasterising at
+`N * ratio` and letting `print_figure`'s final resize resample the artwork, and
+on a window-system canvas means the export can be resized mid-draw.
+
+Measured invariance (this is the property the whole bug class turns on):
+
+| measurement | export path | canvas path (`figure_to_image`) |
+|---|---|---|
+| one figure, device pixel ratios 1.0 / 1.25 / 2.0 / 3.0 | 1067×452, ar 2.3606, identical ink box at every ratio | 1069×400, ar 2.6725 — changes at every ratio |
+| full CES job, every canvas stamped `ratio = 2.0` on every draw | proof JPEG **byte-identical** to the unstamped run (MD5 `8bf8a27e…`) | the shipped defect (fingerprint below) |
+| full CES job, 300 dpi | sheet 6415×2648, ar 2.4226, zero geometry warnings | sheet 3512×1364, ar 2.5748 |
+| jobset shared sheet, 2 jobs | 2973×2648, zero warnings | — |
+
+`tight_content_box` keeps its pixel view for existing callers, and both views
+come from one measurement: `figure_to_image`'s crop and `check_panel_geometry`
+scale `tight_figure_box` by `dpi`, so the panel, its aspect and the guard cannot
+drift apart. The canvas path stays in service for the plain PNG/JPEG exports;
+the panels no longer touch it.
+
+One collage rule belongs here because it is the same geometry: leave the target
+aspect ratio `-r` out of `proof_collage_args`. The layout is computed from the
+plates' own content aspects; a fixed `-r` makes the engine resample the panels
+(shrunken gutters, plates running into each other). `job-config.json` carried
+`-t rows -r 1.5` against that rule and now carries `-t rows`.
+
+## Traps, measured
+
+- **Byte counts do not identify a raster.** `width * height * 4` equals
+  `height * width * 4`, and `Image.frombytes` accepts any factorisation, so a
+  transposed decode is undetectable from the payload. The size must come from
+  the requested box; a landscape figure decoded from a swapped pair is taller
+  than wide, which is what `test_panel_size_comes_from_the_requested_box` pins.
+- **matplotlib floors the export size**: `int(bbox.width * dpi)`, not `round()`.
+  Rounding here is a 1 px disagreement with the raster on the common box, which
+  trips the length check on every panel.
+- **The tight box is renderer-dpi sensitive by a few pixels** (the plate PDFs
+  share this). So the cross-canvas assertions are geometry — aspect and fill
+  within 1 %, no ink on an edge — and byte identity is asserted only for repeats
+  on the same machine. `abs(±2 px)` is the floor for same-dpi comparisons.
+- **Never derive the crop box through `figure.dpi`.**
+  `tight_content_box`'s `dpi / fig.get_dpi()` rescale is only valid while
+  `fig.get_dpi()` is the dpi the raster was made at; a canvas at device pixel
+  ratio `r` leaves `figure.dpi = r * dpi`, and the box shrinks by `r`. That is
+  the arithmetic behind the Retina fingerprint below, and the reason the inches
+  view exists.
+- **A probe that patches an entry point production no longer calls measures the
+  probe.** A 1.49× sheet shrink attributed to "the export honoured the stamped
+  dpi" came from a `sitecustomize` that replaced `figure_to_image`; the panels
+  had moved to the export path, and the export with `bbox_inches` is size-correct
+  with or without `backend="agg"` and with or without a canvas that leaves
+  `figure.dpi` doubled. Do not pin behaviour to a number that cannot be
+  reproduced through the shipped call path.
 
 ## The invariant: one raster, one resolution space
 
@@ -94,13 +166,19 @@ emitting PLTs.
 
 ## Regression pins
 
-- `tests/test_diagnostics.py::TestHighDpiCanvasRaster` — raster size, ink
-  geometry and edge-clipping across device pixel ratios 1.0/1.25/2.0/3.0, the
-  Cocoa "ratio re-applied inside `draw()`" pattern, and restoration of
-  `figure.dpi` / `device_pixel_ratio`. Every ratio-1 case passes with and
-  without the fix, so the Windows/headless path is frozen.
+- `tests/test_proof_composite.py::TestPanelExportPath` — the export path: the
+  inches box and its agreement with the pixel view, the size coming from the
+  requested box (including the orientation-ambiguity trap), byte-identical
+  rasters across device pixel ratios 1.0/2.0/3.0, immunity to a canvas that
+  stamps `figure.dpi` from inside `draw()`, geometry scaling across dpi
+  100/150/300/600, and degenerate figures (no axes, empty axes) never raising.
 - `tests/test_proof_composite.py::TestPanelGeometry` — the guard fires on the
   shipped numbers and stays quiet on a healthy panel.
+- `tests/test_diagnostics.py::TestHighDpiCanvasRaster` — the canvas path: raster
+  size, ink geometry and edge-clipping across device pixel ratios
+  1.0/1.25/2.0/3.0, the Cocoa "ratio re-applied inside `draw()`" pattern, and
+  restoration of `figure.dpi` / `device_pixel_ratio`. Every ratio-1 case passes
+  with and without the fix, so the Windows/headless path is frozen.
 - Measured effect at ratio 1 (Windows): **none** — a battery of 36 panels (6
   figure shapes × dpi 100/150/300 × tight and full) rendered from the pre-fix
   tree and the fixed tree is byte-identical (`.probe/proof_inv/render_battery.py

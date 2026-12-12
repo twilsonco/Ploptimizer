@@ -1424,9 +1424,14 @@ other artifact carries. It is reported on `PerCutterExport.proof_jpeg`, in `repo
 `outputs.proof_jpeg`, and as the `Proof:` line of `summary.txt`.
 
 - **Panels are rasterized offscreen** while each proof is written:
-  `plotter.figure_to_image(fig, dpi=PROOF_PANEL_DPI, crop_tight=True)` renders the figure into memory
-  (Agg `buffer_rgba`; the PDF-only canvas through a `savefig("png")` round-trip) and crops it to its
-  **drawn content**, `_write_simple_plots` closes every plate figure it is done with
+  `plotter.figure_to_image_tight(fig, dpi=PROOF_PANEL_DPI)` exports the figure through matplotlib's
+  own `savefig(format="raw", bbox_inches=...)` path — the machinery that writes the plate PDFs, on a
+  private ratio-1 Agg canvas — at the box `plotter.tight_figure_box(fig, dpi)` measured in INCHES,
+  so a panel is the plate's **drawn content** and can never inherit a display's device pixel ratio
+  (`figure_to_image`'s canvas-buffer path is what produced the over-zoomed Retina proof sheets;
+  contract + fingerprint: [`../../docs/PLOTTER_NOTES.md`](../../docs/PLOTTER_NOTES.md)),
+  `check_panel_geometry` logs a WARNING naming any plate whose raster disagrees with its box,
+  `_write_simple_plots` closes every plate figure it is done with
   (`plotter.close_figure`) so a jobset's worth of proofs does not pile up in pyplot's figure manager,
   and the panels are written as JPEGs into `<output_dir>/proof_panels/` (`panel_jpeg_dir`) because the
   engine reads its images from disk — that directory is scratch: the `plate*.jpeg` files are deleted on
@@ -1444,6 +1449,9 @@ other artifact carries. It is reported on `PerCutterExport.proof_jpeg`, in `repo
   bleeding neighbours' edges together. That collapse is why `collage_layout` replays upstream's
   arithmetic instead of guessing at it:
   - `-r` is the **row-forcing** value `row_forcing_aspect(mean_aspect, n) = (2*ar/(ar+1))**2 * n**2`,
+    computed from the plates' own aspects. `proof_collage_args` must NOT pass a fixed `-r`: it pins the
+    row shape, so the engine resamples the panels to reach it (shrunken gutters, plates touching).
+    `job-config.json` carried `-t rows -r 1.5` against that rule and now carries `-t rows`.
     the value that makes upstream's row count come out at **one row**, so no row is ever resampled to
     another's width. It is deliberately absent from `PROOF_COLLAGE_DEFAULT_ARGS`; a shop that writes
     `-r` in `proof_collage_args` wins, and the adapter detects the pin with `aspect_provided()` on the

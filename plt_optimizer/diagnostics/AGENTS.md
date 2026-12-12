@@ -53,6 +53,17 @@ never raises on matplotlib-free machines. Therefore:
   never touches emitted toolpaths.
 - `_safe_range` keeps degenerate spans from collapsing axes, using
   `math.isclose` per root §1.
+- **Raster paths, two of them, and only one touches the display.**
+  `figure_to_image_tight(fig, dpi)` + `tight_figure_box(fig, dpi)` render the
+  proof panels through matplotlib's own export (`savefig(format="raw",
+  bbox_inches=<inches box>, backend="agg")`), so the panel is the same render as
+  the plate PDF and cannot inherit a display's device pixel ratio;
+  `tight_figure_box` returns INCHES and must never read `fig.get_dpi()`, and the
+  raster size comes from the box with matplotlib's own floor
+  (`int(box.width * dpi)`) plus an exact `w*h*4` payload check. `figure_to_image`
+  (canvas buffer, ratio pinned, `_crop_to_content`) stays for the plain PNG/JPEG
+  exports. Full contract, the measured Retina fingerprint and the traps:
+  [`../../docs/PLOTTER_NOTES.md`](../../docs/PLOTTER_NOTES.md).
 
 ## `stroke_geometry.py` + `plot_physical_strokes` (true cutter widths)
 
