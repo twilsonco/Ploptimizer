@@ -10,6 +10,7 @@ import math
 import re
 import sys
 import warnings
+from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -459,6 +460,139 @@ class TestPlotPltDocumentWithSegments:
 
         assert "Cutting Distance:" in full_text
         assert "Rapid Travel:" in full_text
+
+
+class TestAxisPadding:
+    """Tests for the ``axis_padding_inches`` knob on the proof plotters.
+
+    The plotters used to pad the axes by 10% of the *content range* on EACH side
+    (a 1.2x page: 2.4in x 1.6in around a 24x16 plate, i.e. a fixed 30.6% of every
+    proof page wasted). The knob is a fixed number of inches per side, default
+    0.0, and degenerate extents keep the :func:`_safe_range` floor so a zero-span
+    drawing never collapses its axis.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _close_figures(self) -> Iterator[None]:
+        """Close figures created by the tests."""
+        yield
+        plt.close("all")
+
+    @staticmethod
+    def _rect_path(width_in: float = 24.0, height_in: float = 16.0) -> StrokePath:
+        """Closed rectangle with exact inch extents, in plotter units.
+
+        Args:
+            width_in: Width in inches.
+            height_in: Height in inches.
+
+        Returns:
+            A cutting path whose ink extents are exactly ``width_in`` x
+            ``height_in`` inches (``U`` is one inch in device units).
+        """
+        width = width_in * U
+        height = height_in * U
+        corners = [(0.0, 0.0), (width, 0.0), (width, height), (0.0, height), (0.0, 0.0)]
+        return StrokePath(
+            segments=tuple(
+                StrokeSegment(
+                    start=Coordinate(x0, y0),
+                    end=Coordinate(x1, y1),
+                    is_cutting=True,
+                )
+                for (x0, y0), (x1, y1) in zip(corners, corners[1:])
+            )
+        )
+
+    def test_zero_padding_frames_the_ink_exactly(self) -> None:
+        """Padding 0.0 puts the limits on the ink extents, y axis still inverted."""
+        doc = PLTDocument(stroke_paths=[self._rect_path()])
+
+        fig = plot_plt_document(doc, axis_padding_inches=0.0)
+
+        ax = fig.axes[0]
+        assert ax.get_xlim() == pytest.approx((0.0, 24.0), abs=1e-6)
+        assert ax.get_ylim() == pytest.approx((16.0, 0.0), abs=1e-6)
+
+    def test_padding_is_fixed_inches_per_side(self) -> None:
+        """A set value is inches per side, not a fraction of the content range."""
+        doc = PLTDocument(stroke_paths=[self._rect_path()])
+
+        fig = plot_plt_document(doc, axis_padding_inches=0.5)
+
+        ax = fig.axes[0]
+        assert ax.get_xlim() == pytest.approx((-0.5, 24.5), abs=1e-6)
+        assert ax.get_ylim() == pytest.approx((16.5, -0.5), abs=1e-6)
+
+    def test_padding_does_not_scale_with_the_content_range(self) -> None:
+        """Regression pin: a 24in plate pads in inches, never by 2.4in.
+
+        The old range-proportional pad made a small label and a full plate waste
+        the same 30.6% of their proof pages.
+        """
+        big = plot_plt_document(PLTDocument(stroke_paths=[self._rect_path(24.0, 16.0)]))
+        small = plot_plt_document(PLTDocument(stroke_paths=[self._rect_path(2.0, 1.0)]))
+
+        big_x = big.axes[0].get_xlim()
+        small_x = small.axes[0].get_xlim()
+        assert big_x[1] - big_x[0] == pytest.approx(24.0, abs=1e-6)
+        assert small_x[1] - small_x[0] == pytest.approx(2.0, abs=1e-6)
+
+    def test_physical_strokes_padding_is_inches_per_side(self) -> None:
+        """The physical-stroke preview uses the same inches-per-side rule.
+
+        Its extents are the expanded ink envelope, i.e. half the cutter width
+        outside the centerlines, so the margin is measured from that envelope.
+        """
+        width_inches = 0.030
+        path = self._rect_path()
+        layer = PhysicalStrokeLayer(
+            segments=path.segments,
+            width_inches=width_inches,
+            label="0.030 txt",
+        )
+        half_cutter = width_inches / 2.0
+
+        fig = plot_physical_strokes([layer], axis_padding_inches=1.0)
+
+        ax = fig.axes[0]
+        assert ax.get_xlim() == pytest.approx(
+            (-half_cutter - 1.0, 24.0 + half_cutter + 1.0), abs=1e-6
+        )
+        assert ax.get_ylim() == pytest.approx(
+            (16.0 + half_cutter + 1.0, -half_cutter - 1.0), abs=1e-6
+        )
+
+    @pytest.mark.parametrize(
+        "points",
+        [
+            [(0.0, 0.0), (0.0, 4.0 * U)],  # zero width (vertical line)
+            [(0.0, 0.0), (4.0 * U, 0.0)],  # zero height (horizontal line)
+            [(2.0 * U, 2.0 * U), (2.0 * U, 2.0 * U)],  # zero-length segment
+        ],
+        ids=["vertical", "horizontal", "point"],
+    )
+    def test_degenerate_extents_keep_a_positive_axis_span(
+        self, points: list[tuple[float, float]]
+    ) -> None:
+        """Zero-span drawings fall back to the `_safe_range` floor at pad 0.0."""
+        segments = tuple(
+            StrokeSegment(
+                start=Coordinate(x0, y0),
+                end=Coordinate(x1, y1),
+                is_cutting=True,
+            )
+            for (x0, y0), (x1, y1) in zip(points, points[1:])
+        )
+        doc = PLTDocument(stroke_paths=[StrokePath(segments=segments)])
+
+        fig = plot_plt_document(doc, axis_padding_inches=0.0)
+
+        ax = fig.axes[0]
+        x_lo, x_hi = ax.get_xlim()
+        y_first, y_second = ax.get_ylim()
+        assert x_hi > x_lo
+        assert y_first > y_second  # y is inverted: the larger value comes first
 
 
 class TestPlotStrokePath:
@@ -1992,11 +2126,13 @@ class TestSafeRange:
 class TestAxisLimitsSafeRangeIntegration:
     """Integration tests verifying axis limits honor _safe_range behavior."""
 
-    def test_axis_limits_include_padding_for_normal_range(self) -> None:
-        """Normal range produces axis limits with 10% symmetric padding.
+    def test_axis_limits_frame_the_ink_by_default(self) -> None:
+        """Normal range frames the ink exactly; the pad is inches per side.
 
         Plotter units are 1/1016 inch (HPGL's default 0.025 mm step), so
-        Coordinate(10 * U, 0) = 10 inches.
+        Coordinate(10 * U, 0) = 10 inches. The pad used to be 10% of the range
+        on each side (this span -> xlim (-1, 11)); it is now the configured
+        inches, 0.0 by default.
         """
         seg = StrokeSegment(
             start=Coordinate(0, 0),
@@ -2007,8 +2143,13 @@ class TestAxisLimitsSafeRangeIntegration:
         doc = PLTDocument(stroke_paths=[path])
         fig = plot_plt_document(doc)
         ax = fig.axes[0]
-        # 10 inch span -> padding 1.0 each side -> xlim (-1, 11)
         x_min, x_max = ax.get_xlim()
+        assert x_min == pytest.approx(0.0)
+        assert x_max == pytest.approx(10.0)
+        plt.close(fig)
+
+        fig = plot_plt_document(doc, axis_padding_inches=1.0)
+        x_min, x_max = fig.axes[0].get_xlim()
         assert x_min == pytest.approx(-1.0)
         assert x_max == pytest.approx(11.0)
         plt.close(fig)
@@ -2072,10 +2213,10 @@ class TestAxisLimitsSafeRangeIntegration:
         y_bottom, y_top = ax.get_ylim()
         # plate_height = max(y) = 20000 units = 20 inches
         # Display Y range: 20000-20000=0 inches (top) to 20000-0=20 inches (bottom)
-        # Span 20 inches -> padding 2.0 inches
-        # With inverted y-axis: bottom (visually) has higher value
-        assert y_bottom == pytest.approx(20 + 2.0)
-        assert y_top == pytest.approx(0 - 2.0)
+        # The default pad is 0.0, so the limits are the ink extents; with the
+        # inverted y-axis the visual bottom carries the higher value.
+        assert y_bottom == pytest.approx(20.0)
+        assert y_top == pytest.approx(0.0)
         plt.close(fig)
 
     def test_no_axis_limit_regression_floating_point(self) -> None:
@@ -2254,17 +2395,21 @@ class TestShowAxesAndTitle:
         plt.close(fig)
 
     def test_clean_mode_keeps_geometry_limits(self) -> None:
-        """With both flags off the padded data limits are preserved."""
+        """With both flags off the data limits are preserved."""
         fig = plot_plt_document(
             self._make_doc(), show_axes=False, show_title=False, gridlines=False
         )
         ax = fig.axes[0]
         x_lo, x_hi = sorted(ax.get_xlim())
         y_lo, y_hi = sorted(ax.get_ylim())
-        # The 0-12in x 0-8in span fits inside the padded limits (sorted so the
-        # inverted y-axis convention never leaks into the assertion).
-        assert x_lo < 0.0 and x_hi > 12.0
-        assert y_lo < 0.0 and y_hi > 8.0
+        # The fixture spans 12000 x 8000 device units, i.e. 12000/1016 x
+        # 8000/1016 inches; the default pad is 0.0 so the limits are the ink
+        # extents, and the flag-off mode must not change that. (sorted so the
+        # inverted y-axis convention never leaks into the assertion.)
+        assert x_lo == pytest.approx(0.0)
+        assert x_hi == pytest.approx(12000 / U)
+        assert y_lo == pytest.approx(0.0)
+        assert y_hi == pytest.approx(8000 / U)
         plt.close(fig)
 
 
@@ -2452,18 +2597,24 @@ class TestPlotPhysicalStrokes:
         assert len(fig.axes[0].patches) == 1
         plt.close(fig)
 
-    def test_limits_include_half_width_beyond_centerlines(self) -> None:
-        """Axis limits wrap the ink envelope (centerline + half width) padded."""
+    def test_limits_wrap_the_half_width_envelope(self) -> None:
+        """Axis limits wrap the ink envelope (centerline + half width) exactly.
+
+        The default pad is 0.0, so the limits are the envelope; a positive pad
+        widens it by those inches on each side.
+        """
         layer = PhysicalStrokeLayer(
             segments=[_phys_segment(0, 0, 10 * U, 0)],
             width_inches=0.2,
         )
         fig = plot_physical_strokes([layer])
         ax = fig.axes[0]
-        x_lo, x_hi = sorted(ax.get_xlim())
-        # Ink spans -0.1 .. 10.1 in; 10% padding widens both sides further.
-        assert x_lo < -0.1
-        assert x_hi > 10.1
+        # Ink envelope: -0.1 .. 10.1 in.
+        assert sorted(ax.get_xlim()) == pytest.approx([-0.1, 10.1])
+        plt.close(fig)
+
+        fig = plot_physical_strokes([layer], axis_padding_inches=0.5)
+        assert sorted(fig.axes[0].get_xlim()) == pytest.approx([-0.6, 10.6])
         plt.close(fig)
 
     def test_y_axis_inverted_like_plot_plt_document(self) -> None:
@@ -2717,7 +2868,14 @@ class TestPlotPhysicalStrokesColors:
         fig = plot_physical_strokes([layer], fills=[fill])
         ax = fig.axes[0]
         _x_lo, x_hi = sorted(ax.get_xlim())
-        assert x_hi > 30.0
+        # The fill is part of the ink envelope, so its right edge (30 in) is
+        # the limit - the default pad adds nothing.
+        assert x_hi == pytest.approx(30.0)
+        plt.close(fig)
+
+        fig = plot_physical_strokes([layer], fills=[fill], axis_padding_inches=0.5)
+        _x_lo, x_hi = sorted(fig.axes[0].get_xlim())
+        assert x_hi == pytest.approx(30.5)
         plt.close(fig)
 
 

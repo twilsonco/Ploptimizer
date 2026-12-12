@@ -3670,6 +3670,17 @@ class JobSpec(LabelAttributes):
             "Instance count for root-level single-label jobs; not allowed with replacement files."
         ),
     )
+    proof_plot_padding: Optional[ExprFloat] = Field(
+        default=None,
+        ge=0.0,
+        le=6.0,
+        description=(
+            "Empty inches between the ink and the edge of every proof plot (the "
+            "per-cutter and per-plate PDFs and the collage panel), PER SIDE; 0.0 "
+            "frames the ink exactly. Unset uses `job-config.json` "
+            "`defaults.proof_plot_padding`."
+        ),
+    )
     content: Optional[list[ContentEntry]] = Field(
         default=None,
         description=(

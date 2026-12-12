@@ -100,6 +100,7 @@
   "auto_line_spacing_interline_to_top_bottom_ratio": 1.3,
   "proof_collage_args": "-t rows",
   "proof_panel_dpi": 300,
+  "proof_plot_padding": 0.0,
   "tool_options": {
     "cutting_velocity": {
       "name": "cutting velocity",

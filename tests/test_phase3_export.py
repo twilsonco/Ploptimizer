@@ -387,6 +387,119 @@ class TestExportAndOptimizePhase3:
         assert [n for n in simple_calls if n.startswith("all_")]
         assert not any(n.startswith("all_") for n in physical_calls)
 
+    def test_every_proof_plot_forwards_the_configured_axis_padding(self, tmp_path: Path) -> None:
+        """No proof-plot call site is left on the old range-proportional pad.
+
+        The knob has to reach the per-file previews, the combined proof (the
+        collage panel's figure) and the ``*_default.pdf`` diagnostics, so each is
+        recorded here: a call site that forgot the argument shows up as
+        ``MISSING``.
+        """
+        from unittest.mock import MagicMock, patch
+
+        from plt_optimizer.generate.vectorize import _write_simple_plots, write_default_plots
+
+        job = parse_yaml("tests_deps/test123_spec.yaml")
+        resolved_labels = resolve_job_spec(job)
+        result = export_per_cutter_plts(
+            resolved_labels,
+            output_dir=tmp_path,
+            job_id="pad",
+            optimize=False,
+            plots=False,
+        )
+
+        recorded: list[Any] = []
+
+        def _record(*args: Any, **kwargs: Any) -> MagicMock:
+            recorded.append(kwargs.get("axis_padding_inches", "MISSING"))
+            return MagicMock()
+
+        with patch(
+            "plt_optimizer.diagnostics.plotter.plot_plt_document", side_effect=_record
+        ), patch("plt_optimizer.diagnostics.plotter.plot_physical_strokes", side_effect=_record):
+            _write_simple_plots(tmp_path, "pad", result, axis_padding_inches=0.5)
+            write_default_plots(tmp_path, "pad", result, axis_padding_inches=0.5)
+
+        assert recorded, "no proof plots were rendered"
+        assert recorded.count("MISSING") == 0, f"call sites without the knob: {recorded}"
+        assert all(value == pytest.approx(0.5) for value in recorded), recorded
+
+    def test_proof_axis_padding_resolution_prefers_the_spec(self, tmp_path: Path) -> None:
+        """Spec value wins, then the shop config, then flush (0.0)."""
+        from plt_optimizer.generate.job_config import load_job_config
+        from plt_optimizer.generate.schema import JobSpec
+        from plt_optimizer.generate.vectorize import _resolve_proof_axis_padding
+
+        def _spec(**overrides: Any) -> JobSpec:
+            payload: dict[str, Any] = {
+                "name": "J",
+                "width": 2.0,
+                "height": 1.0,
+                "labels": [{"id": "l1", "content": [{"text": "Hi"}]}],
+            }
+            payload.update(overrides)
+            return JobSpec.model_validate(payload)
+
+        config_path = tmp_path / "job-config.json"
+        config_path.write_text(json.dumps({"proof_plot_padding": 0.25}), encoding="utf-8")
+        config = load_job_config(config_path)
+        assert config is not None
+
+        assert _resolve_proof_axis_padding(_spec(), None) == pytest.approx(0.0)
+        assert _resolve_proof_axis_padding(_spec(), config) == pytest.approx(0.25)
+        assert _resolve_proof_axis_padding(_spec(proof_plot_padding=1.5), config) == pytest.approx(
+            1.5
+        )
+        # An explicit 0.0 on the spec is a decision, not "unset".
+        assert _resolve_proof_axis_padding(_spec(proof_plot_padding=0.0), config) == (
+            pytest.approx(0.0)
+        )
+
+    def test_the_spec_padding_reaches_the_plots_the_export_renders(self, tmp_path: Path) -> None:
+        """Plumbing pin: a spec-level value reaches every plot the export makes.
+
+        The observable is the value handed to the plotter, not the PDF page. The
+        proof figure is a fixed 16x9 canvas with an equal aspect, so the page is
+        not ink-scaled: a pad changes the ink's share of the plot area, not the
+        page size (measured on the CES job - a 2.4in pad made the plate-1 page
+        11.81in wide, 0.0 made it 12.79in). The flush-framing behaviour itself is
+        pinned at the plotter (``tests/test_plotter.py``).
+        """
+        from unittest.mock import MagicMock, patch
+
+        from plt_optimizer.generate.schema import JobSpec
+
+        spec = JobSpec.model_validate(
+            {
+                "name": "Pad probe",
+                "width": 24.0,
+                "height": 16.0,
+                "proof_plot_padding": 2.5,
+                "labels": [{"id": "l1", "content": [{"text": "PADPADPAD"}]}],
+            }
+        )
+        recorded: list[Any] = []
+
+        def _record(*args: Any, **kwargs: Any) -> MagicMock:
+            recorded.append(kwargs.get("axis_padding_inches", "MISSING"))
+            return MagicMock()
+
+        with patch(
+            "plt_optimizer.diagnostics.plotter.plot_plt_document", side_effect=_record
+        ), patch("plt_optimizer.diagnostics.plotter.plot_physical_strokes", side_effect=_record):
+            export_per_cutter_plts(
+                resolve_job_spec(spec),
+                output_dir=tmp_path,
+                job_id="padspec",
+                plots=True,
+                job_spec=spec,
+            )
+
+        assert recorded, "the export rendered no proof plots"
+        assert recorded.count("MISSING") == 0, f"call sites without the knob: {recorded}"
+        assert all(value == pytest.approx(2.5) for value in recorded), recorded
+
     def test_export_per_cutter_skips_empty_groups(self, tmp_path: Path) -> None:
         """A job without holes still gets a borders file; no empty text files."""
         job = parse_yaml("tests_deps/test123_spec.yaml")

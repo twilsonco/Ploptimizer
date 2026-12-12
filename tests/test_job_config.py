@@ -289,6 +289,59 @@ class TestJobDefaultsModel:
         with pytest.raises(ValidationError):
             JobDefaults(**{"new_line": True})  # type: ignore
 
+    def test_proof_plot_padding_defaults_to_flush(self) -> None:
+        """Proof plots frame the ink exactly unless the shop asks for margin.
+
+        The plotters used to pad by 10% of the content range on each side (2.4in
+        around a 24in plate); 0.0 is the shipped replacement.
+        """
+        assert JobDefaults().proof_plot_padding == pytest.approx(0.0)
+
+    def test_proof_plot_padding_accepts_an_expression(self) -> None:
+        """The knob is an ExprFloat, so a config may write ``\"24*0.02\"``."""
+        defaults = JobDefaults(proof_plot_padding="24*0.02")
+        assert defaults.proof_plot_padding == pytest.approx(0.48)
+
+    def test_proof_plot_padding_negative_rejected(self) -> None:
+        """Negative padding would crop the ink, so it is refused."""
+        with pytest.raises(ValidationError):
+            JobDefaults(proof_plot_padding=-0.1)
+
+    def test_proof_plot_padding_is_a_job_layer_field(self) -> None:
+        """Specs may declare it, so it belongs to the job-layer registry."""
+        assert "proof_plot_padding" in _JOB_LAYER_FIELDS
+
+    def test_proof_plot_padding_injects_into_the_job(self, tmp_path: Path) -> None:
+        """A spec omitting the knob receives the config's job-level value."""
+        path = _write_config(tmp_path, {"proof_plot_padding": 0.25})
+        config = load_job_config(path)
+        assert config is not None
+        filled = apply_job_config_defaults({"name": "J", "width": 2.0, "height": 1.0}, config)
+        assert filled["proof_plot_padding"] == pytest.approx(0.25)
+
+    def test_a_spec_padding_wins_over_the_config(self, tmp_path: Path) -> None:
+        """A job spec that declares the padding keeps it (the config is a default)."""
+        path = _write_config(tmp_path, {"proof_plot_padding": 0.25})
+        config = load_job_config(path)
+        assert config is not None
+        filled = apply_job_config_defaults(
+            {"name": "J", "width": 2.0, "height": 1.0, "proof_plot_padding": 0.0},
+            config,
+        )
+        assert filled["proof_plot_padding"] == pytest.approx(0.0)
+
+    def test_job_spec_padding_defaults_to_unset_not_zero(self) -> None:
+        """Unset on a spec means \"ask the shop config\", so it stays None."""
+        spec = JobSpec.model_validate(_minimal_job(width=2.0, height=1.0))
+        assert spec.proof_plot_padding is None
+
+    def test_job_spec_padding_accepts_an_expression(self) -> None:
+        """A spec writes the same expression form as the config."""
+        spec = JobSpec.model_validate(
+            _minimal_job(width=2.0, height=1.0, proof_plot_padding="2*0.25")
+        )
+        assert spec.proof_plot_padding == pytest.approx(0.5)
+
     def test_cutter_downsize_config_fields(self) -> None:
         """cutter_downsize/max_cutter_downsizes are legal shop defaults."""
         defaults = JobDefaults(cutter_downsize=False, max_cutter_downsizes=2)

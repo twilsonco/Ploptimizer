@@ -1751,6 +1751,30 @@ def _warn_split_layers(
         )
 
 
+def _resolve_proof_axis_padding(
+    job_spec: Optional[JobSpec], job_config: Optional[JobConfig]
+) -> float:
+    """Inches of proof-plot margin to request, job level first.
+
+    A spec value wins (an explicit ``0.0`` is a decision, not "unset"), then the
+    shop ``job-config.json`` default, then flush framing - the same precedence
+    the neighbouring proof knobs follow.
+
+    Args:
+        job_spec: The job spec, when the caller has one.
+        job_config: The loaded shop config, when one was provided.
+
+    Returns:
+        Empty inches to leave between the ink and each edge of every proof
+        plot, per side.
+    """
+    if job_spec is not None and job_spec.proof_plot_padding is not None:
+        return float(job_spec.proof_plot_padding)
+    if job_config is not None:
+        return float(job_config.defaults.proof_plot_padding)
+    return 0.0
+
+
 def export_per_cutter_plts(
     resolved_labels: list[ResolvedLabel],
     provided_plates: list[PlateSpec] | None = None,
@@ -2589,6 +2613,7 @@ def export_per_cutter_plts(
     proof_panel_dpi = (
         job_config.defaults.proof_panel_dpi if job_config is not None else PROOF_PANEL_DPI
     )
+    proof_axis_padding = _resolve_proof_axis_padding(job_spec, job_config)
     # The PDF directory follows the plt/ rule, at the same late point: a run's
     # proofs are exactly its own, so the proof of a retired revision is not
     # left beside the current sheets. A run that writes no PDFs at all (the
@@ -2616,11 +2641,17 @@ def export_per_cutter_plts(
                 provenance=provenance,
                 proof_collage_args=proof_collage_args,
                 proof_panel_dpi=proof_panel_dpi,
+                axis_padding_inches=proof_axis_padding,
             )
     if default_plots:
         with stage_timer("default_plots", _LOG, timings=stage_timings):
             result.default_pdf_paths = write_default_plots(
-                output_dir, job_id, result, name=name, text_height=text_height
+                output_dir,
+                job_id,
+                result,
+                name=name,
+                text_height=text_height,
+                axis_padding_inches=proof_axis_padding,
             )
 
     return result
@@ -2641,6 +2672,7 @@ def _write_simple_plots(
     provenance: Optional[JobProvenance] = None,
     proof_collage_args: str = "",
     proof_panel_dpi: int = PROOF_PANEL_DPI,
+    axis_padding_inches: float = 0.0,
 ) -> list[Path]:
     """Write true-stroke-width PDF previews for a per-cutter export.
 
@@ -2751,6 +2783,10 @@ def _write_simple_plots(
             inch of material (``job-config.json`` ``proof_panel_dpi``, default
             :data:`~plt_optimizer.generate.proof_composite.PROOF_PANEL_DPI`).
             This is what decides how legible the proof sheet is.
+        axis_padding_inches: Empty inches between the ink and each edge of every
+            proof plot, per side (``job-config.json`` ``proof_plot_padding``,
+            0.0 = frame the ink exactly). Forwarded to every plot, so the PDFs
+            and the collage panel frame the same geometry.
 
     Returns:
         List of written PDF paths.
@@ -2955,6 +2991,7 @@ def _write_simple_plots(
                 output_path=pdf_path,
                 title=title,
                 show_plot=False,
+                axis_padding_inches=axis_padding_inches,
             )
         else:
             plot_plt_document(
@@ -2964,6 +3001,7 @@ def _write_simple_plots(
                 show_plot=False,
                 simple_mode=True,
                 is_structural=is_structural,
+                axis_padding_inches=axis_padding_inches,
             )
         pdf_paths.append(pdf_path)
 
@@ -3084,6 +3122,7 @@ def _write_simple_plots(
                 fills=fills,
                 background_color=preview_background,
                 overlay_boxes=overlay_boxes,
+                axis_padding_inches=axis_padding_inches,
             )
         else:
             # No pen widths (synthetic export) or no per-pen geometry:
@@ -3096,6 +3135,7 @@ def _write_simple_plots(
                 show_plot=False,
                 simple_mode=True,
                 gridlines=False,
+                axis_padding_inches=axis_padding_inches,
             )
         pdf_paths.append(pdf_path)
         return figure
@@ -3236,6 +3276,7 @@ def write_default_plots(
     name: str = "",
     text_height: float | None = None,
     include_combined: bool = True,
+    axis_padding_inches: float = 0.0,
 ) -> list[Path]:
     """Write color-coded ``*_default.pdf`` diagnostic plots for an export.
 
@@ -3260,6 +3301,8 @@ def write_default_plots(
         include_combined: When True (the default), also render the
             combined per-plate default plot (text + borders + holes
             together). Set False to produce only the per-cutter plots.
+        axis_padding_inches: Empty inches between the ink and each edge of the
+            plot, per side (``job-config.json`` ``proof_plot_padding``).
 
     Returns:
         List of written PDF paths.
@@ -3292,6 +3335,7 @@ def write_default_plots(
             title=title,
             show_plot=False,
             simple_mode=False,
+            axis_padding_inches=axis_padding_inches,
         )
         pdf_paths.append(pdf_path)
 
@@ -3317,6 +3361,7 @@ def write_default_plots(
                 title=title,
                 show_plot=False,
                 simple_mode=False,
+                axis_padding_inches=axis_padding_inches,
             )
             pdf_paths.append(pdf_path)
 

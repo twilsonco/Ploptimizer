@@ -1391,6 +1391,22 @@ class JobDefaults(BaseModel):
             "declare it)."
         ),
     )
+    proof_plot_padding: ExprFloat = Field(
+        default=0.0,
+        ge=0.0,
+        le=6.0,
+        description=(
+            "Empty space left between the engraved ink and the edge of every "
+            "proof plot, in inches PER SIDE (0.0 default = frame the ink "
+            "exactly). It applies to the per-cutter and per-plate PDFs and to "
+            "the collage panel, which is rendered from the same figure. The "
+            "plotter used to pad by 10% of the content range on each side, so "
+            "every proof page was 1.2x the ink on both axes: 2.4 x 1.6 inches of "
+            "dead margin around a 24x16 in plate, a fixed 30.6% of the page "
+            "whatever it depicted. Raise it when proofs are printed on a printer "
+            "whose bezel would crop the ink. Cascades: job level."
+        ),
+    )
     toolpath_overflow_policy: str = Field(
         default="warn",
         description=(
@@ -1558,6 +1574,7 @@ _JOB_LAYER_FIELDS: tuple[str, ...] = (
     "kern_pos_string",
     "kern_neg_string",
     "kern_width_fraction",
+    "proof_plot_padding",
     "sc_scale",
     "supersubscript_downscale",
     "html_brackets",

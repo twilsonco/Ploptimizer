@@ -51,6 +51,11 @@ logger = logging.getLogger(__name__)
 # plt_optimizer.core.units); multiply units by this for inches.
 PLT_UNITS_TO_INCHES = 1 / HPGL_UNITS_PER_INCH
 
+# Floating-point equality is never used directly (AGENTS.md §1); this is the
+# tolerance below which an axis span counts as degenerate (a point, a vertical
+# or a horizontal run).
+_ZERO_TOL = 1e-9
+
 
 def _safe_range(lo: float, hi: float, default_floor: float = 1.0) -> float:
     """Compute axis range with sensible fallback for degenerate spans.
@@ -70,13 +75,39 @@ def _safe_range(lo: float, hi: float, default_floor: float = 1.0) -> float:
     Returns:
         A strictly positive range suitable for computing symmetric padding.
     """
-    zero_tol = 1e-9
+    zero_tol = _ZERO_TOL
     if not math.isclose(lo, hi, rel_tol=0.0, abs_tol=zero_tol):
         return hi - lo
     magnitude = max(abs(lo), abs(hi))
     if math.isclose(magnitude, 0.0, rel_tol=0.0, abs_tol=zero_tol):
         return default_floor
     return magnitude * 0.1
+
+
+def _axis_padding(lo: float, hi: float, pad_inches: float) -> float:
+    """Empty inches to leave between the ink and one end of an axis.
+
+    The padding is a fixed margin, deliberately *not* a fraction of the content
+    range: the historical plotter pad was 10% of the range on each side, so a
+    24 in plate lost 2.4 in per side and every proof page wasted the same 30.6%
+    of its area whatever it depicted.
+
+    A degenerate extent (a point, a vertical or a horizontal run) frames
+    nothing, so it keeps the :func:`_safe_range` floor instead of collapsing the
+    axis to a zero-width strip.
+
+    Args:
+        lo: Lower ink extent in inches.
+        hi: Upper ink extent in inches.
+        pad_inches: Requested padding per side in inches (``>= 0``; 0.0 frames
+            the ink exactly).
+
+    Returns:
+        Padding in inches, always strictly positive.
+    """
+    if hi - lo <= _ZERO_TOL:
+        return _safe_range(lo, hi) * 0.1
+    return pad_inches
 
 
 def _arc_to_points(arc: ArcSegment, num_segments: int = 32) -> List[Coordinate]:
@@ -381,6 +412,7 @@ def plot_plt_document(
     gridlines: bool = True,
     show_axes: bool = True,
     show_title: bool = True,
+    axis_padding_inches: float = 0.0,
 ) -> Figure:
     """Plot a complete PLT document with color-coded path segments.
 
@@ -428,6 +460,10 @@ def plot_plt_document(
         show_title: If True (the default), set ``title`` as the figure title.
             If False, no title is drawn (the chrome-free showcase mode wants
             nothing but the engraved geometry).
+        axis_padding_inches: Empty inches between the ink and each edge of the
+            plot, on both axes (0.0, the default, frames the ink exactly). A
+            fixed margin, never a fraction of the content range - see
+            :func:`_axis_padding` for the degenerate-extent floor.
 
     Returns:
         The matplotlib Figure object.
@@ -470,7 +506,7 @@ def plot_plt_document(
         # Normalize distances to [0, 1] for colormap
         norm_distances = [d / max_distance if max_distance > 0 else 0.0 for d in cum_distances]
 
-        # Calculate axis limits from all segments with 10% padding (in inches)
+        # Calculate axis limits from all segments with the configured padding
         if all_segments:
             all_x = [seg.start.x * PLT_UNITS_TO_INCHES for seg in all_segments] + [
                 seg.end.x * PLT_UNITS_TO_INCHES for seg in all_segments
@@ -481,11 +517,9 @@ def plot_plt_document(
             x_min, x_max = min(all_x), max(all_x)
             y_min, y_max = min(all_y), max(all_y)
 
-            # Add 10% padding (5% on each side)
-            x_range = _safe_range(x_min, x_max)
-            y_range = _safe_range(y_min, y_max)
-            padding_x = x_range * 0.1
-            padding_y = y_range * 0.1
+            # Fixed inches of margin per side (0.0 = frame the ink exactly).
+            padding_x = _axis_padding(x_min, x_max, axis_padding_inches)
+            padding_y = _axis_padding(y_min, y_max, axis_padding_inches)
 
             ax.set_xlim(x_min - padding_x, x_max + padding_x)
             # Invert y-axis so y increases downward (screen/display convention)
@@ -772,6 +806,7 @@ def plot_physical_strokes(
     fills: Sequence[PhysicalFillLayer] = (),
     background_color: Optional[str] = None,
     overlay_boxes: Sequence[JobOverlayBoxLike] = (),
+    axis_padding_inches: float = 0.0,
 ) -> Figure:
     """Plot toolpath strokes at their true engraved (cutter) widths.
 
@@ -817,6 +852,10 @@ def plot_physical_strokes(
             job, and the legend collapses to one row per job). ``()`` (the
             default) draws nothing and adds no legend - single-job proofs are
             unchanged.
+        axis_padding_inches: Empty inches between the ink and each edge of the
+            plot, on both axes (0.0, the default, frames the ink exactly). The
+            overlay boxes and the expanded ink envelope are inside the extents,
+            so they are framed by the same margin.
 
     Returns:
         The matplotlib Figure object.
@@ -902,8 +941,8 @@ def plot_physical_strokes(
                 )
 
         # Axis limits from the polygon bounds (the ink envelope, half the
-        # cutter width wider than the centerlines) with 10% padding, y
-        # inverted to the device convention (+y down) like plot_plt_document.
+        # cutter width wider than the centerlines) with the configured padding,
+        # y inverted to the device convention (+y down) like plot_plt_document.
         all_x: List[float] = []
         all_y: List[float] = []
         for _, polygons in rendered:
@@ -919,8 +958,8 @@ def plot_physical_strokes(
             all_y.extend([box.y, box.y + box.height])
         x_min, x_max = min(all_x), max(all_x)
         y_min, y_max = min(all_y), max(all_y)
-        padding_x = _safe_range(x_min, x_max) * 0.1
-        padding_y = _safe_range(y_min, y_max) * 0.1
+        padding_x = _axis_padding(x_min, x_max, axis_padding_inches)
+        padding_y = _axis_padding(y_min, y_max, axis_padding_inches)
         ax.set_xlim(x_min - padding_x, x_max + padding_x)
         ax.set_ylim(y_max + padding_y, y_min - padding_y)
 
