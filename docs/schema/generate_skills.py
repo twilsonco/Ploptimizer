@@ -411,8 +411,10 @@ THEMES: Tuple[Theme, ...] = (
             "tools.json",
             "fallback",
             "precedence",
+            "proof plot",
+            "proof padding",
         ),
-        fields=(),
+        fields=("proof_plot_padding",),
         render_required_gate=True,
         extra_refs=("references/fallback-defaults.md",),
         pitfalls=(
@@ -1526,6 +1528,9 @@ THEMES: Tuple[Theme, ...] = (
             "ink_bbox_band",
             "rotations_band",
             "rotation_arms",
+            # The config-layer twin of `rotation_arms`: the shop default for the
+            # tail plate's rotation search depth.
+            "packing_tail_arms",
         ),
         enums=("PackingTerm",),
         pitfalls=(

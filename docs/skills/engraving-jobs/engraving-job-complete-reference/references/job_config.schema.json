@@ -1792,6 +1792,17 @@
         "string"
       ]
     },
+    "proof_plot_padding": {
+      "default": 0.0,
+      "description": "Empty space left between the engraved ink and the edge of every proof plot, in inches PER SIDE (0.0 default = frame the ink exactly). It applies to the per-cutter and per-plate PDFs and to the collage panel, which is rendered from the same figure. The plotter used to pad by 10% of the content range on each side, so every proof page was 1.2x the ink on both axes: 2.4 x 1.6 inches of dead margin around a 24x16 in plate, a fixed 30.6% of the page whatever it depicted. Raise it when proofs are printed on a printer whose bezel would crop the ink. Cascades: job level.",
+      "maximum": 6.0,
+      "minimum": 0.0,
+      "title": "Proof Plot Padding",
+      "type": [
+        "number",
+        "string"
+      ]
+    },
     "toolpath_overflow_policy": {
       "default": "warn",
       "description": "Shop-wide default for how a `toolpath` content item that overflows the label's content area (the label inside its margins) fails: `warn` records the overflow on the job's warnings and engraves the item as authored, so the proof image decides; `error` aborts the job at resolve time. Ink that overflows the label's OUTLINE fails under both policies. A job/plate/label `toolpath_overflow_policy` overrides this.",

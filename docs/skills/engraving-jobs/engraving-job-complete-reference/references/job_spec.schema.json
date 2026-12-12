@@ -7881,6 +7881,24 @@
       "description": "Instance count for root-level single-label jobs; not allowed with replacement files.",
       "title": "Count"
     },
+    "proof_plot_padding": {
+      "anyOf": [
+        {
+          "ge": 0.0,
+          "le": 6.0,
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Empty inches between the ink and the edge of every proof plot (the per-cutter and per-plate PDFs and the collage panel), PER SIDE; 0.0 frames the ink exactly. Unset uses `job-config.json` `defaults.proof_plot_padding`.",
+      "title": "Proof Plot Padding"
+    },
     "content": {
       "anyOf": [
         {

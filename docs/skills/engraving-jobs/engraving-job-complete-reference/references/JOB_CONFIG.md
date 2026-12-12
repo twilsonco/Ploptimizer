@@ -51,6 +51,7 @@ the docs byte-pin; everything above is derived purely from the model.
 | `preview_background_color` | str \| null | null (unset) | — | Page/plot background color of the combined 'all_*.pdf' proof previews, as a #RGB or #RRGGBB hex string (drill holes punch this same color). Unset falls back to '#D3D3D3' (light grey). |
 | `proof_collage_args` | str \| null | null (unset) | — | PyPhotoCollage command-line arguments for the composite proof sheet (the job's '_proof.jpeg' in the run root), e.g. '-t nested -g 24' (collage type, gutter between panels). Flags given here override the sheet's own defaults ('-t rows -O input_order -S 5000 -i 2400 -g 12 -b 255,255,255'); anything unset keeps them, so naming one flag is enough. The target aspect ratio '-r' is left unset on purpose: it is computed from the plates' own aspect ratios, because a fixed value makes the engine resample the panels (shrunken gutters, panels running into each other). Unset uses the defaults. Not a cascading default (job specs cannot declare it). |
 | `proof_panel_dpi` | ? | `300` | >=25 <=600 | Raster resolution of each plate's panel on the composite proof sheet (the job's '_proof.jpeg'), in dots per inch of MATERIAL, so a 24 in plate is 2400 px wide at 100 dpi and 7200 px at 300. This is the knob that decides how legible a proof is (the exported PDFs are vector and the plain PNG exports use the plotter's own default, so neither is affected by it). Higher costs memory and file size: a 2-plate job measured 0.5 GB -> 1.1 GB peak and 0.44 MB -> 1.8 MB. Two ceilings resample it away from above, so raise them in `proof_collage_args` together with this: '-i' (each panel's input cap, default 8000 px) and '-S' (the sheet's final longest edge). Unset falls back to 300. Not a cascading default (job specs cannot declare it). |
+| `proof_plot_padding` | ? | `0.0` | >=0 <=6 | Empty space left between the engraved ink and the edge of every proof plot, in inches PER SIDE (0.0 default = frame the ink exactly). It applies to the per-cutter and per-plate PDFs and to the collage panel, which is rendered from the same figure. The plotter used to pad by 10% of the content range on each side, so every proof page was 1.2x the ink on both axes: 2.4 x 1.6 inches of dead margin around a 24x16 in plate, a fixed 30.6% of the page whatever it depicted. Raise it when proofs are printed on a printer whose bezel would crop the ink. Cascades: job level. |
 
 ### Label Size, Margins and Shape
 
@@ -220,6 +221,7 @@ the docs byte-pin; everything above is derived purely from the model.
 | `cross_axis_band` | ? \| null | null (unset) | — | Default cross_axis slack (job layer), the cross_axis band: plans whose cross_axis difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
 | `ink_bbox_band` | ? \| null | null (unset) | — | Default ink_bbox slack (job layer), the ink_bbox band: plans whose ink_bbox difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
 | `rotations_band` | ? \| null | null (unset) | — | Default rotations slack (job layer), the rotations band: plans whose rotations difference fits inside one band tie and the next ranking term decides. 0.0 compares exactly. Inches for the axis terms, fractions of a plate for the area terms, labels for the rotation count. |
+| `packing_tail_arms` | ? \| null | null (unset) | >=0 <=2 | Default tail-plate rotation search depth (job layer): 0 = off, 1 = every single label among the tail plate's 19 largest, 2 (the schema default) = also every pair of its 12 largest. The rotation arm stands up a prefix of the area-sorted order, so it cannot express 'stand up the two widest labels and leave the bigger ones flat' -- the shape a tail plate with one wide label in it needs. Each candidate re-packs the tail and only wins if the ranking prefers it, so the search adds plans and never removes one, at roughly 1.5x the packing time of the tail group. See the packing-priority-tuning skill. |
 
 ### Tool Options
 
@@ -511,7 +513,7 @@ excluded from the docs byte-pin.
 | `layout` | LayoutMode \| null | — | **set** | plates-layout-and-packing |
 | `packing_priority` | list[PackingTerm] \| null | — | **set** | packing-priority-tuning |
 | `rotation_arms` | ? \| null | — | **set** | packing-priority-tuning |
-| `packing_tail_arms` | ? \| null | — | unset | — |
+| `packing_tail_arms` | ? \| null | — | **set** | packing-priority-tuning |
 | `material_band` | ? \| null | — | unset | packing-priority-tuning |
 | `head_fill_band` | ? \| null | — | **set** | packing-priority-tuning |
 | `head_coverage_band` | ? \| null | — | **set** | packing-priority-tuning |
@@ -544,6 +546,7 @@ excluded from the docs byte-pin.
 | `preview_background_color` | str \| null | — | **set** | cascade-and-config |
 | `proof_collage_args` | str \| null | — | **set** | cascade-and-config |
 | `proof_panel_dpi` | ? | — | **set** | cascade-and-config |
+| `proof_plot_padding` | ? | — | **set** | cascade-and-config |
 | `toolpath_overflow_policy` | str | — | unset | imported-toolpaths |
 
 ## Available Tool Options

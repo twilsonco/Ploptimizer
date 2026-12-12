@@ -137,6 +137,7 @@ they are no longer auto-sized from rendered content.
 | `plates` | list[PlateSpec] \| null | null (unset) | — | Plate (material sheet) definitions. Omit for unbounded mode: auto-allocated `default_plate_{i}` sheets (24x16 unless job-config `plate_width`/`plate_height` override). |
 | `labels` | list[LabelSpec] \| null | null (unset) | — | Explicit label list. Mutually exclusive with root-level content and a job-level `replacement_text_file`. |
 | `count` | ? \| null | null (unset) | — | Instance count for root-level single-label jobs; not allowed with replacement files. |
+| `proof_plot_padding` | ? \| null | null (unset) | — | Empty inches between the ink and the edge of every proof plot (the per-cutter and per-plate PDFs and the collage panel), PER SIDE; 0.0 frames the ink exactly. Unset uses `job-config.json` `defaults.proof_plot_padding`. |
 | `content` | list[ContentEntry] \| null | null (unset) | — | Root-level content entries (single-label job) or the per-line attribute template when a replacement file is in play. |
 | `replacement_text_file` | str \| null | null (unset) | — | Job-level EngraveLab/Vision Pro-style replacement text file. Each line produces one label built from the job-level label attributes. Mutually exclusive with `labels` and `count`. |
 | `replacement_text_delimiter` | str \| null | null (unset) | — | Single-character delimiter separating text items within a replacement file line (default ';'). Requires a replacement file at some tier (job, plate, or label); cascades job -> plate -> label. |

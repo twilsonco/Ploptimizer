@@ -160,6 +160,9 @@ _CONFIG_EXTRA_GROUPS = {
     # Config-only, like the layout string above: it is the resolution of the
     # panels that string lays out.
     "proof_panel_dpi": "cascade-and-config",
+    # Cascading (job level) proof-plot margin: the config value is the shop
+    # default the job layer injects, so it is documented beside the proof knobs.
+    "proof_plot_padding": "cascade-and-config",
     # Config-only (no theme owns it, no job spec can declare it), documented
     # beside the registry its values are read from.
     "rapid_velocity": "tool-options",
@@ -190,6 +193,7 @@ _CONFIG_GROUP_FIELDS: dict[str, tuple[str, ...]] = {
         "preview_background_color",
         "proof_collage_args",
         "proof_panel_dpi",
+        "proof_plot_padding",
     ),
     "label-geometry": (
         "margin",
@@ -306,6 +310,9 @@ _CONFIG_GROUP_FIELDS: dict[str, tuple[str, ...]] = {
         "cross_axis_band",
         "ink_bbox_band",
         "rotations_band",
+        # Config-layer twin of `rotation_arms`: the shop default for the tail
+        # plate's rotation search depth (0 = off, 1 = singles, 2 = pairs too).
+        "packing_tail_arms",
     ),
     "tool-options": ("tool_options", "rapid_velocity"),
 }
