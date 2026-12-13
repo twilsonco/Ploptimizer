@@ -173,9 +173,25 @@ layer where `_JOB_LAYER_FIELDS` includes it; exceptions are named inline.
   derived Unicode glyphs and from `SC`. Contract: [`../../fonts/AGENTS.md`](../../fonts/AGENTS.md).
 - PLT kerning (`ge=0.0`, explicit 0.0 honored, fallback inline): `space_width_fraction` (0.3) ·
   `min_glyph_width_fraction` (0.0 = pure envelope kerning; the floor is capped by the left glyph's own
-  width) · `kerning_window_fraction` (`[0, 1]`, 0.05 - widens an advance, never narrows) ·
-  `kerning_penetration_scale` · `kerning_recession_scale` (non-negative / gapped windowed penetration;
+  width) · `kerning_window_fraction` (`[0, 1]`, 0.0 - widens an advance, never narrows; the kernel
+  floors the window at the engraved tool diameter, so it cannot be dialled below safety) ·
+  `kerning_penetration_scale` (1.0 - the dilation carries the tool allowance, so 1.0 is the physical
+  minimum) · `kerning_recession_scale` (non-negative / gapped windowed penetration;
   1.0) · `kerning_min_gap_fraction` (0.0) · `fallback_advance_fraction` (1.0).
+- **Kerning measures engraved ink, not the pen centreline** (`kerning_offset` +
+  `dilate_envelope`, `plt_font_renderer.py`): the facing profile envelopes are grown to the
+  silhouette the tool leaves - x by the radius, y by the radius plus half the catalog band pitch
+  (the disc reaches a band centre a full radius away, and the stored x is that band's extreme
+  over its whole span) - with radius `(cutter_diameter + cutter_buffer_text) / 2` in the line's
+  **engraved** inches, converted to design units. Consequences that are part of the contract:
+  the tool allowance is charged **once** (inside the kernel - the cursor adds no pair diameter on
+  top, and the mandated `character_spacing` / `kerning_min_gap_fraction` own the gap beyond the
+  tool); a structural floor `min(character_spacing, pair diameter)` covers recessions the band
+  profile cannot see and the fallback path; a pair's safety is *structural*, so
+  `kerning_penetration_scale` is a look knob that can no longer engrave an overlap. Bold markup
+  is consistent by construction: the glyph is scaled by the thicker cutter AND its envelope is
+  dilated by the same engraved radius. Contract + measurements:
+  [`../../docs/probes/kerning-tool-width.md`](../../docs/probes/kerning-tool-width.md).
 - `kern_pos_string`/`kern_neg_string`/`kern_width_fraction` - manual-kern advance / retreat markers
   (stripped, never engrave; no clamp, so glyphs may overlap) + the step / cap height (0.1); markers take
   the shop value and resolution re-validates them against the line's effective `html_brackets` + tag
