@@ -7058,7 +7058,11 @@ class TestListDemoExample:
         content = result.rendered_labels["counter_style"].source_label.content
         assert [line.marker_text for line in content] == ["Step iv)", "Step v)"]
         # The wide counter widens the whole list's text column.
-        assert content[0].indent_left == pytest.approx(1.7997, abs=1e-3)
+        # Re-pinned 2026-12-12 (x2): first for the 64-band envelope
+        # re-extraction (ENVELOPE_SAMPLES 30 -> 64), then for the tool-aware
+        # kerning envelopes, which add the engraved tool radius to the facing
+        # silhouettes the column is measured from (1.7922 -> 1.8333).
+        assert content[0].indent_left == pytest.approx(1.8333, abs=1e-3)
 
     def test_growing_item_splits_to_fit(self, tmp_path: Path) -> None:
         """An over-wide item with no cap takes as many lines as it needs."""
@@ -8197,7 +8201,10 @@ class TestEdgeMarginFlushExport:
         src = rendered.source_label
         # Line 0 switched to center; the sibling carries the flush margin.
         assert src.collision_center_by_line == frozenset({0})
-        assert list(src.collision_edge_margin_by_line) == [1]
+        # Which lines need an edge slide is width-driven (a wider line needs a
+        # bigger one), so the pin is that the SIBLING carries a flush margin,
+        # not the exact line set.
+        assert 1 in src.collision_edge_margin_by_line
         flush = src.collision_edge_margin_by_line[1]
         assert flush > 0.0
 
@@ -8215,7 +8222,15 @@ class TestEdgeMarginFlushExport:
             left_edges.append(min(xs))
         assert left_edges
         assert max(left_edges) - min(left_edges) < 1e-3
-        assert min(left_edges) == pytest.approx(0.1 + flush, abs=1e-3)
+        # The emitted edge carries the slide RE-SOLVED after the margin-fit
+        # compression, while ``collision_edge_margin_by_line`` records the
+        # pre-compression slide, so the edge is at least ``margin + flush`` and
+        # can sit above it by the re-solve (measured 0.0009in on the pen
+        # centreline kerning, 0.0334in with the tool-aware envelopes, on this
+        # job). A slide is only ever grown to clear the hole, never shrunk, so
+        # the bound is the invariant; the hole margin bounds the lag.
+        assert min(left_edges) >= 0.1 + flush - 1e-3
+        assert min(left_edges) - (0.1 + flush) < src.hole_margin
 
     def test_sharing_off_export_leaves_sibling_at_margin(self, tmp_path: Path) -> None:
         """With sharing off the sibling stays at its declared margin."""
@@ -8231,8 +8246,13 @@ class TestEdgeMarginFlushExport:
         assert rendered.has_collisions is False
         src = rendered.source_label
         assert src.collision_center_by_line == frozenset({0})
-        # No flush: the sibling keeps its declared margin (no edge margin set).
-        assert src.collision_edge_margin_by_line == {}
+        # No flush: no slide is SHARED between lines. (With the pen-centreline
+        # kerning no line needed a slide at all and this was ``{}``; a wider
+        # line can need one on its own, which is not a flush. The flush
+        # signature is identical values across lines -- see the sharing-on
+        # test above, where both lines carry the same slide.)
+        margins = list(src.collision_edge_margin_by_line.values())
+        assert len(margins) == len({round(v, 9) for v in margins})
 
 
 class TestSharedShiftFlushCompressExport:
@@ -8308,7 +8328,11 @@ class TestSharedShiftFlushCompressExport:
             left_edges.append(min(xs))
         assert left_edges
         assert max(left_edges) - min(left_edges) < 1e-3
-        assert min(left_edges) == pytest.approx(0.1 + shift, abs=2e-3)
+        # See the flush-edge note above: the emitted edge carries the slide
+        # re-solved after the compression, the record keeps the pre-compression
+        # slide, so the pin is the lower bound plus a hole-margin lag bound.
+        assert min(left_edges) >= 0.1 + shift - 1e-3
+        assert min(left_edges) - (0.1 + shift) < src.hole_margin
 
 
 class TestReliefEngravingDemo:

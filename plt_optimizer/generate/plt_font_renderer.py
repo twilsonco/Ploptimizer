@@ -175,6 +175,16 @@ KERNING_MIN_GAP_FRACTION: float = 0.0
 # ``1.0`` = the left glyph's own width.
 FALLBACK_ADVANCE_FRACTION: float = 1.0
 
+# Structural pair floor, as a fraction of the stroke gap a pair is mandated
+# to keep (``character_spacing``), charged per tool diameter
+# (``cutter_diameter + cutter_buffer_text``). The silhouette term alone lets a
+# pair approach to the silhouette minimum, which is not enough when the facing
+# ink is hairline-thin: the engraved discs, not the centrelines, are what must
+# stay apart (the ``L-`` / ``C-3`` failures). ``0.0`` disables the floor and
+# reproduces the pre-dilation arithmetic. Used when the caller does not
+# cascade an explicit ``kern_pair_floor_cap_fraction``.
+KERN_PAIR_FLOOR_CAP_FRACTION: float = 0.05
+
 # Glyphs are stored in the library design frame: 1000 units per *design* inch.
 #
 # This is deliberately NOT the device plotter scale
@@ -321,6 +331,120 @@ def interpolate_envelope(envelope: Sequence[Tuple[float, float]], y: float) -> O
     return envelope[-1][0]  # pragma: no cover - unreachable for sorted input
 
 
+def envelope_band_step(envelope: Sequence[Tuple[float, float]]) -> float:
+    """Return the vertical band spacing of a stored profile envelope.
+
+    The catalog emits one point per uniform band centre, from the glyph's
+    ``min_y`` to its ``max_y`` (``fonts/glyph_transforms.py``
+    ``band_envelopes``: ``step = (max_y - min_y) / (bands - 1)``), so the grid
+    pitch is recoverable from the stored points alone -- no catalog metadata is
+    needed and any band count works. Callers need the pitch because a band is
+    not a point: it stands for the ink within ``step / 2`` above and below its
+    centre, which is the vertical slack a tool-dilated silhouette must cover.
+
+    ``font_registry._parse_envelope`` skips malformed/``None`` bands, so a
+    hand-edited catalog can be shorter than the extraction band count; the
+    derived pitch then *over*-estimates the grid, which only ever widens the
+    dilated silhouette -- the safe direction for kerning.
+
+    Args:
+        envelope: Envelope samples ``((x, y), ...)``.
+
+    Returns:
+        Band pitch in the envelope's own units; ``0.0`` for envelopes with
+        fewer than two distinct heights (a degenerate/flat envelope, whose
+        dilated form is the tool radius alone).
+    """
+    if len(envelope) < 2:
+        return 0.0
+    ys = [point[1] for point in envelope]
+    span = max(ys) - min(ys)
+    return span / (len(envelope) - 1) if span > 0.0 else 0.0
+
+
+def dilate_envelope(
+    envelope: Sequence[Tuple[float, float]],
+    side: str,
+    radius: float,
+) -> Tuple[Tuple[float, float], ...]:
+    """Grow a profile envelope to the silhouette the tool actually engraves.
+
+    The catalog stores the glyph **centrelines** (the pen path), while the
+    finished label is a disc of diameter ``cutter_diameter + cutter_buffer_text``
+    rolling along them. Kerning measures the stored envelopes directly, so a
+    hairline stroke is spaced as if it had zero thickness: an ``L`` foot that is
+    one horizontal stroke can be kerned until the *engraved* material under it
+    touches what sits above it. Dilation restores the missing term in the only
+    representation the kernel has -- the envelope's own ``(x, y)`` pairs -- so
+    the fix is geometry, not a new tuning knob.
+
+    Two moves, each with an exactness argument:
+
+    * **Horizontal**: every x moves outward by ``radius`` (``side="left"``
+      subtracts, ``side="right"`` adds). In the rectilinear contact model used
+      by the windowed scan, disc-for-disc contact between two silhouettes is
+      exact, because two radius-``r`` discs touch iff their centres are ``2r``
+      apart, and the pair rule adds the two glyphs' radii.
+    * **Vertical**: the silhouette grows by ``radius + step / 2`` beyond its
+      stored ``y`` extremes, where ``step`` is :func:`envelope_band_step`. The
+      ``radius`` is the disc overhanging the top and bottom ink; the
+      ``step / 2`` is the band a stored point stands for -- a band centre is
+      already the farthest ink within half a step of it, so the true ink may sit
+      that far above the last stored centre, and without the term the dilated
+      silhouette would be short of the real engraving by exactly that much (17
+      design units on the shipped 30-band catalog, 8 at 64 -- see
+      ``docs/probes/kerning-tool-width.md`` section 4, where the measured
+      residual that this term closes is attributed to the radius part of the
+      grow). Two columns close the silhouette at the new extreme heights, each
+      keeping the x of the edge band it grows out of -- that band, not the
+      glyph-wide extreme, is the only ink whose swept extent reaches the new
+      height.
+
+    The result is a conservative (never under-separating) silhouette. It is
+    rectilinear, not a true Minkowski sum: a 45-degree oblique pair separates
+    by up to ``(1 - 1 / sqrt(2)) * (rL + rR)`` more than a disc sweep needs
+    (0.011 in on a 0.0775 in cutter at h = 0.5) -- invisible at sign scale.
+
+    Args:
+        envelope: Envelope samples ``((x, y), ...)`` in design inches; order
+            independent (the result is y-sorted, as the kernel's interpolation
+            and the stored contract both require).
+        side: ``"left"`` for a left envelope (grows toward ``-x``), ``"right"``
+            for a right envelope (grows toward ``+x``). Anything else raises.
+        radius: Tool radius in the envelope's units, i.e.
+            ``(cutter_diameter + cutter_buffer_text) / 2`` in design inches.
+            ``<= 0`` returns the envelope unchanged, so a caller can pass the
+            radius unconditionally and keep today's arithmetic when no cutter
+            is known.
+
+    Returns:
+        New sample tuples -- the input is never mutated, because these lists
+        come from the cached :class:`_GlyphGeometry` that relief, hole
+        placement, packing and export all share.
+
+    Raises:
+        ValueError: If ``side`` is neither ``"left"`` nor ``"right"``.
+    """
+    if side not in ("left", "right"):
+        raise ValueError(f"side must be 'left' or 'right', not {side!r}")
+    if not envelope:
+        return ()
+    if radius <= 0.0:
+        return tuple(envelope)
+
+    shift = -radius if side == "left" else radius
+    grown = [(x + shift, y) for x, y in envelope]
+    pad = radius + envelope_band_step(envelope) / 2.0
+    grown.sort(key=lambda point: point[1])
+    low_x, low_y = grown[0]
+    high_x, high_y = grown[-1]
+    corners: List[Tuple[float, float]] = []
+    if pad > 0.0:
+        corners = [(low_x, low_y - pad), (high_x, high_y + pad)]
+    dilated = sorted(grown + corners, key=lambda point: (point[1], point[0]))
+    return tuple(dilated)
+
+
 def _kerning_sample_heights(
     left: Sequence[Tuple[float, float]],
     right: Sequence[Tuple[float, float]],
@@ -351,6 +475,29 @@ def _kerning_sample_heights(
     return sorted(heights)
 
 
+def _tool_radius_design(cutter_inches: float, scale: float) -> float:
+    """Convert a cutter engraved width in inches to a design-unit tool radius.
+
+    The kerning math runs in the glyph's design frame (output = design *
+    ``scale``), so the tool radius that dilates a profile envelope converts by
+    dividing through the same scale the glyph is placed with. A caller with no
+    resolved cutter (``cutter_inches <= 0``) or a degenerate frame gets ``0.0``,
+    which :func:`dilate_envelope` treats as "no dilation" -- the pair then keeps
+    the historical centreline arithmetic.
+
+    Args:
+        cutter_inches: Cutter **engraved** width in inches (the physical tool
+            plus the line's ``cutter_buffer_text`` kerf buffer).
+        scale: The glyph's placement scale (inches per design unit).
+
+    Returns:
+        Tool radius in design units.
+    """
+    if cutter_inches <= 0.0 or scale <= 0.0:
+        return 0.0
+    return cutter_inches / scale / 2.0
+
+
 def kerning_offset(
     left: _GlyphGeometry,
     right: _GlyphGeometry,
@@ -359,20 +506,32 @@ def kerning_offset(
     penetration_scale: float = 1.0,
     recession_scale: float = 1.0,
     fallback_fraction: float = 1.0,
+    tool_radius: float = 0.0,
+    right_tool_radius: Optional[float] = None,
+    pair_floor_design: float = 0.0,
 ) -> float:
     """Design-unit origin-to-origin offset between two adjacent glyphs.
 
-    Windowed profile-envelope kerning. Over the pair's overlapping height
-    range -- extended by ``window_design`` on both sides and clamped to
-    the union of the two bounding boxes, so a poke just outside the
-    overlap is compared against the opposing silhouette's nearest
-    material -- each sample of the left glyph's right silhouette is
-    compared against the *deepest* sample of the right glyph's left
-    silhouette within ``window_design`` of its height, so staggered pokes
-    -- the glyphs approaching each other at slightly different heights --
-    are detected too. The effective penetration is the maximum of those
-    windowed penetrations (a max of maxes): the window can only widen the
-    advance relative to same-height kerning, never narrow it.
+    Windowed profile-envelope kerning on the **engraved silhouette**. Over the
+    pair's overlapping height range -- extended by ``window_design`` on both
+    sides and clamped to the union of the two bounding boxes, so a poke just
+    outside the overlap is compared against the opposing silhouette's nearest
+    material -- each sample of the left glyph's right silhouette is compared
+    against the *deepest* sample of the right glyph's left silhouette within
+    ``window_design`` of its height, so staggered pokes -- the glyphs
+    approaching each other at slightly different heights -- are detected too.
+    The effective penetration is the maximum of those windowed penetrations (a
+    max of maxes): the window can only widen the advance relative to same-height
+    kerning, never narrow it.
+
+    With a tool radius, both facing envelopes are dilated by their own radius
+    (see :func:`dilate_envelope`) before that comparison, so the pair is spaced
+    by the material the cutters displace rather than by the pen centrelines the
+    catalog stores: a hairline stroke (an ``L`` foot, a hyphen) keeps the
+    thickness it engraves, a perpendicular contact is seen at all (the window is
+    floored at the tool diameter), and the tool allowance survives a look dial
+    (only the penetration *beyond* the tool is scaled). With radius ``0.0`` every
+    term below reduces to the historical centreline arithmetic exactly.
 
     Positive penetrations (the silhouettes overlap) are multiplied by
     ``penetration_scale``; negative ones (the silhouettes are recessed
@@ -399,12 +558,24 @@ def kerning_offset(
             penetration).
         penetration_scale: Multiplier on a positive (overlapping)
             detected penetration (``1.0`` = geometric).
-        recession_scale: Multiplier on a negative (recessed) detected
-            penetration (``1.0`` = geometric; ``0.0`` = a recessed pair
-            advances by nothing beyond the floor).
         fallback_fraction: Multiplier on the bounding-box-width fallback
             used when the pair has no overlapping height (or lacks
             envelopes).
+        tool_radius: Left glyph's tool radius in design units -- the radius of
+            the disc that engraves it
+            (``(cutter_diameter + cutter_buffer_text) / 2`` converted through
+            the glyph's scale). Both facing silhouettes are dilated by their
+            own radius before comparison (see :func:`dilate_envelope`), which
+            is what puts a hairline stroke's true engraved thickness into the
+            pair. ``0.0`` keeps the centreline comparison, and the tool term
+            disappears with it.
+        right_tool_radius: Right glyph's tool radius in design units; defaults
+            to ``tool_radius`` (one cutter per line; per-character values are
+            passed for ``<b>`` bold runs).
+        pair_floor_design: Structural floor on the advance, in design units
+            (``0.0`` disables it). The silhouette term can take a pair all the
+            way to the silhouette minimum; the floor keeps the engraved discs
+            apart when the facing ink is thinner than a tool.
 
     Returns:
         Offset in design units (multiply by the render scale, then add
@@ -413,24 +584,42 @@ def kerning_offset(
     left_box = left.bounding_box
     right_box = right.bounding_box
     left_width = left_box[2] - left_box[0]
+    left_radius = tool_radius if tool_radius > 0.0 else 0.0
+    right_radius = (
+        left_radius if right_tool_radius is None or right_tool_radius < 0.0 else right_tool_radius
+    )
+    # The pair's tool allowance: the discs of both glyphs, which must clear
+    # each other whatever the look of the pair.
+    tool = left_radius + right_radius
+    # The comparison window must at least span the tool: the closest a
+    # neighbour can sit to a hairline stroke is one disc on each side, and a
+    # window narrower than that cannot see the stroke at all (this is the
+    # effect ``kerning_window_fraction`` was approximating). max() keeps it
+    # structural -- the knob adds coverage on top, it never removes the tool.
+    window = max(window_design, tool)
     # A glyph reserves at most its own width of air: capping the floor by
     # the left glyph's width keeps a thin glyph from inflating the pair
     # past its real silhouette.
     advance_floor = min(left_width, min_glyph_width_design)
+    pair_floor = pair_floor_design if pair_floor_design > 0.0 else 0.0
     y_low = max(left_box[1], right_box[1])
     y_high = min(left_box[3], right_box[3])
     if y_high >= y_low and left.right_envelope and right.left_envelope:
+        # Kern on the engraved silhouette, not the pen centreline (the catalog
+        # stores the pen path; the label is the disc swept along it).
+        left_env = dilate_envelope(left.right_envelope, "right", left_radius)
+        right_env = dilate_envelope(right.left_envelope, "left", right_radius)
         # Extend the sampling range by the window so edge pokes (just
         # outside the overlap) compare against the opposing silhouette's
         # nearest material; clamp to the union of the two bounding boxes.
-        s_low = max(y_low - window_design, min(left_box[1], right_box[1]))
-        s_high = min(y_high + window_design, max(left_box[3], right_box[3]))
+        s_low = max(y_low - window, min(left_box[1], right_box[1]))
+        s_high = min(y_high + window, max(left_box[3], right_box[3]))
         ys: List[float] = []
         right_xs: List[float] = []
         left_xs: List[float] = []
-        for y in _kerning_sample_heights(left.right_envelope, right.left_envelope, s_low, s_high):
-            right_x = interpolate_envelope(left.right_envelope, y)
-            left_x = interpolate_envelope(right.left_envelope, y)
+        for y in _kerning_sample_heights(left_env, right_env, s_low, s_high):
+            right_x = interpolate_envelope(left_env, y)
+            left_x = interpolate_envelope(right_env, y)
             if right_x is None or left_x is None:  # pragma: no cover - guards
                 continue
             ys.append(y)
@@ -443,10 +632,10 @@ def kerning_offset(
             penetrations: List[float] = []
             lo = 0
             for k, (y_k, right_x) in enumerate(zip(ys, right_xs)):
-                while ys[lo] < y_k - window_design:
+                while ys[lo] < y_k - window:
                     lo += 1
                 hi = k
-                while hi + 1 < len(ys) and ys[hi + 1] <= y_k + window_design:
+                while hi + 1 < len(ys) and ys[hi + 1] <= y_k + window:
                     hi += 1
                 deepest = min(left_xs[lo : hi + 1])
                 penetrations.append(right_x - deepest)
@@ -454,16 +643,26 @@ def kerning_offset(
             # window contains itself, so the max of the per-sample maxes
             # is simply the global maximum of the stage-1 profile.
             penetration = max(penetrations)
+            # The tool allowance is structural: the first ``tool`` units of
+            # penetration are the discs that have to be cleared, and are never
+            # scaled. Scaling the whole penetration is what made a look dial
+            # cancel the tool width out of a pair (``penetration_scale`` 0.9
+            # engraved hairline pairs that touch); this way it only tunes the
+            # body of a glyph's silhouette.
             scaled = (
-                penetration * penetration_scale
+                max(penetration - tool, 0.0) * penetration_scale + min(penetration, tool)
                 if penetration >= 0.0
                 else penetration * recession_scale
             )
-            return max(scaled, advance_floor)
+            return max(scaled, advance_floor, pair_floor)
     # No overlapping height (or missing envelopes): fall back to the left
     # glyph's bounding-box width, floored by the minimum width and scaled
-    # by the fallback fraction.
-    return max(left_width, min_glyph_width_design) * fallback_fraction
+    # by the fallback fraction. The right glyph's disc is added on top -- the
+    # silhouette comparison that would have measured it did not happen.
+    return max(
+        max(left_width, min_glyph_width_design) * fallback_fraction + right_radius,
+        pair_floor,
+    )
 
 
 def _resolve_plt_font(
@@ -1159,6 +1358,27 @@ def _walk_line(
             if char_shift != 0.0 and char_scale > 0:
                 geometry = _shift_geometry(geometry, char_shift / char_scale)
             char_start = len(strokes)
+            # Per-pair stroke floor: the two engraved strokes touch at half
+            # each cutter, so a bold neighbour widens the pair. The diameters
+            # are the resolved ENGRAVED widths (physical tool plus the line's
+            # ``cutter_buffer_text`` kerf), and the same radii dilate the
+            # facing envelopes inside :func:`kerning_offset` -- the silhouette
+            # the kerning measures is the ink the tool leaves, not the pen
+            # centreline the catalog stores.
+            pair_clearance = 0.5 * (previous_cutter + char_cutter)
+            tool_radius_design = _tool_radius_design(previous_cutter, char_scale)
+            right_tool_radius_design = _tool_radius_design(char_cutter, char_scale)
+            # Structural pair floor (design units of this pair's frame): the
+            # tool may close a pair by a full pair diameter at most, and a
+            # fraction of that diameter floors the advance, so a recession the
+            # dilated silhouette cannot see -- a stroke the band profile misses
+            # entirely -- cannot engrave an overlap. ``character_spacing``
+            # bounds it: the mandated separation owns the gap beyond the tool.
+            pair_floor_design = (
+                min(character_spacing, KERN_PAIR_FLOOR_CAP_FRACTION * pair_clearance) / char_scale
+                if char_scale > 0.0
+                else 0.0
+            )
             if previous is not None:
                 offset = kerning_offset(
                     previous,
@@ -1168,17 +1388,22 @@ def _walk_line(
                     penetration_scale,
                     recession_scale,
                     fallback_fraction,
+                    tool_radius=tool_radius_design,
+                    right_tool_radius=right_tool_radius_design,
+                    pair_floor_design=pair_floor_design,
                 )
-                # Per-pair stroke floor: the two engraved strokes touch at
-                # half each cutter, so a bold neighbour widens the pair.
-                pair_clearance = 0.5 * (previous_cutter + char_cutter)
-                cursor = (
-                    previous_origin
-                    + offset * char_scale
-                    + pair_clearance
-                    + character_spacing
-                    + min_gap_inches
-                )
+                cursor = previous_origin + offset * char_scale + character_spacing + min_gap_inches
+                # NOTE: no ``+ pair_clearance`` term here. The engraved tool
+                # allowance is charged ONCE, inside :func:`kerning_offset`,
+                # where the facing envelopes are dilated by these same radii:
+                # the advance the kernel returns is measured between the ink
+                # the tool leaves, so the silhouette minimum already reserves
+                # ``(r_left + r_right)``. Adding the diameter a second time in
+                # the cursor doubled the allowance -- measured at +0.158 em per
+                # pair on the shop's demo spec, against +0.036 em (median
+                # +0.001 em) with the single charge, and the double charge
+                # tightened no pair at all. The fallback path is covered by
+                # ``pair_floor_design``, which the kernel applies to it too.
             # Manual kerning (kern_pos_string/kern_neg_string markers): the
             # resolved cursor delta rides AFTER the pair's envelope kerning,
             # so the pair kerns as if the glyphs were adjacent and the

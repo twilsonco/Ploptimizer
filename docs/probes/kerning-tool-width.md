@@ -183,7 +183,30 @@ broken today (Dino `L4` opens 0.436 → ~1.00 em required separation); the media
 barely moves. Recovery knob: the existing cascading `character_spacing` (plan decision
 U7) — no new parameter, no changed default.
 
-## 9. Withdrawn claims (kept so they are not re-litigated)
+## 9. Step 1 executed: the 64-band catalog lands (2026-12-12)
+
+`fonts/extract_plt_fonts.py` now ships `ENVELOPE_SAMPLES = 64`; all 17 catalogs were
+re-extracted with the normal run (`MPLBACKEND=Agg .venv/bin/python fonts/extract_plt_fonts.py`).
+
+- **Nothing but the envelopes moved** — `scripts/probes/kern_catalog_diff.py`
+  (`catalog-64band-proof.log`): 17 files, 1869 glyphs, every metadata field, every
+  `glyph` HPGL string and every `bounding_box` byte-identical to HEAD, every
+  envelope 64 bands, `left_envelope`/`right_envelope` the only changed keys.
+- **Re-extraction is byte-reproducible**: two fresh extractions into scratch
+  directories are identical to each other *and* to the shipped catalog
+  (`diff -r` clean, `--output-dir .probe/repro1` / `.probe/repro2`).
+- **Cost**: catalog 10.0 MB → 17.9 MB; `load_plt_fonts` cold 51.8 ms → 110.8 ms
+  (budget 250 ms); the showcase step regenerated all 37 JPGs in-process.
+- **Census with the new catalog in place** (`c64_census.log`): the dilated model
+  `rectb` engraves **0 / 0 / 0** overlaps at h = 0.425 / 1.0 / 2.0 in — the
+  §6 target. Production *at 64 bands* reads **4 / 5 / 2**, slightly worse than its
+  30-band 3 / 4 / 1, and it also fixes the `Helv1 C-` over-space. That is the
+  expected shape of a half-migration: the raw-centreline kernel over-uses a
+  reach that is now honest, so the catalog and the kernel are one change.
+  **Step 1 and Step 3 ship in the same release**; Step 1 is not an improvement on
+  its own, and this is the number to quote if the sequence is ever questioned.
+
+## 10. Withdrawn claims (kept so they are not re-litigated)
 
 * **"A cap on the closure"** as an upper bound on the kernel's return value — inert. The
   return value is the **advance** (§1), so the cap is a **floor**; written at `mpf ≈ 0` it
@@ -199,7 +222,7 @@ U7) — no new parameter, no changed default.
 * "The dilation radius is `physical + 2 * buffer`" — the kerf model is
   `physical + buffer` (`resolution.py:864`).
 
-## 10. Reproduce
+## 11. Reproduce
 
 ```bash
 # census: production vs models, demo spec, three heights
@@ -235,9 +258,15 @@ done
 
 # catalog density A/B (re-extract, then point the probe at the tree)
 python fonts/extract_plt_fonts.py --envelope-samples 64
-KERN_PROBE_CATALOG=fonts/plt_fonts .venv/bin/python \
+KERN_PROBE_CATALOG=fonts/VP-EL-fonts/catalog .venv/bin/python \
     scripts/probes/kern_tool_width.py .probe/spec_fontkern.yaml \
     --output .probe/out --models base,rectb --heights 0.425,1.0,2.0
+
+# prove a re-extraction moved nothing but the envelopes (section 9)
+cp fonts/VP-EL-fonts/catalog/*.json .probe/cat_before/
+.venv/bin/python fonts/extract_plt_fonts.py
+.venv/bin/python scripts/probes/kern_catalog_diff.py .probe/cat_before \
+    fonts/VP-EL-fonts/catalog --bands 64
 ```
 
 Specs used: `examples/job_specs/font kern test.yaml` (the user's demo, 28 pairs),

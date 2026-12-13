@@ -25,7 +25,9 @@ Usage:
 
 Models: base (production), rect/rectA/rectb (envelopes dilated by the tool
 radius: y-grow r, tool structural, y-grow r + half band step), rect_kern
-(exact swept disc), dil* (window variants). Env KERN_PROBE_CATALOG overrides
+(exact swept disc), dil-k / dil-w02 / dil-wmean / dil-band (window variants: the
+window as a function of the tool radius, a fixed em fraction, the mean pair
+radius, and the band-aware pad). Env KERN_PROBE_CATALOG overrides
 the font catalog directory (same as --catalog).
 """
 
@@ -384,6 +386,7 @@ class Pair:
     rs: float
     ff: float
     offset: float
+    prod_kw: Dict[str, float] = field(default_factory=dict)
     gl: object = None
     gr: object = None
     cl: List[np.ndarray] = field(default_factory=list)
@@ -469,7 +472,15 @@ def _patch() -> None:
         penetration_scale=1.0,
         recession_scale=1.0,
         fallback_fraction=1.0,
-    ):  # type: ignore[no-untyped-def]
+        **prod_kw,  # type: ignore[no-untyped-def]
+    ):
+        """Record the pair, then return the REAL kernel's offset.
+
+        ``prod_kw`` carries the tool-silhouette arguments the production caller
+        passes (``tool_radius`` / ``right_tool_radius`` / ``pair_floor_design``),
+        so the captured ``offset`` is the implemented advance and the probe's
+        ``base`` model measures the shipped behaviour, not a replay of it.
+        """
         out = orig_kern(
             left,
             right,
@@ -478,6 +489,7 @@ def _patch() -> None:
             penetration_scale,
             recession_scale,
             fallback_fraction,
+            **prod_kw,
         )
         ctx = _CTX[-1] if _CTX else {}
         text = str(ctx.get("text", ""))
@@ -513,6 +525,7 @@ def _patch() -> None:
                 rs=float(recession_scale),
                 ff=float(fallback_fraction),
                 offset=float(out),
+                prod_kw={k: float(v) for k, v in prod_kw.items() if isinstance(v, (int, float))},
                 gl=left,
                 gr=right,
                 cl=chains(left.block),
