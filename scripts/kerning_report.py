@@ -4,15 +4,26 @@
 Re-walks a job spec's text lines exactly the way
 :func:`plt_optimizer.generate.plt_font_renderer.render_text_line_plt_font_with_words`
 lays them out, and prints the *decomposed* origin-to-origin advance of every
-adjacent glyph pair::
+adjacent glyph pair. By default (``--model kernel``) the advance comes from the
+shipped :func:`plt_optimizer.generate.plt_font_renderer.kerning_offset` --
+engraved-tool envelope dilation, window floor and structural pair floor
+included -- so the report cannot drift from the renderer::
+
+    tool    = 0.5 * (cutter_diameter + cutter_buffer_text)   (per glyph)
+    advance = kerning_offset(dilated envelopes, tool radii) * toolpath_height
+            + character_spacing + kerning_min_gap_fraction * toolpath_height
+
+``--model legacy`` prints the pre-dilation centreline arithmetic this script
+used to be the only source of, kept for A/B::
 
     advance = penetration * kerning_penetration_scale * toolpath_height
             + cutter_diameter + character_spacing
             + kerning_min_gap_fraction * toolpath_height
 
 so a pair that stays wide while ``kerning_penetration_scale`` drops is
-immediately explained: its penetration term is ~0 (or is manufactured by the
-``min_glyph_width_fraction`` floor) and the spacing is pure additive clearance.
+immediately explained: under the shipped model its penetration is inside the
+first pair diameter (structural, unscaleable), and the remaining spacing is
+additive.
 
 Columns of the report (design units = 1/1000 of the reference character):
 
@@ -26,8 +37,13 @@ Columns of the report (design units = 1/1000 of the reference character):
               advance floor;
 - ``p*s``   - the scaled penetration (what the advance spends on closeness);
 - ``adv``   - the final origin-to-origin advance in inches;
-- ``gap``   - engraved stroke-to-stroke air at the tightest sampled height;
-- ``bound`` - which term dominates (``penetration`` / ``floor`` / ``clearance``).
+- ``gap``   - engraved stroke-to-stroke air at the tightest sampled height. In
+              ``kernel`` mode this is measured against the DILATED envelopes
+              (the centreline penetration plus one pair diameter), so a
+              NEGATIVE value is two tools' ink overlapping on the machine -- the
+              quantity the 2026-12 kerning change exists to eliminate;
+- ``bound`` - which term dominates (``penetration`` / ``floor`` / ``clearance``),
+              prefixed ``kernel/`` when the advance came from the shipped kernel.
 
 Values come from the real pipeline: the spec is parsed with the shop
 ``job-config.json`` and resolved against ``tools.json`` (cutter selection, the
@@ -65,6 +81,7 @@ from plt_optimizer.generate.font_registry import (  # noqa: E402
     resolve_font,
 )
 from plt_optimizer.generate.plt_font_renderer import (  # noqa: E402
+    KERN_PAIR_FLOOR_CAP_FRACTION,
     _glyph_entry,
     _GlyphGeometry,
     interpolate_envelope,
@@ -107,6 +124,11 @@ class KerningOverrides:
         min_glyph_width_fraction: Override for
             ``min_glyph_width_fraction`` (cap-height fraction).
         window_fraction: Override for ``kerning_window_fraction``.
+        model: ``"kernel"`` (default) measures the shipped
+            :func:`plt_optimizer.generate.plt_font_renderer.kerning_offset`,
+            engraved-tool dilation and all. ``"legacy"`` keeps this script's own
+            centreline reimplementation for an A/B of the old arithmetic.
+        fallback_fraction: Override for ``fallback_advance_fraction``.
         kerning_min_gap_fraction: Override for
             ``kerning_min_gap_fraction`` (cap-height fraction).
         fallback_fraction: Override for ``fallback_advance_fraction``.
@@ -116,6 +138,7 @@ class KerningOverrides:
     recession_scale: Optional[float] = None
     min_glyph_width_fraction: Optional[float] = None
     window_fraction: Optional[float] = None
+    model: Optional[str] = None
     kerning_min_gap_fraction: Optional[float] = None
     fallback_fraction: Optional[float] = None
 
@@ -127,9 +150,15 @@ class LineFrame:
     Attributes:
         scale: Output inches per design unit (``toolpath_height / ref_height``).
         toolpath_height: Rendered reference-character height in inches.
-        clearance: ``cutter + character_spacing + kerning_min_gap_inches``
-            (inches).
+        clearance: ``character_spacing + kerning_min_gap_inches`` (inches).
+            The tool allowance is NOT here -- the shipped kernel charges it
+            inside the pair advance, on the engraved-dilated envelopes.
         cutter_diameter: Resolved text cutter diameter in inches.
+        tool_radius: Engraved tool radius in inches,
+            ``0.5 * (cutter_diameter + cutter_buffer_text)`` -- the radius the
+            kernel dilates the facing envelopes by.
+        pair_floor: Structural pair floor in inches, ``min(character_spacing,
+            KERN_PAIR_FLOOR_CAP_FRACTION * pair diameter)``.
         character_spacing: Resolved extra character spacing in inches.
         kerning_min_gap_inches: Resolved extra kerning gap in inches
             (``kerning_min_gap_fraction * toolpath_height``).
@@ -146,6 +175,8 @@ class LineFrame:
     toolpath_height: float
     clearance: float
     cutter_diameter: float
+    tool_radius: float
+    pair_floor: float
     character_spacing: float
     kerning_min_gap_inches: float
     min_width_design: float
@@ -342,17 +373,41 @@ def build_frame(
     kerning_min_gap_inches = kerning_min_gap_fraction * line.toolpath_text_height
     min_width_inches = min_glyph_width_fraction * line.toolpath_text_height
 
+    # The engraved tool the pair is cut with: the physical diameter plus the
+    # line's ``cutter_buffer_text`` (per-character ``<cb:D>`` buffers are the
+    # renderer's per-character concern and are NOT applied here -- this is a
+    # single-knob dev diagnostic). The kernel dilates the facing envelopes by
+    # this radius, which is the whole of the tool allowance: the cursor adds
+    # spacing only, so the report must not add a cutter term on top.
+    engraved_diameter_inches = line.effective_cutter_diameter
+    tool_radius_inches = 0.5 * engraved_diameter_inches
+    pair_floor_inches = min(
+        line.character_spacing,
+        KERN_PAIR_FLOOR_CAP_FRACTION * engraved_diameter_inches,
+    )
+    window_design = (
+        0.5
+        * _pick(overrides.window_fraction, line.kerning_window_fraction)
+        * (font_data.normalized_ref_height)
+    )
+
     return LineFrame(
         scale=scale,
         toolpath_height=line.toolpath_text_height,
-        clearance=line.cutter_diameter + line.character_spacing + kerning_min_gap_inches,
+        clearance=line.character_spacing + kerning_min_gap_inches,
         cutter_diameter=line.cutter_diameter,
+        tool_radius=tool_radius_inches,
+        pair_floor=pair_floor_inches,
         character_spacing=line.character_spacing,
         kerning_min_gap_inches=kerning_min_gap_inches,
         min_width_design=min_width_inches / scale if scale > 0 else 0.0,
-        window_design=0.5
-        * _pick(overrides.window_fraction, line.kerning_window_fraction)
-        * font_data.normalized_ref_height,
+        # The kernel floors the half-window at the pair's engraved diameter --
+        # without the floor a perpendicular contact (a hairline stroke against
+        # a vertical one) is invisible to a same-height silhouette comparison.
+        window_design=max(
+            window_design,
+            (tool_radius_inches + tool_radius_inches) / scale if scale > 0 else 0.0,
+        ),
         penetration_scale=_pick(overrides.penetration_scale, line.kerning_penetration_scale),
         recession_scale=_pick(
             overrides.recession_scale,
@@ -360,6 +415,48 @@ def build_frame(
         ),
         fallback_fraction=_pick(overrides.fallback_fraction, line.fallback_advance_fraction),
         font=library_name,
+    )
+
+
+def kernel_advance_inches(
+    left: _GlyphGeometry,
+    right: _GlyphGeometry,
+    frame: LineFrame,
+) -> float:
+    """Advance of one pair as the SHIPPED kernel computes it, in inches.
+
+    Deliberately a thin call: every term (the engraved-tool envelope dilation,
+    the window floor, the structural pair floor, the bbox fallback) is the
+    production arithmetic, so the report cannot drift from the renderer the way
+    a reimplementation does. The cursor terms the caller adds are appended here
+    because the report prints the origin-to-origin step.
+
+    Args:
+        left: The earlier (left) glyph geometry.
+        right: The following (right) glyph geometry.
+        frame: The resolved per-line kerning frame.
+
+    Returns:
+        The pair's origin-to-origin advance in inches.
+    """
+    scale = frame.scale
+    if scale <= 0.0:  # pragma: no cover - defensive, mirrors build_frame
+        return frame.clearance
+    return (
+        kerning.kerning_offset(
+            left,
+            right,
+            min_glyph_width_design=frame.min_width_design,
+            window_design=frame.window_design,
+            penetration_scale=frame.penetration_scale,
+            recession_scale=frame.recession_scale,
+            fallback_fraction=frame.fallback_fraction,
+            tool_radius=frame.tool_radius / scale,
+            right_tool_radius=frame.tool_radius / scale,
+            pair_floor_design=frame.pair_floor / scale,
+        )
+        * scale
+        + frame.clearance
     )
 
 
@@ -373,6 +470,7 @@ def pair_metrics(
     line_index: int = -1,
     position: int = -1,
     legacy_floor: bool = True,
+    model: str = "kernel",
     trace: bool = False,
 ) -> PairMetrics:
     """Decompose the kerning advance of one adjacent glyph pair.
@@ -380,7 +478,11 @@ def pair_metrics(
     Reimplements :func:`plt_optimizer.generate.plt_font_renderer.kerning_offset`
     while keeping every intermediate term, so the report can attribute the
     advance to penetration, the ``min_glyph_width_fraction`` floor, or
-    clearance.
+    clearance. That reimplementation is the pre-dilation centreline arithmetic
+    -- it knows nothing about the engraved tool -- so it is available for A/B
+    (``--model legacy``) and the DEFAULT is ``kernel``, which measures the
+    shipped :func:`kernel_advance_inches` and keeps this function's per-sample
+    trace as the attribution. The two agree exactly on a zero-width tool.
 
     Args:
         left: The earlier (left) glyph geometry.
@@ -394,7 +496,13 @@ def pair_metrics(
             per-sample
             clamp of the left glyph's right silhouette (the semantics in place
             before the advance-floor fix). When False, apply it as a floor on
-            the advance, capped by the left glyph's own width.
+            the advance, capped by the left glyph's own width. Ignored by the
+            ``kernel`` model.
+        model: ``kernel`` (default) takes the advance from the shipped kernel
+            (engraved-tool dilation, window floor, structural pair floor); the
+            per-sample terms below stay the centreline trace, so the table keeps
+            attributing the advance to penetration, the floor, or clearance.
+            ``legacy`` uses this function's pre-dilation arithmetic.
         trace: Also record the per-sample silhouette comparison.
 
     Returns:
@@ -412,6 +520,11 @@ def pair_metrics(
 
     if not envelope_ok:
         fallback = max(left_width, frame.min_width_design) * frame.fallback_fraction
+        fallback_advance = (
+            kernel_advance_inches(left, right, frame)
+            if model == "kernel"
+            else fallback * frame.scale + frame.clearance
+        )
         return PairMetrics(
             left=left_char,
             right=right_char,
@@ -423,9 +536,13 @@ def pair_metrics(
             effective=fallback,
             floor=floor,
             scaled=fallback,
-            advance=fallback * frame.scale + frame.clearance,
-            gap=frame.clearance,
-            bound_by="fallback",
+            advance=fallback_advance,
+            gap=(
+                fallback_advance - (fallback * frame.scale + 2.0 * frame.tool_radius)
+                if model == "kernel"
+                else frame.clearance
+            ),
+            bound_by="kernel/fallback" if model == "kernel" else "fallback",
             fallback=True,
         )
 
@@ -476,10 +593,23 @@ def pair_metrics(
     effective = max(windowed)
     scaled = scale_penetration(effective, frame.penetration_scale, frame.recession_scale)
     advance_design = scaled if legacy_floor else max(scaled, floor)
-    advance = advance_design * frame.scale + frame.clearance
-    # Real engraved stroke-to-stroke air at the tightest sampled height: the
-    # advance minus the *unscaled* geometric closeness it removes.
-    gap = advance - penetration * frame.scale
+    advance = (
+        kernel_advance_inches(left, right, frame)
+        if model == "kernel"
+        else advance_design * frame.scale + frame.clearance
+    )
+    # Real engraved stroke-to-stroke air at the tightest sampled height. In the
+    # centreline (``legacy``) model the ink sits on the centrelines, so the air
+    # is the advance minus the geometric closeness it removes. In the shipped
+    # model the facing envelopes are dilated by each glyph's radius -- a facing
+    # pair penetrates by the centreline amount PLUS one pair diameter -- so the
+    # air is measured against that: a NEGATIVE value here is two tools' ink
+    # overlapping on the machine, which is the quantity this whole change is
+    # about.
+    if model == "kernel":
+        gap = advance - (penetration * frame.scale + 2.0 * frame.tool_radius)
+    else:
+        gap = advance - penetration * frame.scale
 
     if effective > penetration + 1e-9:
         bound_by = "floor"
@@ -487,6 +617,8 @@ def pair_metrics(
         bound_by = "clearance"
     else:
         bound_by = "penetration"
+    if model == "kernel":
+        bound_by = f"kernel/{bound_by}"
 
     return PairMetrics(
         left=left_char,
@@ -513,6 +645,7 @@ def report_lines(
     library_dir: Path,
     *,
     legacy_floor: bool,
+    model: str = "kernel",
     trace: bool,
     max_rows: Optional[int],
 ) -> Tuple[List[PairMetrics], List[str]]:
@@ -522,7 +655,10 @@ def report_lines(
         labels: Resolved labels to walk.
         overrides: Single-knob overrides.
         library_dir: PLT font catalog directory.
-        legacy_floor: Use the silhouette-clamp floor semantics.
+        legacy_floor: Use the silhouette-clamp floor semantics (ignored by the
+            ``kernel`` model, which is the shipped floor).
+        model: ``kernel`` (default) measures the shipped kernel; ``legacy``
+            measures this script's pre-dilation centreline reimplementation.
         trace: Record per-sample traces.
         max_rows: Stop after this many distinct pairs (``None`` = all).
 
@@ -550,6 +686,8 @@ def report_lines(
                     f"line {line_index} {line.text!r}: font={frame.font} "
                     f"nominal={line.nominal_text_height:.4f}in "
                     f"cutter={frame.cutter_diameter:.4f}in "
+                    f"tool_radius={frame.tool_radius:.4f}in "
+                    f"pair_floor={frame.pair_floor:.4f}in "
                     f"toolpath={frame.toolpath_height:.4f}in "
                     f"char_spacing={frame.character_spacing:.4f}in "
                     f"min_gap={frame.kerning_min_gap_inches:.4f}in "
@@ -573,6 +711,7 @@ def report_lines(
                         line_index=line_index,
                         position=word_start + offset,
                         legacy_floor=legacy_floor,
+                        model=model,
                         trace=trace,
                     )
                     best = metrics.get((left_char, right_char))
@@ -730,9 +869,16 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--advance-floor",
         action="store_true",
-        help="Report the advance-floor min_glyph_width_fraction semantics "
-        "instead of the "
-        "legacy silhouette clamp",
+        help="With --model legacy: report the advance-floor min_glyph_width_fraction "
+        "semantics instead of the legacy silhouette clamp",
+    )
+    parser.add_argument(
+        "--model",
+        choices=("kernel", "legacy"),
+        default="kernel",
+        help="`kernel` (default) measures the shipped kerning_offset, engraved-tool "
+        "envelope dilation included; `legacy` measures this script's own "
+        "pre-dilation centreline reimplementation, for an A/B of the old arithmetic",
     )
     parser.add_argument(
         "--trace",
@@ -787,6 +933,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         min_glyph_width_fraction=args.min_glyph_width_override,
         window_fraction=args.window_override,
         kerning_min_gap_fraction=args.min_gap_override,
+        model=args.model,
     )
     legacy_floor = not args.advance_floor
 
@@ -795,6 +942,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         overrides,
         args.fonts,
         legacy_floor=legacy_floor,
+        model=args.model,
         trace=args.trace,
         max_rows=args.limit,
     )
@@ -803,7 +951,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 1
 
     print(f"spec: {spec_path}")
-    print(f"floor semantics: {'legacy silhouette clamp' if legacy_floor else 'advance floor'}")
+    print(
+        f"model: {'shipped kerning_offset (engraved-tool dilation)' if args.model == 'kernel' else 'legacy centreline reimplementation'}"
+    )
+    if args.model == "legacy":
+        print(f"floor semantics: {'legacy silhouette clamp' if legacy_floor else 'advance floor'}")
     for header in headers:
         print(f"  {header}")
     print()

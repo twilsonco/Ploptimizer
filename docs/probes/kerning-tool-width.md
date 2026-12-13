@@ -314,3 +314,30 @@ Cost is charged where the geometry needs it, not uniformly: of the 28 demo
 pairs only 8 move at all at h = 0.5 (median delta 0.0000 in), and the 16 in
 label *tightens* slightly at h = 2.0 because the 64-band envelopes tightened
 the band extremes.
+
+## 12. `scripts/kerning_report.py` measures the shipped kernel (2026-12-13)
+
+The report used to *reimplement* the kernel — clearance from the physical
+cutter, no dilation, no window floor — so after this change its table described
+arithmetic the renderer no longer runs. It now calls the shipped
+`kerning_offset` (with the engraved radius
+`0.5 * (effective_cutter_diameter + cutter_buffer_text)`, the kernel's
+`KERN_PAIR_FLOOR_CAP_FRACTION` pair floor, and the window floored at the pair
+diameter) and prints the result; its own centreline implementation is kept
+behind `--model legacy` for A/B, and `--advance-floor` selects the floor
+semantics within that model.
+
+The A/B reproduces this document's own numbers, which is the report's
+self-check on the demo spec (`--pairs "L4 L- C- -3 4."`, per-font rows):
+
+| pair | font | `--model legacy` adv / gap (in) | shipped production baseline (§3) | `--model kernel` adv / gap (in) |
+|---|---|---|---|---|
+| `L4` | Dino | 0.2045 / **-0.0240** | 0.2045 | 0.2294 / -0.0002 |
+| `L-` | Helv1 | 0.1877 / +0.0326 | 0.1877 | 0.2343 / +0.0436 |
+| `C-` | Helv1 | 0.1746 / +0.0063 | 0.1746 | 0.2583 / +0.0561 |
+| `-3` | Helv1 | 0.1111 / **-0.0088** | 0.1111 | 0.2335 / +0.0561 |
+
+`gap` in `kernel` mode is measured against the dilated envelopes (the centreline
+penetration plus one pair diameter), so a negative value is two tools' ink
+overlapping on the machine. Every pair in the report's default output is at or
+above the band-quantization residual described above; none engraves an overlap.
