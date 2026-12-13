@@ -1,0 +1,474 @@
+2026-12-12 16:29:49 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/avenge1_0.55_E_S1.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/avenge1_0.55_E_S1.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 1.000 in after scaling (reference char 'E' measures 0.5588 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Avenge1' from avenge1_0.55_E_S1.plt: 94 glyphs across 8 rows, 1 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=701.8 units, declared height=0.55 in, measured reference height=0.558805 in
+2026-12-12 16:29:49 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/avenge5_0.55_E_S5.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/avenge5_0.55_E_S5.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 1.000 in after scaling (reference char 'E' measures 0.6096 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+WARNING  | Font 'Avenge5' (avenge5_0.55_E_S5.plt):
+  Declared Height:  0.550 in
+  Computed Height:  0.610 in (Reference Char: 'E')
+  Drift Detected:   10.8% (Exceeds 5.0% threshold)
+  Action: Stored measured height without corrective adjustment.
+  Check: Verify that the correct reference character was specified in the file name and that framing characters in the PLT file are sized correctly.
+INFO     | Extracted font 'Avenge5' from avenge5_0.55_E_S5.plt: 94 glyphs across 8 rows, 5 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=696.8 units, declared height=0.55 in, measured reference height=0.60958 in
+2026-12-12 16:29:50 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/claret4_0.48_E_S4.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/claret4_0.48_E_S4.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 0.986 in after scaling (reference char 'E' measures 0.4877 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Claret4' from claret4_0.48_E_S4.plt: 94 glyphs across 8 rows, 4 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=655.1 units, declared height=0.48 in, measured reference height=0.48772 in
+2026-12-12 16:29:51 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/dino_0.67_E_S1.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/dino_0.67_E_S1.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 1.000 in after scaling (reference char 'E' measures 0.6807 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Dino' from dino_0.67_E_S1.plt: 94 glyphs across 8 rows, 1 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=686.3 units, declared height=0.67 in, measured reference height=0.680742 in
+2026-12-12 16:29:51 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/gotland_0.53_E_S1.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/gotland_0.53_E_S1.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 1.000 in after scaling (reference char 'E' measures 0.5385 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Gotland' from gotland_0.53_E_S1.plt: 94 glyphs across 8 rows, 1 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=754.2 units, declared height=0.53 in, measured reference height=0.53851 in
+2026-12-12 16:29:51 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/helter1_0.5_E_S1.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/helter1_0.5_E_S1.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 1.000 in after scaling (reference char 'E' measures 0.5080 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Helter1' from helter1_0.5_E_S1.plt: 94 glyphs across 8 rows, 1 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=690.9 units, declared height=0.5 in, measured reference height=0.507968 in
+2026-12-12 16:29:52 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/helter2_0.5_E_S2.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/helter2_0.5_E_S2.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 1.000 in after scaling (reference char 'E' measures 0.5080 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Helter2' from helter2_0.5_E_S2.plt: 94 glyphs across 8 rows, 2 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=721.9 units, declared height=0.5 in, measured reference height=0.508038 in
+2026-12-12 16:29:52 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/helter6_0.5_E_S6.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/helter6_0.5_E_S6.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 1.000 in after scaling (reference char 'E' measures 0.5080 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Helter6' from helter6_0.5_E_S6.plt: 94 glyphs across 8 rows, 6 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=688.9 units, declared height=0.5 in, measured reference height=0.508006 in
+2026-12-12 16:29:53 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/helv1_0.55_E_S1.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/helv1_0.55_E_S1.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 0.972 in after scaling (reference char 'E' measures 0.5597 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Helv1' from helv1_0.55_E_S1.plt: 94 glyphs across 8 rows, 1 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=601.8 units, declared height=0.55 in, measured reference height=0.559661 in
+2026-12-12 16:29:53 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/helv3_0.49_E_S3.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/helv3_0.49_E_S3.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 0.999 in after scaling (reference char 'E' measures 0.4983 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Helv3' from helv3_0.49_E_S3.plt: 94 glyphs across 8 rows, 3 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=609.0 units, declared height=0.49 in, measured reference height=0.498326 in
+2026-12-12 16:29:53 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/helv6_0.52_E_S6.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/helv6_0.52_E_S6.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 1.000 in after scaling (reference char 'E' measures 0.5285 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Helv6' from helv6_0.52_E_S6.plt: 94 glyphs across 8 rows, 6 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=568.5 units, declared height=0.52 in, measured reference height=0.528501 in
+2026-12-12 16:29:53 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/jhanuni_0.6_E_S1.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/jhanuni_0.6_E_S1.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 0.999 in after scaling (reference char 'E' measures 0.5100 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+WARNING  | Font 'Jhanuni' (jhanuni_0.6_E_S1.plt):
+  Declared Height:  0.600 in
+  Computed Height:  0.510 in (Reference Char: 'E')
+  Drift Detected:   15.0% (Exceeds 5.0% threshold)
+  Action: Stored measured height without corrective adjustment.
+  Check: Verify that the correct reference character was specified in the file name and that framing characters in the PLT file are sized correctly.
+INFO     | Extracted font 'Jhanuni' from jhanuni_0.6_E_S1.plt: 94 glyphs across 8 rows, 1 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=721.3 units, declared height=0.6 in, measured reference height=0.510013 in
+2026-12-12 16:29:54 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/romaine_0.52_E_S3.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/romaine_0.52_E_S3.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 0.993 in after scaling (reference char 'E' measures 0.5285 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Romaine' from romaine_0.52_E_S3.plt: 94 glyphs across 8 rows, 3 stroke(s), letter font, row_threshold=475.9 units, cluster_threshold=702.1 units, declared height=0.52 in, measured reference height=0.528505 in
+2026-12-12 16:29:54 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/stengo_0.52_E_S1.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/stengo_0.52_E_S1.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 1.000 in after scaling (reference char 'E' measures 0.5284 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Stengo' from stengo_0.52_E_S1.plt: 94 glyphs across 8 rows, 1 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=781.2 units, declared height=0.52 in, measured reference height=0.528363 in
+2026-12-12 16:29:55 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/stylus_0.51_E_S1.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/stylus_0.51_E_S1.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 1.000 in after scaling (reference char 'E' measures 0.5182 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Stylus' from stylus_0.51_E_S1.plt: 94 glyphs across 8 rows, 1 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=695.6 units, declared height=0.51 in, measured reference height=0.518204 in
+2026-12-12 16:29:55 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/transom_0.51_E_S1.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/transom_0.51_E_S1.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 1.000 in after scaling (reference char 'E' measures 0.5181 in, design ref height is 1.000 in)
+INFO     | Height-normalised 9 glyph(s) to their prescriptions: ( ) / [ \ ] { | }
+INFO     | Extracted font 'Transom' from transom_0.51_E_S1.plt: 94 glyphs across 8 rows, 1 stroke(s), letter font, row_threshold=0.0 units, cluster_threshold=736.1 units, declared height=0.51 in, measured reference height=0.518144 in
+2026-12-12 16:29:55 | INFO     | plt_optimizer | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/wingdings_0.35_^_S4_sym.plt
+INFO     | Parsing PLT file: /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/input-plt/wingdings_0.35_^_S4_sym.plt
+INFO     | Vertically centred 1 glyph(s) about the midline: S
+INFO     | Median glyph height above baseline 0.980 in after scaling (reference char '^' measures 0.4308 in, design ref height is 1.000 in)
+INFO     | Skipping height prescriptions for symbol font 'Wingdings' (sheet name carries the _sym suffix)
+WARNING  | Font 'Wingdings' (wingdings_0.35_^_S4_sym.plt):
+  Declared Height:  0.350 in
+  Computed Height:  0.431 in (Reference Char: '^')
+  Drift Detected:   23.1% (Exceeds 5.0% threshold)
+  Action: Stored measured height without corrective adjustment.
+  Check: Verify that the correct reference character was specified in the file name and that framing characters in the PLT file are sized correctly.
+INFO     | Extracted font 'Wingdings' from wingdings_0.35_^_S4_sym.plt: 94 glyphs across 8 rows, 4 stroke(s), symbol font, row_threshold=0.0 units, cluster_threshold=647.7 units, declared height=0.35 in, measured reference height=0.430821 in
+INFO     | Derived 17 Unicode glyph(s) for 'Avenge1'
+INFO     | Wrote font 'Avenge1' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Avenge1.json
+INFO     | Derived 17 Unicode glyph(s) for 'Avenge5'
+INFO     | Wrote font 'Avenge5' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Avenge5.json
+INFO     | Derived 17 Unicode glyph(s) for 'Claret4'
+INFO     | Wrote font 'Claret4' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Claret4.json
+INFO     | Derived 17 Unicode glyph(s) for 'Dino'
+INFO     | Wrote font 'Dino' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Dino.json
+INFO     | Derived 17 Unicode glyph(s) for 'Gotland'
+INFO     | Wrote font 'Gotland' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Gotland.json
+INFO     | Derived 17 Unicode glyph(s) for 'Helter1'
+INFO     | Wrote font 'Helter1' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Helter1.json
+INFO     | Derived 17 Unicode glyph(s) for 'Helter2'
+INFO     | Wrote font 'Helter2' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Helter2.json
+INFO     | Derived 17 Unicode glyph(s) for 'Helter6'
+INFO     | Wrote font 'Helter6' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Helter6.json
+INFO     | Derived 17 Unicode glyph(s) for 'Helv1'
+INFO     | Wrote font 'Helv1' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Helv1.json
+WARNING  | Skipping derived character '¢' (U+00A2): Cannot non-uniformly scale a glyph containing AA arcs: an ellipse is not a circular arc. Use a uniform scale, or flatten the arcs first.
+INFO     | Derived 16 Unicode glyph(s) for 'Helv3'
+INFO     | Wrote font 'Helv3' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Helv3.json
+INFO     | Derived 17 Unicode glyph(s) for 'Helv6'
+INFO     | Wrote font 'Helv6' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Helv6.json
+INFO     | Derived 17 Unicode glyph(s) for 'Jhanuni'
+INFO     | Wrote font 'Jhanuni' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Jhanuni.json
+INFO     | Derived 17 Unicode glyph(s) for 'Romaine'
+INFO     | Wrote font 'Romaine' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Romaine.json
+INFO     | Derived 17 Unicode glyph(s) for 'Stengo'
+INFO     | Wrote font 'Stengo' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Stengo.json
+INFO     | Derived 17 Unicode glyph(s) for 'Stylus'
+INFO     | Wrote font 'Stylus' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Stylus.json
+INFO     | Derived 17 Unicode glyph(s) for 'Transom'
+INFO     | Wrote font 'Transom' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Transom.json
+INFO     | Skipping derived Unicode glyphs for symbol font 'Wingdings' (sheet name carries the _sym suffix)
+INFO     | Wrote font 'Wingdings' to /Users/haiiro/NoSync/PLT-Optimizer/fonts/VP-EL-fonts/catalog/Wingdings.json
+WARNING  | /Users/haiiro/.matplotlib is not a writable directory
+WARNING  | Matplotlib created a temporary cache directory at /var/folders/83/bh57t1mn5357yms5361m8rrm0000gn/T/matplotlib-hcczb5f2 because there was an issue with the default path ({configdir}); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+INFO     | loading config file at /Users/haiiro/NoSync/PLT-Optimizer/.venv/lib/python3.11/site-packages/vpype/vpype_config.toml
+WARNING  | Matplotlib is building the font cache; this may take a moment.
+INFO     | Failed to extract font properties from /System/Library/Fonts/Supplemental/NISC18030.ttf: Non-scalable fonts are not supported
+INFO     | Failed to extract font properties from /System/Library/Fonts/Apple Color Emoji.ttc: Non-scalable fonts are not supported
+INFO     | Failed to extract font properties from /System/Library/Fonts/LastResort.otf: tuple indices must be integers or slices, not str
+INFO     | Failed to extract font properties from /System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved/PingFangUI.ttc: FT_Open_Face (ft2font.cpp line 200) failed with error 0x02: unknown file format
+INFO     | generated new fontManager
+INFO     | Showcasing 37 font(s) into /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases
+2026-12-12 16:30:08 | INFO     | plt_optimizer.generate.resolution | Label label_b838bb81: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_b838bb81: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Avenge1.jpg
+2026-12-12 16:30:09 | INFO     | plt_optimizer.generate.resolution | Label label_e1d793ea: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_e1d793ea: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Avenge1_SC.jpg
+2026-12-12 16:30:09 | INFO     | plt_optimizer.generate.resolution | Label label_73d44a4e line 0: multi-stroke font 'Avenge5' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0158in (implicit pass overlap 0.250).
+INFO     | Label label_73d44a4e line 0: multi-stroke font 'Avenge5' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0158in (implicit pass overlap 0.250).
+2026-12-12 16:30:09 | INFO     | plt_optimizer.generate.resolution | Label label_73d44a4e line 1: multi-stroke font 'Avenge5' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+INFO     | Label label_73d44a4e line 1: multi-stroke font 'Avenge5' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+2026-12-12 16:30:09 | INFO     | plt_optimizer.generate.resolution | Label label_73d44a4e line 2: multi-stroke font 'Avenge5' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+INFO     | Label label_73d44a4e line 2: multi-stroke font 'Avenge5' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+2026-12-12 16:30:09 | INFO     | plt_optimizer.generate.resolution | Label label_73d44a4e line 3: multi-stroke font 'Avenge5' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+INFO     | Label label_73d44a4e line 3: multi-stroke font 'Avenge5' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+2026-12-12 16:30:09 | INFO     | plt_optimizer.generate.resolution | Label label_73d44a4e line 4: multi-stroke font 'Avenge5' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+INFO     | Label label_73d44a4e line 4: multi-stroke font 'Avenge5' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+2026-12-12 16:30:09 | INFO     | plt_optimizer.generate.resolution | Label label_73d44a4e line 5: multi-stroke font 'Avenge5' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+INFO     | Label label_73d44a4e line 5: multi-stroke font 'Avenge5' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+2026-12-12 16:30:09 | INFO     | plt_optimizer.generate.resolution | Label label_73d44a4e: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_73d44a4e: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+2026-12-12 16:30:10 | WARNING  | plt_optimizer.generate.label_renderer | Label label_73d44a4e: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.349, 0.349, 0.349, 0.349, 0.349] to preserve v_margin 0.364in.
+WARNING  | Label label_73d44a4e: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.349, 0.349, 0.349, 0.349, 0.349] to preserve v_margin 0.364in.
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Avenge5.jpg
+2026-12-12 16:30:13 | INFO     | plt_optimizer.generate.resolution | Label label_2738a2d4 line 0: multi-stroke font 'Avenge5 SC' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0158in (implicit pass overlap 0.250).
+INFO     | Label label_2738a2d4 line 0: multi-stroke font 'Avenge5 SC' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0158in (implicit pass overlap 0.250).
+2026-12-12 16:30:13 | INFO     | plt_optimizer.generate.resolution | Label label_2738a2d4 line 1: multi-stroke font 'Avenge5 SC' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+INFO     | Label label_2738a2d4 line 1: multi-stroke font 'Avenge5 SC' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+2026-12-12 16:30:13 | INFO     | plt_optimizer.generate.resolution | Label label_2738a2d4 line 2: multi-stroke font 'Avenge5 SC' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+INFO     | Label label_2738a2d4 line 2: multi-stroke font 'Avenge5 SC' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+2026-12-12 16:30:13 | INFO     | plt_optimizer.generate.resolution | Label label_2738a2d4 line 3: multi-stroke font 'Avenge5 SC' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+INFO     | Label label_2738a2d4 line 3: multi-stroke font 'Avenge5 SC' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+2026-12-12 16:30:13 | INFO     | plt_optimizer.generate.resolution | Label label_2738a2d4 line 4: multi-stroke font 'Avenge5 SC' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+INFO     | Label label_2738a2d4 line 4: multi-stroke font 'Avenge5 SC' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+2026-12-12 16:30:13 | INFO     | plt_optimizer.generate.resolution | Label label_2738a2d4 line 5: multi-stroke font 'Avenge5 SC' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+INFO     | Label label_2738a2d4 line 5: multi-stroke font 'Avenge5 SC' (S5), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0105in (implicit pass overlap 0.250).
+2026-12-12 16:30:13 | INFO     | plt_optimizer.generate.resolution | Label label_2738a2d4: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_2738a2d4: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+2026-12-12 16:30:13 | WARNING  | plt_optimizer.generate.label_renderer | Label label_2738a2d4: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.349, 0.349, 0.349, 0.349, 0.349] to preserve v_margin 0.364in.
+WARNING  | Label label_2738a2d4: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.349, 0.349, 0.349, 0.349, 0.349] to preserve v_margin 0.364in.
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Avenge5_SC.jpg
+2026-12-12 16:30:16 | INFO     | plt_optimizer.generate.resolution | Label label_920fe029 line 0: multi-stroke font 'Claret4' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0194in (implicit pass overlap 0.250).
+INFO     | Label label_920fe029 line 0: multi-stroke font 'Claret4' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0194in (implicit pass overlap 0.250).
+2026-12-12 16:30:16 | INFO     | plt_optimizer.generate.resolution | Label label_920fe029 line 1: multi-stroke font 'Claret4' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+INFO     | Label label_920fe029 line 1: multi-stroke font 'Claret4' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+2026-12-12 16:30:16 | INFO     | plt_optimizer.generate.resolution | Label label_920fe029 line 2: multi-stroke font 'Claret4' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+INFO     | Label label_920fe029 line 2: multi-stroke font 'Claret4' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+2026-12-12 16:30:16 | INFO     | plt_optimizer.generate.resolution | Label label_920fe029 line 3: multi-stroke font 'Claret4' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+INFO     | Label label_920fe029 line 3: multi-stroke font 'Claret4' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+2026-12-12 16:30:16 | INFO     | plt_optimizer.generate.resolution | Label label_920fe029 line 4: multi-stroke font 'Claret4' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+INFO     | Label label_920fe029 line 4: multi-stroke font 'Claret4' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+2026-12-12 16:30:16 | INFO     | plt_optimizer.generate.resolution | Label label_920fe029 line 5: multi-stroke font 'Claret4' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+INFO     | Label label_920fe029 line 5: multi-stroke font 'Claret4' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+2026-12-12 16:30:16 | INFO     | plt_optimizer.generate.resolution | Label label_920fe029: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_920fe029: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+2026-12-12 16:30:16 | WARNING  | plt_optimizer.generate.label_renderer | Label label_920fe029: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3524, 0.3524, 0.3524, 0.3524, 0.3524] to preserve v_margin 0.364in.
+WARNING  | Label label_920fe029: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3524, 0.3524, 0.3524, 0.3524, 0.3524] to preserve v_margin 0.364in.
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Claret4.jpg
+2026-12-12 16:30:22 | INFO     | plt_optimizer.generate.resolution | Label label_3851a757 line 0: multi-stroke font 'Claret4 SC' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0194in (implicit pass overlap 0.250).
+INFO     | Label label_3851a757 line 0: multi-stroke font 'Claret4 SC' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0194in (implicit pass overlap 0.250).
+2026-12-12 16:30:22 | INFO     | plt_optimizer.generate.resolution | Label label_3851a757 line 1: multi-stroke font 'Claret4 SC' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+INFO     | Label label_3851a757 line 1: multi-stroke font 'Claret4 SC' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+2026-12-12 16:30:22 | INFO     | plt_optimizer.generate.resolution | Label label_3851a757 line 2: multi-stroke font 'Claret4 SC' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+INFO     | Label label_3851a757 line 2: multi-stroke font 'Claret4 SC' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+2026-12-12 16:30:22 | INFO     | plt_optimizer.generate.resolution | Label label_3851a757 line 3: multi-stroke font 'Claret4 SC' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+INFO     | Label label_3851a757 line 3: multi-stroke font 'Claret4 SC' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+2026-12-12 16:30:22 | INFO     | plt_optimizer.generate.resolution | Label label_3851a757 line 4: multi-stroke font 'Claret4 SC' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+INFO     | Label label_3851a757 line 4: multi-stroke font 'Claret4 SC' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+2026-12-12 16:30:22 | INFO     | plt_optimizer.generate.resolution | Label label_3851a757 line 5: multi-stroke font 'Claret4 SC' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+INFO     | Label label_3851a757 line 5: multi-stroke font 'Claret4 SC' (S4), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0129in (implicit pass overlap 0.250).
+2026-12-12 16:30:22 | INFO     | plt_optimizer.generate.resolution | Label label_3851a757: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_3851a757: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+2026-12-12 16:30:23 | WARNING  | plt_optimizer.generate.label_renderer | Label label_3851a757: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3524, 0.3524, 0.3524, 0.3524, 0.3524] to preserve v_margin 0.364in.
+WARNING  | Label label_3851a757: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3524, 0.3524, 0.3524, 0.3524, 0.3524] to preserve v_margin 0.364in.
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Claret4_SC.jpg
+2026-12-12 16:30:28 | INFO     | plt_optimizer.generate.resolution | Label label_2de4998b: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_2de4998b: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Dino.jpg
+2026-12-12 16:30:29 | INFO     | plt_optimizer.generate.resolution | Label label_c9ae8114: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_c9ae8114: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Dino_SC.jpg
+2026-12-12 16:30:30 | INFO     | plt_optimizer.generate.resolution | Label label_67b69847: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_67b69847: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Gotland.jpg
+2026-12-12 16:30:31 | INFO     | plt_optimizer.generate.resolution | Label label_e1a3df48: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_e1a3df48: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Gotland_SC.jpg
+2026-12-12 16:30:32 | INFO     | plt_optimizer.generate.resolution | Label label_15c2031a: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_15c2031a: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Helter1.jpg
+2026-12-12 16:30:33 | INFO     | plt_optimizer.generate.resolution | Label label_9a7d5dfc: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_9a7d5dfc: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Helter1_SC.jpg
+2026-12-12 16:30:34 | INFO     | plt_optimizer.generate.resolution | Label label_21f202cb line 0: multi-stroke font 'Helter2' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0360in (implicit pass overlap 0.250).
+INFO     | Label label_21f202cb line 0: multi-stroke font 'Helter2' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0360in (implicit pass overlap 0.250).
+2026-12-12 16:30:34 | INFO     | plt_optimizer.generate.resolution | Label label_21f202cb line 1: multi-stroke font 'Helter2' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+INFO     | Label label_21f202cb line 1: multi-stroke font 'Helter2' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+2026-12-12 16:30:34 | INFO     | plt_optimizer.generate.resolution | Label label_21f202cb line 2: multi-stroke font 'Helter2' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+INFO     | Label label_21f202cb line 2: multi-stroke font 'Helter2' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+2026-12-12 16:30:34 | INFO     | plt_optimizer.generate.resolution | Label label_21f202cb line 3: multi-stroke font 'Helter2' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+INFO     | Label label_21f202cb line 3: multi-stroke font 'Helter2' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+2026-12-12 16:30:34 | INFO     | plt_optimizer.generate.resolution | Label label_21f202cb line 4: multi-stroke font 'Helter2' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+INFO     | Label label_21f202cb line 4: multi-stroke font 'Helter2' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+2026-12-12 16:30:34 | INFO     | plt_optimizer.generate.resolution | Label label_21f202cb line 5: multi-stroke font 'Helter2' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+INFO     | Label label_21f202cb line 5: multi-stroke font 'Helter2' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+2026-12-12 16:30:34 | INFO     | plt_optimizer.generate.resolution | Label label_21f202cb: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_21f202cb: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Helter2.jpg
+2026-12-12 16:30:35 | INFO     | plt_optimizer.generate.resolution | Label label_e2ea8722 line 0: multi-stroke font 'Helter2 SC' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0360in (implicit pass overlap 0.250).
+INFO     | Label label_e2ea8722 line 0: multi-stroke font 'Helter2 SC' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0360in (implicit pass overlap 0.250).
+2026-12-12 16:30:35 | INFO     | plt_optimizer.generate.resolution | Label label_e2ea8722 line 1: multi-stroke font 'Helter2 SC' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+INFO     | Label label_e2ea8722 line 1: multi-stroke font 'Helter2 SC' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+2026-12-12 16:30:35 | INFO     | plt_optimizer.generate.resolution | Label label_e2ea8722 line 2: multi-stroke font 'Helter2 SC' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+INFO     | Label label_e2ea8722 line 2: multi-stroke font 'Helter2 SC' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+2026-12-12 16:30:35 | INFO     | plt_optimizer.generate.resolution | Label label_e2ea8722 line 3: multi-stroke font 'Helter2 SC' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+INFO     | Label label_e2ea8722 line 3: multi-stroke font 'Helter2 SC' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+2026-12-12 16:30:35 | INFO     | plt_optimizer.generate.resolution | Label label_e2ea8722 line 4: multi-stroke font 'Helter2 SC' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+INFO     | Label label_e2ea8722 line 4: multi-stroke font 'Helter2 SC' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+2026-12-12 16:30:35 | INFO     | plt_optimizer.generate.resolution | Label label_e2ea8722 line 5: multi-stroke font 'Helter2 SC' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+INFO     | Label label_e2ea8722 line 5: multi-stroke font 'Helter2 SC' (S2), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0240in (implicit pass overlap 0.250).
+2026-12-12 16:30:35 | INFO     | plt_optimizer.generate.resolution | Label label_e2ea8722: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_e2ea8722: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Helter2_SC.jpg
+2026-12-12 16:30:37 | INFO     | plt_optimizer.generate.resolution | Label label_b8ebd1d2 line 0: multi-stroke font 'Helter6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0133in (implicit pass overlap 0.250).
+INFO     | Label label_b8ebd1d2 line 0: multi-stroke font 'Helter6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0133in (implicit pass overlap 0.250).
+2026-12-12 16:30:37 | INFO     | plt_optimizer.generate.resolution | Label label_b8ebd1d2 line 1: multi-stroke font 'Helter6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_b8ebd1d2 line 1: multi-stroke font 'Helter6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:37 | INFO     | plt_optimizer.generate.resolution | Label label_b8ebd1d2 line 2: multi-stroke font 'Helter6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_b8ebd1d2 line 2: multi-stroke font 'Helter6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:37 | INFO     | plt_optimizer.generate.resolution | Label label_b8ebd1d2 line 3: multi-stroke font 'Helter6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_b8ebd1d2 line 3: multi-stroke font 'Helter6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:37 | INFO     | plt_optimizer.generate.resolution | Label label_b8ebd1d2 line 4: multi-stroke font 'Helter6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_b8ebd1d2 line 4: multi-stroke font 'Helter6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:37 | INFO     | plt_optimizer.generate.resolution | Label label_b8ebd1d2 line 5: multi-stroke font 'Helter6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_b8ebd1d2 line 5: multi-stroke font 'Helter6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:37 | INFO     | plt_optimizer.generate.resolution | Label label_b8ebd1d2: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_b8ebd1d2: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+2026-12-12 16:30:37 | WARNING  | plt_optimizer.generate.label_renderer | Label label_b8ebd1d2: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3467, 0.3467, 0.3467, 0.3467, 0.3467] to preserve v_margin 0.364in.
+WARNING  | Label label_b8ebd1d2: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3467, 0.3467, 0.3467, 0.3467, 0.3467] to preserve v_margin 0.364in.
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Helter6.jpg
+2026-12-12 16:30:41 | INFO     | plt_optimizer.generate.resolution | Label label_2063338d line 0: multi-stroke font 'Helter6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0133in (implicit pass overlap 0.250).
+INFO     | Label label_2063338d line 0: multi-stroke font 'Helter6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0133in (implicit pass overlap 0.250).
+2026-12-12 16:30:41 | INFO     | plt_optimizer.generate.resolution | Label label_2063338d line 1: multi-stroke font 'Helter6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_2063338d line 1: multi-stroke font 'Helter6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:41 | INFO     | plt_optimizer.generate.resolution | Label label_2063338d line 2: multi-stroke font 'Helter6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_2063338d line 2: multi-stroke font 'Helter6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:41 | INFO     | plt_optimizer.generate.resolution | Label label_2063338d line 3: multi-stroke font 'Helter6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_2063338d line 3: multi-stroke font 'Helter6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:41 | INFO     | plt_optimizer.generate.resolution | Label label_2063338d line 4: multi-stroke font 'Helter6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_2063338d line 4: multi-stroke font 'Helter6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:41 | INFO     | plt_optimizer.generate.resolution | Label label_2063338d line 5: multi-stroke font 'Helter6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_2063338d line 5: multi-stroke font 'Helter6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:41 | INFO     | plt_optimizer.generate.resolution | Label label_2063338d: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_2063338d: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+2026-12-12 16:30:42 | WARNING  | plt_optimizer.generate.label_renderer | Label label_2063338d: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3467, 0.3467, 0.3467, 0.3467, 0.3467] to preserve v_margin 0.364in.
+WARNING  | Label label_2063338d: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3467, 0.3467, 0.3467, 0.3467, 0.3467] to preserve v_margin 0.364in.
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Helter6_SC.jpg
+2026-12-12 16:30:46 | INFO     | plt_optimizer.generate.resolution | Label label_e545ff82: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_e545ff82: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Helv1.jpg
+2026-12-12 16:30:47 | INFO     | plt_optimizer.generate.resolution | Label label_ff2e437e: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_ff2e437e: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Helv1_SC.jpg
+2026-12-12 16:30:47 | INFO     | plt_optimizer.generate.resolution | Label label_8e038ee1 line 0: multi-stroke font 'Helv3' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0252in (implicit pass overlap 0.250).
+INFO     | Label label_8e038ee1 line 0: multi-stroke font 'Helv3' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0252in (implicit pass overlap 0.250).
+2026-12-12 16:30:47 | INFO     | plt_optimizer.generate.resolution | Label label_8e038ee1 line 1: multi-stroke font 'Helv3' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_8e038ee1 line 1: multi-stroke font 'Helv3' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:30:47 | INFO     | plt_optimizer.generate.resolution | Label label_8e038ee1 line 2: multi-stroke font 'Helv3' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_8e038ee1 line 2: multi-stroke font 'Helv3' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:30:47 | INFO     | plt_optimizer.generate.resolution | Label label_8e038ee1 line 3: multi-stroke font 'Helv3' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_8e038ee1 line 3: multi-stroke font 'Helv3' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:30:47 | INFO     | plt_optimizer.generate.resolution | Label label_8e038ee1 line 4: multi-stroke font 'Helv3' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_8e038ee1 line 4: multi-stroke font 'Helv3' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:30:47 | INFO     | plt_optimizer.generate.resolution | Label label_8e038ee1 line 5: multi-stroke font 'Helv3' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_8e038ee1 line 5: multi-stroke font 'Helv3' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:30:47 | INFO     | plt_optimizer.generate.resolution | Label label_8e038ee1: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_8e038ee1: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+2026-12-12 16:30:47 | WARNING  | plt_optimizer.generate.label_renderer | Label label_8e038ee1: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3578, 0.3578, 0.3578, 0.3578, 0.3578] to preserve v_margin 0.364in.
+WARNING  | Label label_8e038ee1: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3578, 0.3578, 0.3578, 0.3578, 0.3578] to preserve v_margin 0.364in.
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Helv3.jpg
+2026-12-12 16:30:49 | INFO     | plt_optimizer.generate.resolution | Label label_50f7d73b line 0: multi-stroke font 'Helv3 SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0252in (implicit pass overlap 0.250).
+INFO     | Label label_50f7d73b line 0: multi-stroke font 'Helv3 SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0252in (implicit pass overlap 0.250).
+2026-12-12 16:30:49 | INFO     | plt_optimizer.generate.resolution | Label label_50f7d73b line 1: multi-stroke font 'Helv3 SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_50f7d73b line 1: multi-stroke font 'Helv3 SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:30:49 | INFO     | plt_optimizer.generate.resolution | Label label_50f7d73b line 2: multi-stroke font 'Helv3 SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_50f7d73b line 2: multi-stroke font 'Helv3 SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:30:49 | INFO     | plt_optimizer.generate.resolution | Label label_50f7d73b line 3: multi-stroke font 'Helv3 SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_50f7d73b line 3: multi-stroke font 'Helv3 SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:30:49 | INFO     | plt_optimizer.generate.resolution | Label label_50f7d73b line 4: multi-stroke font 'Helv3 SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_50f7d73b line 4: multi-stroke font 'Helv3 SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:30:49 | INFO     | plt_optimizer.generate.resolution | Label label_50f7d73b line 5: multi-stroke font 'Helv3 SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_50f7d73b line 5: multi-stroke font 'Helv3 SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:30:49 | INFO     | plt_optimizer.generate.resolution | Label label_50f7d73b: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_50f7d73b: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+2026-12-12 16:30:49 | WARNING  | plt_optimizer.generate.label_renderer | Label label_50f7d73b: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3578, 0.3578, 0.3578, 0.3578, 0.3578] to preserve v_margin 0.364in.
+WARNING  | Label label_50f7d73b: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3578, 0.3578, 0.3578, 0.3578, 0.3578] to preserve v_margin 0.364in.
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Helv3_SC.jpg
+2026-12-12 16:30:50 | INFO     | plt_optimizer.generate.resolution | Label label_aca273a7 line 0: multi-stroke font 'Helv6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0133in (implicit pass overlap 0.250).
+INFO     | Label label_aca273a7 line 0: multi-stroke font 'Helv6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0133in (implicit pass overlap 0.250).
+2026-12-12 16:30:50 | INFO     | plt_optimizer.generate.resolution | Label label_aca273a7 line 1: multi-stroke font 'Helv6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_aca273a7 line 1: multi-stroke font 'Helv6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:50 | INFO     | plt_optimizer.generate.resolution | Label label_aca273a7 line 2: multi-stroke font 'Helv6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_aca273a7 line 2: multi-stroke font 'Helv6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:50 | INFO     | plt_optimizer.generate.resolution | Label label_aca273a7 line 3: multi-stroke font 'Helv6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_aca273a7 line 3: multi-stroke font 'Helv6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:50 | INFO     | plt_optimizer.generate.resolution | Label label_aca273a7 line 4: multi-stroke font 'Helv6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_aca273a7 line 4: multi-stroke font 'Helv6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:50 | INFO     | plt_optimizer.generate.resolution | Label label_aca273a7 line 5: multi-stroke font 'Helv6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_aca273a7 line 5: multi-stroke font 'Helv6' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:50 | INFO     | plt_optimizer.generate.resolution | Label label_aca273a7: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_aca273a7: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+2026-12-12 16:30:50 | WARNING  | plt_optimizer.generate.label_renderer | Label label_aca273a7: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3467, 0.3467, 0.3467, 0.3467, 0.3467] to preserve v_margin 0.364in.
+WARNING  | Label label_aca273a7: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3467, 0.3467, 0.3467, 0.3467, 0.3467] to preserve v_margin 0.364in.
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Helv6.jpg
+2026-12-12 16:30:52 | INFO     | plt_optimizer.generate.resolution | Label label_5f614607 line 0: multi-stroke font 'Helv6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0133in (implicit pass overlap 0.250).
+INFO     | Label label_5f614607 line 0: multi-stroke font 'Helv6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0133in (implicit pass overlap 0.250).
+2026-12-12 16:30:52 | INFO     | plt_optimizer.generate.resolution | Label label_5f614607 line 1: multi-stroke font 'Helv6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_5f614607 line 1: multi-stroke font 'Helv6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:52 | INFO     | plt_optimizer.generate.resolution | Label label_5f614607 line 2: multi-stroke font 'Helv6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_5f614607 line 2: multi-stroke font 'Helv6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:52 | INFO     | plt_optimizer.generate.resolution | Label label_5f614607 line 3: multi-stroke font 'Helv6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_5f614607 line 3: multi-stroke font 'Helv6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:52 | INFO     | plt_optimizer.generate.resolution | Label label_5f614607 line 4: multi-stroke font 'Helv6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_5f614607 line 4: multi-stroke font 'Helv6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:52 | INFO     | plt_optimizer.generate.resolution | Label label_5f614607 line 5: multi-stroke font 'Helv6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+INFO     | Label label_5f614607 line 5: multi-stroke font 'Helv6 SC' (S6), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0088in (implicit pass overlap 0.250).
+2026-12-12 16:30:52 | INFO     | plt_optimizer.generate.resolution | Label label_5f614607: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_5f614607: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+2026-12-12 16:30:52 | WARNING  | plt_optimizer.generate.label_renderer | Label label_5f614607: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3467, 0.3467, 0.3467, 0.3467, 0.3467] to preserve v_margin 0.364in.
+WARNING  | Label label_5f614607: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3467, 0.3467, 0.3467, 0.3467, 0.3467] to preserve v_margin 0.364in.
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Helv6_SC.jpg
+2026-12-12 16:30:54 | INFO     | plt_optimizer.generate.resolution | Label label_475257aa: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_475257aa: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Jhanuni.jpg
+2026-12-12 16:30:56 | INFO     | plt_optimizer.generate.resolution | Label label_87f34929: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_87f34929: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Jhanuni_SC.jpg
+2026-12-12 16:30:58 | INFO     | plt_optimizer.generate.resolution | Label label_ca709f17: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_ca709f17: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Font ReliefSingleLine-Ornament renders 13.75 in wide (label 12.00 in); widening to 14.25 in
+2026-12-12 16:30:58 | INFO     | plt_optimizer.generate.resolution | Label label_ea23592e: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_ea23592e: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/ReliefSingleLine-Ornament.jpg
+2026-12-12 16:31:09 | INFO     | plt_optimizer.generate.resolution | Label label_d9ab8f3f: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_d9ab8f3f: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Font ReliefSingleLine-Ornament SC renders 14.04 in wide (label 12.00 in); widening to 14.54 in
+2026-12-12 16:31:10 | INFO     | plt_optimizer.generate.resolution | Label label_d2242f6e: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_d2242f6e: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/ReliefSingleLine-Ornament_SC.jpg
+2026-12-12 16:31:22 | INFO     | plt_optimizer.generate.resolution | Label label_2b1e21fa: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_2b1e21fa: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/ReliefSingleLineCAD-Regular.jpg
+2026-12-12 16:31:23 | INFO     | plt_optimizer.generate.resolution | Label label_5bed524e: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_5bed524e: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/ReliefSingleLineCAD-Regular_SC.jpg
+2026-12-12 16:31:26 | INFO     | plt_optimizer.generate.resolution | Label label_1d957a36 line 0: multi-stroke font 'Romaine' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0252in (implicit pass overlap 0.250).
+INFO     | Label label_1d957a36 line 0: multi-stroke font 'Romaine' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0252in (implicit pass overlap 0.250).
+2026-12-12 16:31:26 | INFO     | plt_optimizer.generate.resolution | Label label_1d957a36 line 1: multi-stroke font 'Romaine' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_1d957a36 line 1: multi-stroke font 'Romaine' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:31:26 | INFO     | plt_optimizer.generate.resolution | Label label_1d957a36 line 2: multi-stroke font 'Romaine' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_1d957a36 line 2: multi-stroke font 'Romaine' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:31:26 | INFO     | plt_optimizer.generate.resolution | Label label_1d957a36 line 3: multi-stroke font 'Romaine' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_1d957a36 line 3: multi-stroke font 'Romaine' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:31:26 | INFO     | plt_optimizer.generate.resolution | Label label_1d957a36 line 4: multi-stroke font 'Romaine' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_1d957a36 line 4: multi-stroke font 'Romaine' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:31:26 | INFO     | plt_optimizer.generate.resolution | Label label_1d957a36 line 5: multi-stroke font 'Romaine' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_1d957a36 line 5: multi-stroke font 'Romaine' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:31:26 | INFO     | plt_optimizer.generate.resolution | Label label_1d957a36: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_1d957a36: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+2026-12-12 16:31:26 | WARNING  | plt_optimizer.generate.label_renderer | Label label_1d957a36: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3592, 0.3592, 0.3592, 0.3592, 0.3592] to preserve v_margin 0.364in.
+WARNING  | Label label_1d957a36: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3592, 0.3592, 0.3592, 0.3592, 0.3592] to preserve v_margin 0.364in.
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Romaine.jpg
+2026-12-12 16:31:29 | INFO     | plt_optimizer.generate.resolution | Label label_ea34ec10 line 0: multi-stroke font 'Romaine SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0252in (implicit pass overlap 0.250).
+INFO     | Label label_ea34ec10 line 0: multi-stroke font 'Romaine SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0252in (implicit pass overlap 0.250).
+2026-12-12 16:31:29 | INFO     | plt_optimizer.generate.resolution | Label label_ea34ec10 line 1: multi-stroke font 'Romaine SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_ea34ec10 line 1: multi-stroke font 'Romaine SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:31:29 | INFO     | plt_optimizer.generate.resolution | Label label_ea34ec10 line 2: multi-stroke font 'Romaine SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_ea34ec10 line 2: multi-stroke font 'Romaine SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:31:29 | INFO     | plt_optimizer.generate.resolution | Label label_ea34ec10 line 3: multi-stroke font 'Romaine SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_ea34ec10 line 3: multi-stroke font 'Romaine SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:31:29 | INFO     | plt_optimizer.generate.resolution | Label label_ea34ec10 line 4: multi-stroke font 'Romaine SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_ea34ec10 line 4: multi-stroke font 'Romaine SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:31:29 | INFO     | plt_optimizer.generate.resolution | Label label_ea34ec10 line 5: multi-stroke font 'Romaine SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+INFO     | Label label_ea34ec10 line 5: multi-stroke font 'Romaine SC' (S3), boldness factor 0.14, overlap floor 0.25 -> cutter 0.0168in (implicit pass overlap 0.250).
+2026-12-12 16:31:29 | INFO     | plt_optimizer.generate.resolution | Label label_ea34ec10: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_ea34ec10: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+2026-12-12 16:31:29 | WARNING  | plt_optimizer.generate.label_renderer | Label label_ea34ec10: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3578, 0.3578, 0.3578, 0.3578, 0.3578] to preserve v_margin 0.364in.
+WARNING  | Label label_ea34ec10: line_spacing reduced at render time from [0.3643, 0.3643, 0.3643, 0.3643, 0.3643] to [0.3578, 0.3578, 0.3578, 0.3578, 0.3578] to preserve v_margin 0.364in.
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Romaine_SC.jpg
+2026-12-12 16:31:33 | INFO     | plt_optimizer.generate.resolution | Label label_498c8dff: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_498c8dff: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Stengo.jpg
+2026-12-12 16:31:33 | INFO     | plt_optimizer.generate.resolution | Label label_537f1d9d: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_537f1d9d: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Stengo_SC.jpg
+2026-12-12 16:31:34 | INFO     | plt_optimizer.generate.resolution | Label label_5da047f2: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_5da047f2: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Stylus.jpg
+2026-12-12 16:31:35 | INFO     | plt_optimizer.generate.resolution | Label label_647b535c: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_647b535c: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Stylus_SC.jpg
+2026-12-12 16:31:36 | INFO     | plt_optimizer.generate.resolution | Label label_2d29a6a5: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_2d29a6a5: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Transom.jpg
+2026-12-12 16:31:37 | INFO     | plt_optimizer.generate.resolution | Label label_d3da200b: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Label label_d3da200b: auto line_spacing and v_margin calculated as line_spacing=0.3643in, v_margin=0.3643in (auto v_margin mode, ratio=1.00, label_height=4.5000in, fill_height=4.5000in, line_height=1.9500in).
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Transom_SC.jpg
+INFO     | Wrote /Users/haiiro/NoSync/PLT-Optimizer/fonts/showcases/Wingdings.jpg
+INFO     | Font showcase complete: 37/37 JPGs written
+INFO     | Font showcase regenerated (fonts/font_showcase.py)

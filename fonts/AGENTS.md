@@ -62,9 +62,25 @@ font-registry bullets).
   *design* inch (`LIBRARY_UNITS_PER_INCH`) - a self-normalizing frame, NOT the
   1016 device scale; do not "fix" it (root AGENTS.md §4).
 - Nested JSON schema: `characters[<char>]` → `bbox` / `left_envelope` /
-  `right_envelope` / `glyph` (envelopes = 30 samples; kerning measures the
-  silhouettes in the shared baseline frame, so a geometry transform MUST move
-  block + bbox + both envelopes together).
+  `right_envelope` / `glyph` (envelopes = 64 bands, `ENVELOPE_SAMPLES`; kerning
+  measures the silhouettes in the shared baseline frame, so a geometry transform
+  MUST move block + bbox + both envelopes together).
+- Envelope band model (the kerning kernel's only view of a glyph, so its
+  semantics are a contract, not an implementation detail): band *i* of
+  `left_envelope` / `right_envelope` stores the **extreme x of any ink lying
+  within half a band step of the band's centre y**, not the x at exactly that y.
+  A band therefore over-reaches — it reports the farthest ink of its whole
+  neighbourhood. The bias is **density-dependent and NOT monotone in safety**:
+  on the kerning pair census (`../docs/probes/kerning-tool-width.md` §6),
+  engraved ink overlaps at h = 0.425 / 1.0 / 2.0 in are 2/3/0 at 30 bands,
+  **0/0/0 at 64**, and 2/3/0 again at 128. 64 is a measured constant; "more
+  bands = safer" is false, and the y-pad of a fixed catalog provably cannot move
+  that census (same section). Concretely, on the old 30-band library Dino's `L`
+  stored `max_x = 1016.0` in its bottom band — 32% beyond its own centreline
+  bbox (768.0) — because the `4` in the reference sheet reaches that far.
+- Tool dilation is a **renderer-side** operation (`plt_font_renderer.py`), never
+  a catalog edit: the library stores centreline geometry, and the engraved disc
+  radius is a property of the job (cutter + buffer), not of the font.
 - Drift: measured height stored unadjusted; >5% WARNING.
 - Character modifications (`character-modifications.json`) - the extraction-time
   edits are DATA, not code (there is no `VERTICALLY_CENTERED_CHARS` tuple any
@@ -82,7 +98,11 @@ font-registry bullets).
   - Opt-outs: `--no-vertical-centering` / `--no-height-prescriptions` disable
     one mode each; `--modifications-file` points at an alternate JSON.
 - Regeneration must stay reproducible: `--no-vertical-centering` is verified
-  byte-identical to the pre-centering library.
+  byte-identical to the pre-centering library. A re-extraction at a different
+  `--envelope-samples` must change **only** `left_envelope` / `right_envelope`:
+  every `glyph` string, `bounding_box` and metadata field stays byte-identical
+  (proved for 30 → 64 across all 17 catalogs / 1869 glyphs —
+  `../docs/probes/kerning-tool-width.md` §6).
 
 ## Invariants
 

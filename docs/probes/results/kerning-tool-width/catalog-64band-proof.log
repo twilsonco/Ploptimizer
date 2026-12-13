@@ -1,0 +1,21 @@
+catalog    glyphs  glyph=  bbox=  env-changed  bands
+Avenge1       111    111    111          111  64
+Avenge5       111    111    111          111  64
+Claret4       111    111    111          111  64
+Dino          111    111    111          111  64
+Gotland       111    111    111          111  64
+Helter1       111    111    111          111  64
+Helter2       111    111    111          111  64
+Helter6       111    111    111          111  64
+Helv1         111    111    111          111  64
+Helv3         110    110    110          110  64
+Helv6         111    111    111          111  64
+Jhanuni       111    111    111          111  64
+Romaine       111    111    111          111  64
+Stengo        111    111    111          111  64
+Stylus        111    111    111          111  64
+Transom       111    111    111          111  64
+Wingdings      94     94     94           94  64
+
+files: 17   glyphs: 1869
+PROOF OK: metadata + glyph strings + bounding boxes byte-identical; only left_envelope/right_envelope changed; band count 64.

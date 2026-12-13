@@ -1,0 +1,25 @@
+# re-extraction byte-reproducibility (2026-12-12)
+# two fresh extractions into scratch dirs + the shipped catalog
+$ extract --output-dir .probe/repro1 -> rc=0 (done)
+$ extract --output-dir .probe/repro2 -> rc=0 (done)
+
+diff -r .probe/repro1 .probe/repro2  -> IDENTICAL
+diff -r .probe/repro1 fonts/VP-EL-fonts/catalog  -> IDENTICAL
+
+  Avenge1.json
+  Avenge5.json
+  Claret4.json
+  Dino.json
+  Gotland.json
+  Helter1.json
+  Helter2.json
+  Helter6.json
+  Helv1.json
+  Helv3.json
+  Helv6.json
+  Jhanuni.json
+  Romaine.json
+  Stengo.json
+  Stylus.json
+  Transom.json
+  Wingdings.json

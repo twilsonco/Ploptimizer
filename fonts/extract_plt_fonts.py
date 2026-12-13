@@ -240,7 +240,17 @@ LIBRARY_UNITS_PER_INCH = 1000.0
 # Vertical bands per left/right profile envelope; each band aggregates the
 # geometry within half a sampling step of its height. Overridable with
 # --envelope-samples.
-ENVELOPE_SAMPLES = 30
+#
+# 64, not the original 30. A band stores the EXTREME x of any ink that lies
+# within half a step of its centre, so a coarse envelope over-reaches: on the
+# shipped 30-band catalog Dino's ``L`` stores max_x = 1016.0 in its bottom band,
+# 32% beyond its own centreline bbox (768.0), and the kerning kernel reads that
+# phantom reach as geometry. Measured on the captured pair census
+# (docs/probes/kerning-tool-width.md section 6), engraved ink overlaps at
+# h = 0.425 / 1.0 / 2.0 in: 30 bands -> 2/3/0, 64 -> 0/0/0, 128 -> 2/3/0. The
+# bias is density-dependent and NOT monotone, so 64 is a measured constant, not
+# a knob -- growing the y-pad of a fixed catalog is provably inert (same doc).
+ENVELOPE_SAMPLES = 64
 
 # Declared-vs-measured height drift above which a WARNING is logged. The
 # measured height is always stored unadjusted; this only flags likely
