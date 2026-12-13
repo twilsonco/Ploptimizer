@@ -283,3 +283,34 @@ cp "examples/job_specs/2026-10-07 coolsys 1 big label.yaml" .probe/spec_big.yaml
 ```
 
 Logs: [`results/kerning-tool-width/`](results/kerning-tool-width/).
+
+## 11. Shipped configuration (measured at the defaults)
+
+The shop defaults shipped with the change are `kerning_penetration_scale: 1.0`
+(keep the geometric penetration -- the dilation now carries the tool allowance,
+so 1.0 is the physical minimum, not an aggressive setting) and
+`kerning_window_fraction: 0.0` (the y-window is a stand-in for the tool radius
+the kernel now models directly; the kernel floors the window at the tool
+diameter, so a smaller configured window cannot make a pair unsafe).
+
+A/B at those defaults -- shipped renderer as the control, ink gap measured
+disc-for-disc with the *engraved* tool of the job
+(`cutter_diameter_text 0.0625` + `cutter_buffer_text 0.015` = 0.0775 in
+diameter, i.e. gap < 0 means the two tools' ink overlaps on the machine):
+
+| spec | pairs | engraved overlaps, shipped | engraved overlaps, shipped + this change | mean advance delta (in/pair) |
+|---|---|---|---|---|
+| `font kern test.yaml` (h = 0.5) | 28 | 4 | **0** | +0.0177 |
+| `2026-09-28 adk.yaml` (h = 0.25) | 112 | 0 | 0 | +0.0068 |
+| `2026-10-07 coolsys 1 big label.yaml` (h = 2.0) | 148 | 0 | 0 | -0.0061 |
+
+At the previous default `kerning_penetration_scale: 0.9` the same demo spec
+goes 4 -> 1 (the residual is Dino `L4`, a sub-pen-width 0.004 in residual of
+the band-quantization floor); the adk and big-label specs are clean at both
+scales. The four demo pairs the change fixes are Dino `4.`, Helv1 `-3`,
+`L-` and `C-`.
+
+Cost is charged where the geometry needs it, not uniformly: of the 28 demo
+pairs only 8 move at all at h = 0.5 (median delta 0.0000 in), and the 16 in
+label *tightens* slightly at h = 2.0 because the 64-band envelopes tightened
+the band extremes.
