@@ -484,10 +484,14 @@ class JobDefaults(BaseModel):
         ge=0.0,
         description=(
             "Default kerning recession multiplier for PLT-extracted fonts "
-            "(job layer); scales a negative (recessed) detected "
-            "penetration. Unset falls back to 1.0; 0.0 makes a recessed "
-            "pair advance by nothing beyond the `min_glyph_width_fraction` "
-            "floor."
+            "(job layer); scales a negative (recessed) detected penetration "
+            "- the case where the two engraved silhouettes never meet at any "
+            "sampled height. Unset falls back to 1.0; 0.0 makes a recessed "
+            "pair advance by nothing beyond its floors. A recessed pair "
+            "already keeps a full engraved pair diameter of air, because the "
+            "comparison window is floored at the tool diameter, and the "
+            "advance is never below the structural pair floor "
+            "`min(character_spacing, 0.05 x engraved pair diameter)`."
         ),
     )
     kerning_min_gap_fraction: Optional[ExprFloat] = Field(
@@ -496,7 +500,10 @@ class JobDefaults(BaseModel):
         description=(
             "Default extra kerning air added to every kerned "
             "pair advance for PLT-extracted fonts (job layer), as a "
-            "fraction of the rendered cap height (capline - baseline). "
+            "fraction of the rendered cap height (capline - baseline), on "
+            "top of `character_spacing`. The tool allowance is not part of "
+            "this term - it is charged inside the kerning kernel, which "
+            "dilates the profile envelopes to the engraved cutter disc. "
             "Unset falls back to 0.0."
         ),
     )

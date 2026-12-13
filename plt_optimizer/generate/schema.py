@@ -943,12 +943,17 @@ class TextAttributes(BaseModel):
         ge=0.0,
         description=(
             "Multiplier on a *recessed* (negative) profile-envelope "
-            "penetration for PLT-extracted fonts: 1.0 keeps the geometric "
-            "recession (the historical linear behavior, where lowering "
-            "`kerning_penetration_scale` also pulled gapped pairs closer), "
-            "`0.0` makes a recessed pair advance by nothing beyond the "
-            "`min_glyph_width_fraction` floor. Cascades line -> label -> job "
-            "(fallback 1.0); explicit 0.0 is honored."
+            "penetration for PLT-extracted fonts - the case where the two "
+            "engraved silhouettes never meet at any sampled height. 1.0 keeps "
+            "the geometric recession, so lowering `kerning_penetration_scale` "
+            "also pulls gapped pairs closer; `0.0` makes a recessed pair "
+            "advance by nothing beyond its floors. The advance is always at "
+            "least the structural pair floor "
+            "`min(character_spacing, 0.05 x engraved pair diameter)`, and "
+            "because the comparison window is floored at the tool diameter a "
+            "recessed pair is separated by a full pair diameter before this "
+            "knob acts. Cascades line -> label -> job (fallback 1.0); "
+            "explicit 0.0 is honored."
         ),
     )
     kerning_min_gap_fraction: Optional[ExprFloat] = Field(
@@ -957,9 +962,12 @@ class TextAttributes(BaseModel):
         description=(
             "Extra air added to every kerned character pair advance "
             "(PLT-extracted fonts) as a fraction of the rendered cap height "
-            "(capline - baseline), on top of the cutter diameter and "
-            "`character_spacing` clearance. Cascades line -> label -> job "
-            "(fallback 0.0 = no extra gap); explicit 0.0 is honored."
+            "(capline - baseline), on top of `character_spacing`. The tool "
+            "allowance is NOT part of this term - it is charged inside the "
+            "kerning kernel, which dilates the profile envelopes to the "
+            "engraved cutter disc - so this knob adds look on top of a pair "
+            "that is already safe. Cascades line -> label -> job (fallback "
+            "0.0 = no extra gap); explicit 0.0 is honored."
         ),
     )
     fallback_advance_fraction: Optional[ExprFloat] = Field(

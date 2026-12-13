@@ -180,7 +180,7 @@ The script processes every `fonts/VP-EL-fonts/input-plt/*.plt` and, per sheet:
      not letters). Runs before the derived-Unicode pass, so `¢`/`†`/`≠` inherit
      the normalised bases. `--no-height-prescriptions` disables the pass.
 4. **Aggregates the profile envelopes**: each glyph's left and right silhouette
-   is recorded over 30 uniform vertical *bands* — every band covers half a
+   is recorded over 64 uniform vertical *bands* — every band covers half a
    sampling step above and below its height and takes the extreme X of *any*
    stroke meeting it (analytic line/arc intersections, no chord flattening).
    Banding is essential: EngraveLab engraves horizontal bars as single
@@ -319,7 +319,7 @@ against 5%:
 | `--font-name NAME` | Explicit font key (requires exactly one input file; the height and reference char still come from the file name). |
 | `--row-threshold N` | Manual Y-gap row-split distance in plotter units. Only if the auto-search fails. |
 | `--cluster-threshold N` | Manual X-gap glyph-split distance in plotter units. Only if the auto-search fails. |
-| `--envelope-samples N` | Vertical bands per profile envelope (default 30); each band aggregates the geometry within half a sampling step of its height. |
+| `--envelope-samples N` | Vertical bands per profile envelope (default 64); each band aggregates the geometry within half a sampling step of its height. |
 | `--rebuild` | Delete every `*.json` in the catalog directory before writing, dropping fonts whose `.plt` is gone. |
 
 ## Tips and troubleshooting

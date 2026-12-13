@@ -23,9 +23,15 @@ Layout contract:
 - Adjacent glyphs inside a word are kerned with their profile envelopes
   through a *windowed* comparison controlled by
   ``kerning_window_fraction`` (``[0, 1]``, a fraction of the text height;
-  default ``0.05``). With ``w = 0.5 * kerning_window_fraction * height``
-  and ``p(y)`` the horizontal penetration of the left glyph's right
-  silhouette into the right glyph's left silhouette at height ``y``:
+  module fallback ``0.05``, shipped shop default ``0.0``). Each glyph's
+  facing envelope is first dilated to the disc the tool leaves -- x outward by
+  its own radius ``0.5 * (cutter_diameter + cutter_buffer_text)``, y beyond the
+  stored band extremes by that radius plus half the band pitch -- so the pair is
+  spaced by the ENGRAVED silhouette, not the pen centreline the catalog stores.
+  With ``w = 0.5 * kerning_window_fraction * height`` (floored at the pair's
+  tool diameter, see below) and ``p(y)`` the horizontal penetration of the left
+  glyph's dilated right silhouette into the right glyph's dilated left
+  silhouette at height ``y``:
 
   1. each sample ``p(y)`` on the left glyph compares against the deepest
      right-glyph silhouette sample within ``|y' - y| <= w``, so staggered
@@ -35,15 +41,31 @@ Layout contract:
      penetrations -- the window can only widen the advance relative to
      same-height kerning, never narrow it.
 
-  The origin-to-origin advance is the (scaled) effective penetration plus
-  the clearance::
+  The origin-to-origin advance is the worst windowed penetration, with the
+  first pair diameter of it charged structurally::
 
-      advance = max(penetration * kerning_penetration_scale,
-                    min(left_glyph_width, min_glyph_width_fraction * height))
-              + cutter_diameter + character_spacing
-              + kerning_min_gap_fraction * height
+      tool        = radius_left + radius_right   (engraved radii)
+      scaled      = max(p - tool, 0) * kerning_penetration_scale + min(p, tool)
+                    (a recessed p < 0 uses kerning_recession_scale instead)
+      advance     = max(scaled,
+                        min(left_glyph_width, min_glyph_width_fraction * height),
+                        min(character_spacing, 0.05 * tool))
+      cursor_step = advance * glyph_scale + character_spacing
+                                  + kerning_min_gap_fraction * height
 
-  so a fully-close pair keeps exactly that much air at its tightest
+  so the tool allowance is charged ONCE, inside the kernel, where the facing
+  envelopes are dilated -- the cursor adds spacing only. Because the dilation
+  is what carries the tool, the window is floored at ``tool``: a perpendicular
+  contact (a hairline stroke against a vertical one) is seen at all, which no
+  same-height silhouette comparison can model. ``kerning_penetration_scale``
+  scales only the penetration BEYOND the tool, so it can never cancel the tool
+  width out of a pair; it is still not free -- ``ps < 1.0`` engraves
+  ``(1 - ps) * (penetration - tool)`` of real overlap, which is why the shop
+  ships ``1.0`` (the physical minimum: the engraved silhouettes touch). A pair
+  whose pen centrelines never touch cannot be closed by the tool at all: the
+  penetration is negative there, recession is scaled by
+  ``kerning_recession_scale`` (``>= 1.0`` widens the gap), and the window floor
+  alone already separates it by a full pair diameter.
   sampled height. A *recessed* (negative) penetration -- the silhouettes
   never meet at any sampled height -- is multiplied by
   ``kerning_recession_scale`` (default ``1.0``) instead, so lowering
@@ -57,16 +79,17 @@ Layout contract:
   bounding boxes), so a poke just outside the overlap is compared against
   the opposing silhouette's nearest material instead of being missed.
   ``kerning_penetration_scale`` (default ``1.0``) over- or under-weights
-  detected closeness; ``kerning_min_gap_fraction`` (a cap-height fraction,
-  default ``0.0``) adds uniform extra air to every kerned pair.
-  ``kerning_window_fraction = 0.0`` reproduces the historical same-height
-  maximum-penetration kerning exactly (with the other two at their
-  defaults). A global minimum glyph width (``min_glyph_width_fraction``, a
+  detected closeness beyond the tool; ``kerning_min_gap_fraction`` (a cap-height
+  fraction, default ``0.0``) adds uniform extra air to every kerned pair.
+  ``kerning_window_fraction = 0.0`` is the tool-only window (the kernel floors
+  it at the pair's tool diameter); a value above that widens the comparison
+  further, which can only ever widen an advance.
+  A global minimum glyph width (``min_glyph_width_fraction``, a
   cap-height fraction, default ``0.0``) floors the advance, capped by the
   left glyph's own bounding-box width, so a thin glyph's floor can never
   inflate a pair past its own silhouette; a zero-width glyph (``!``, ``|``)
-  therefore floors at ``0.0`` and relies on the clearance term for its
-  stroke-to-stroke air.
+  floors at ``0.0`` in the silhouette branch, where its stroke-to-stroke air
+  comes from the engraved pair diameter the kernel charges.
   Glyph pairs without overlapping height (or lacking envelopes) fall back
   to the left glyph's bounding-box width, floored by
   ``min_glyph_width_fraction * height``
@@ -163,10 +186,11 @@ KERNING_PENETRATION_SCALE: float = 1.0
 # penetration dial only ever tightens pairs whose silhouettes overlap.
 KERNING_RECESSION_SCALE: float = 1.0
 
-# Fallback extra air added to every kerned pair advance (on top
-# of the cutter + character-spacing clearance), as a fraction of the
-# rendered cap height, used when the caller does
-# not cascade an explicit ``kerning_min_gap_fraction``. ``0.0`` = no extra gap.
+# Fallback extra air added to every kerned pair advance (on top of the
+# ``character_spacing`` the cursor adds -- the tool allowance itself is charged
+# inside :func:`kerning_offset`, not here), as a fraction of the rendered cap
+# height, used when the caller does not cascade an explicit
+# ``kerning_min_gap_fraction``. ``0.0`` = no extra gap.
 KERNING_MIN_GAP_FRACTION: float = 0.0
 
 # Fallback multiplier on the bounding-box-width fallback advance (pairs
@@ -175,14 +199,18 @@ KERNING_MIN_GAP_FRACTION: float = 0.0
 # ``1.0`` = the left glyph's own width.
 FALLBACK_ADVANCE_FRACTION: float = 1.0
 
-# Structural pair floor, as a fraction of the stroke gap a pair is mandated
-# to keep (``character_spacing``), charged per tool diameter
-# (``cutter_diameter + cutter_buffer_text``). The silhouette term alone lets a
-# pair approach to the silhouette minimum, which is not enough when the facing
-# ink is hairline-thin: the engraved discs, not the centrelines, are what must
-# stay apart (the ``L-`` / ``C-3`` failures). ``0.0`` disables the floor and
-# reproduces the pre-dilation arithmetic. Used when the caller does not
-# cascade an explicit ``kern_pair_floor_cap_fraction``.
+# Structural pair floor in design units: ``min(character_spacing,
+# KERN_PAIR_FLOOR_CAP_FRACTION * pair_diameter)``, where the pair diameter is
+# the engraved ``(cutter_diameter + cutter_buffer_text)`` averaged over the
+# pair. The silhouette term alone lets a pair approach to the silhouette
+# minimum, which is not enough when the facing ink is hairline-thin: the
+# engraved discs, not the centrelines, are what must stay apart (the ``L-`` /
+# ``C-3`` failures). Small by design -- at the shop's engraved 0.0775 in tool
+# it is 0.0039 in -- because it is a floor for recessions the dilated band
+# profile cannot see, not the main separation (that is the dilation plus the
+# window floor). ``character_spacing`` caps it, so the mandated separation owns
+# the gap beyond the tool, and ``KERN_PAIR_FLOOR_CAP_FRACTION = 0.0`` disables
+# it. Module-level: no cascading spec field exists for it.
 KERN_PAIR_FLOOR_CAP_FRACTION: float = 0.05
 
 # Glyphs are stored in the library design frame: 1000 units per *design* inch.
@@ -657,10 +685,13 @@ def kerning_offset(
             return max(scaled, advance_floor, pair_floor)
     # No overlapping height (or missing envelopes): fall back to the left
     # glyph's bounding-box width, floored by the minimum width and scaled
-    # by the fallback fraction. The right glyph's disc is added on top -- the
-    # silhouette comparison that would have measured it did not happen.
+    # by the fallback fraction. BOTH discs are added on top -- the silhouette
+    # comparison that would have measured the pair's facing ink did not happen,
+    # and a narrow glyph's ink reaches one radius past its own bbox edge, so
+    # charging only the right disc under-separates a zero-width left glyph
+    # (``!``, ``|``) by a full radius.
     return max(
-        max(left_width, min_glyph_width_design) * fallback_fraction + right_radius,
+        max(left_width, min_glyph_width_design) * fallback_fraction + tool,
         pair_floor,
     )
 
@@ -1055,14 +1086,15 @@ def _walk_line(
             kerf buffer; ``<b>`` bold markup: bold characters carry the line's
             thicker bold cutter, every other character the plain one), aligned with
             ``text`` (spaces included -- a space carries no ink, so its
-            entry only feeds the pair clearances). Each kerned pair's
-            clearance becomes ``0.5 * (diameter_left + diameter_right) +
-            character_spacing + kerning_min_gap_fraction * height`` -- the
-            exact engraved-
-            stroke floor of the two strokes, matching the ``0.5 * (a + b)``
-            collision floors elsewhere. ``None`` (the default) keeps the
-            line-level :attr:`cutter_diameter` clearance for every pair, so
-            every legacy call site renders bit-identically.
+            entry only feeds the pair terms). Each kerned pair's radii dilate
+            the facing envelopes inside :func:`kerning_offset` and its
+            diameter floors the advance at
+            ``min(character_spacing, 0.05 * 0.5 * (diameter_left + diameter_right))``
+            -- the exact engraved-stroke floor of the two strokes, matching the
+            ``0.5 * (a + b)`` collision floors elsewhere. The tool allowance is
+            charged inside the kernel, NOT added to the cursor. ``None`` (the
+            default) uses the line-level :attr:`cutter_diameter` for every pair,
+            so every legacy call site renders bit-identically.
         glyph_scales: Per-character uniform glyph scale (``<b>`` bold: the
             ratio ``(nominal - bold_cutter) / (nominal - plain_cutter) <=
             1``; every other character ``1.0``), aligned with ``text``.

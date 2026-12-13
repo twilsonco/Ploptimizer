@@ -48,9 +48,7 @@ class TestEnvelopeBandStep:
     def test_uses_the_height_span_not_the_order(self) -> None:
         """A shuffled envelope reports the same pitch (span / (n - 1))."""
         env = _grid([float(i) for i in range(10)])
-        assert envelope_band_step(list(reversed(env))) == pytest.approx(
-            envelope_band_step(env)
-        )
+        assert envelope_band_step(list(reversed(env))) == pytest.approx(envelope_band_step(env))
 
 
 class TestDilateEnvelopeHorizontal:
@@ -184,9 +182,7 @@ class TestDilateEnvelopeContract:
     def test_dilated_reaches_are_wider_than_stored(self) -> None:
         """Dilation is a superset: max right grows, min left shrinks."""
         env = _grid([100.0, 20.0, 100.0])
-        assert max(x for x, _ in dilate_envelope(env, "right", 5.0)) > max(
-            x for x, _ in env
-        )
+        assert max(x for x, _ in dilate_envelope(env, "right", 5.0)) > max(x for x, _ in env)
         assert min(x for x, _ in dilate_envelope(env, "left", 5.0)) < min(x for x, _ in env)
 
     def test_interpolation_at_the_new_extremes_carries_the_disc(self) -> None:

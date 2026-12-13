@@ -13,7 +13,7 @@ no code change · **withdrawn** = a claim made during the investigation and late
 
 ---
 
-## 1. The kernel as it ships (shipped, `plt_font_renderer.py`)
+## 1. The kernel as it shipped before this change (`plt_font_renderer.py`)
 
 `kerning_offset` (**:354**) is the per-pair kernel; `_walk_line` (**:1163-1180**) is its
 only production caller. In design (em) units, cap height = 1.0:
@@ -284,7 +284,7 @@ cp "examples/job_specs/2026-10-07 coolsys 1 big label.yaml" .probe/spec_big.yaml
 
 Logs: [`results/kerning-tool-width/`](results/kerning-tool-width/).
 
-## 11. Shipped configuration (measured at the defaults)
+## 12. Shipped configuration (measured at the defaults)
 
 The shop defaults shipped with the change are `kerning_penetration_scale: 1.0`
 (keep the geometric penetration -- the dilation now carries the tool allowance,

@@ -60,10 +60,6 @@
 
 - [ ] Optimize unit tests so they complete faster. Let's aim for 120s or less for the entire test suite. First figure out which tests are the slowest and identify potential bottlenecks or redundant operations that can be optimized.
 
-- [x] Enhance `run_integration_test.py` so that when it's run on a directory, it outputs a CSV file with timing information for each test, including start time, end time, and duration. This is in order to collect a list of log-running jobs in order to perform some profiling and optimization on the generation pipeline, which will follow as a separate task. → DONE (2026-12-05; every run appends a row to `test_output/integration_test/timing.csv` — start, end, wall duration, size, and the report's per-stage seconds — see `docs/DONE.md` "Per-run timing CSV in the integration harness" and `docs/INTEGRATION_TESTING.md` §"Per-run timing CSV")
-
-- [x] Can we enhance `run_integration_test.py` and `plt-optimizer generate` so that the `--jobset` arg is no longer necessary. Should be able automatically identify jobset yaml files because the top-most field is `jobset`. → DONE (2026-12-04; auto-detected by the `jobset` root key and the flag fully removed — see `docs/plans/jobset-autodetect.md`)
-
 - [ ] Profile and optimize the generation pipeline based on the timing information collected from the enhanced `run_integration_test.py` CSV output. Identify slow-running jobs and optimize their processing to improve overall test suite performance.
   - Data: `test_output/integration_test/timing.csv` - one row per run, ranked by `duration_s`, drilled into with the `stage_*_s` columns. See `docs/INTEGRATION_TESTING.md` §"Per-run timing CSV" for the ranking one-liners; the schema matches the existing profiling history CSVs, so `scripts/plot_profiling_history.py --csv …` plots it as-is and `scripts/profile_generate.py` (tracked history `profiling/summary.csv`, see `docs/PROFILING.md`) is the deep profiler for whatever surfaces on top.
   - Follow-up in the same area: `scripts/plot_profiling_history.py` and `.github/skills/generate-pipeline-optimization/scripts/iteration_report.py` open their CSVs with the platform's locale codec, so a `timing.csv` whose `name` cells carry non-ASCII (the report writes UTF-8) reads back as mojibake on the Windows plotter box - open them as `utf-8-sig`.
@@ -148,8 +144,6 @@
   - Because the current kerning system will be removed, do not utilize any of its existing parameters for the new system.
   - Any new parameters should cascade job -> plate -> label -> line, and have defaults in `job-config.json`.
 
-- [x] Add new standalone html markdown support for including a toolpath. Is standalone like the `<space>` tag, and will allow to define all the toolpath properties inside the tag, e.g. `<toolpath="path/to/file.plt" scale=1.0 rotation=0.0>`. Will allow toolpaths to be included inline. → DONE (2026-12-04; see `docs/DONE.md` "Inline `<toolpath=...>` markup" and `plt_optimizer/generate/markup/AGENTS.md` §"Inline Toolpath Slot")
-
 - [ ] Add new item type for `content` lists: `shape` that allows the user to define a geometric shape to be included in the job. e.g. `- shape: rectangle`
   - The main `shape` field will be enum type, one of `rectangle`, `square`, `circle`, `ellipse`, `h-line`, `star`, `polygon`.
   - Each shape type will have its own set of required and optional parameters, such as dimensions, radius, number of sides, etc., depending on the shape. e.g. `width` (float), `height` (float), `n-sides` (int; for stars/polygons), `filled` (true/false)
@@ -161,3 +155,7 @@
   - The image file is expected to be a raster image format such as PNG, JPEG, or BMP.
   - The image will be transformed into a relief (filled) toolpath with one or more connected components. The image must therefore have edge-detection applied, and have a uniform background color to distinguish the foreground from the background.
   - This will be a large and potentially complex operation, as it involves image processing, edge detection, and conversion to a toolpath. Development will need to take place in multiple phases in order to ensure correctness and efficiency.
+
+- [ ] When a `jobset` is processed, it should generate standalone proofs (collages if a job has itself more than one plate) for each job. They should be placed adjacent to the whole jobset proof.
+
+- [ ] BUG: when running `examples/job_specs/job_sets/2026-12-12 coolsys WM 3x.yaml` (a jobset), in the list of PDFs that are produced, one of the "all" PDF files is missing for the WM5367 job: the file `kw_p03_all_2026_12_12_coolsys_WM5367` should be created but isn't.
