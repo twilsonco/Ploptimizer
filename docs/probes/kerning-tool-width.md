@@ -16,7 +16,10 @@ no code change · **withdrawn** = a claim made during the investigation and late
 ## 1. The kernel as it shipped before this change (`plt_font_renderer.py`)
 
 `kerning_offset` (**:354**) is the per-pair kernel; `_walk_line` (**:1163-1180**) is its
-only production caller. In design (em) units, cap height = 1.0:
+only production caller. Line numbers are as of the baseline commit `48de9903` —
+this section is the *pre-change* kernel, kept verbatim so the census rows below
+stay readable; the shipped kernel is documented in `plt_font_renderer.py`'s
+module docstring and `generate/AGENTS.md`. In design (em) units, cap height = 1.0:
 
 ```
 window  = kerning_window_fraction * cap_height
@@ -315,7 +318,7 @@ pairs only 8 move at all at h = 0.5 (median delta 0.0000 in), and the 16 in
 label *tightens* slightly at h = 2.0 because the 64-band envelopes tightened
 the band extremes.
 
-## 12. `scripts/kerning_report.py` measures the shipped kernel (2026-12-13)
+## 13. `scripts/kerning_report.py` measures the shipped kernel (2026-12-13)
 
 The report used to *reimplement* the kernel — clearance from the physical
 cutter, no dilation, no window floor — so after this change its table described

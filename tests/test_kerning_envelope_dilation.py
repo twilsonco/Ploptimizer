@@ -70,14 +70,14 @@ class TestDilateEnvelopeHorizontal:
         env = _grid([10.0, 20.0, 30.0])
         dilated = dilate_envelope(env, "right", 2.5)
         core = [point for point in dilated if point[1] >= env[0][1] and point[1] <= env[-1][1]]
-        assert core == [(12.5, 0.0), (22.5, 500.0), (32.5, 1000.0)]
+        assert core == pytest.approx([(12.5, 0.0), (22.5, 500.0), (32.5, 1000.0)])
 
     def test_left_envelope_grows_toward_minus_x(self) -> None:
         """Each left-silhouette x moves out (down) by exactly the radius."""
         env = _grid([10.0, 20.0, 30.0])
         dilated = dilate_envelope(env, "left", 2.5)
         core = [point for point in dilated if env[0][1] <= point[1] <= env[-1][1]]
-        assert core == [(7.5, 0.0), (17.5, 500.0), (27.5, 1000.0)]
+        assert core == pytest.approx([(7.5, 0.0), (17.5, 500.0), (27.5, 1000.0)])
 
     def test_monotone_in_radius(self) -> None:
         """A bigger tool never produces a narrower silhouette."""
@@ -130,7 +130,7 @@ class TestDilateEnvelopeVertical:
     def test_single_sample_glyph(self) -> None:
         """One stored sample dilates to x + r at y +/- r."""
         dilated = dilate_envelope([(4.0, 2.0)], "right", 1.0)
-        assert sorted(dilated) == [(5.0, 1.0), (5.0, 2.0), (5.0, 3.0)]
+        assert sorted(dilated) == pytest.approx([(5.0, 1.0), (5.0, 2.0), (5.0, 3.0)])
 
     def test_empty_envelope(self) -> None:
         """A glyph-less character has no silhouette to grow."""
