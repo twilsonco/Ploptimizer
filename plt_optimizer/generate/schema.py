@@ -916,21 +916,26 @@ class TextAttributes(BaseModel):
             "rendered text height in `[0.0, 1.0]`: each envelope sample "
             "compares against the opposite silhouette within +/- (half of "
             "this fraction) of the text height and the effective "
-            "penetration is the worst windowed penetration, so staggered "
-            "pokes widen the advance. "
-            "Cascades line -> label -> job (fallback 0.05); explicit 0.0 "
-            "is honored (= historical same-height kerning)."
+            "penetration is the worst windowed penetration, so a wider "
+            "window only ever widens the advance. Profile envelopes are "
+            "dilated to the engraved tool disc before they are compared, "
+            "and the kernel floors this window at the engraved tool "
+            "diameter, so a narrower value cannot make a pair unsafe. "
+            "Cascades line -> label -> job (fallback 0.0 = the tool-only "
+            "window); explicit 0.0 is honored."
         ),
     )
     kerning_penetration_scale: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
         description=(
-            "Multiplier on the profile-envelope penetration detected for "
-            "PLT-extracted fonts: 1.0 keeps the geometric penetration, "
-            ">1.0 over-kerns tight pairs "
-            "proportionally. Cascades line -> label -> job (fallback 1.0); "
-            "explicit 0.0 is honored (ignores detected closeness entirely)."
+            "Multiplier on the penetration of the engraved-tool-dilated "
+            "profile envelopes detected for PLT-extracted fonts: 1.0 closes "
+            "the pair until the engraved silhouettes touch - the physical "
+            "minimum, since the dilation already carries the tool allowance "
+            "- and >1.0 over-kerns tight pairs proportionally. Cascades "
+            "line -> label -> job (fallback 1.0); explicit 0.0 is honored "
+            "(ignores detected closeness entirely)."
         ),
     )
     kerning_recession_scale: Optional[ExprFloat] = Field(

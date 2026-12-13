@@ -4,6 +4,49 @@
 
 ### Breaking Changes
 
+* **generate / kerning:** PLT auto-kerning now spaces a pair by the **ink the engraved tool leaves**, not the pen
+  centreline the font catalog stores. `kerning_offset` compared the catalog's left/right profile envelopes — the
+  farthest ink left/right per height band — and slid the pair together until the two silhouettes touched. Touching
+  *centrelines*: a single-stroke font's hairline is one pass of a real cutter, so a pair whose contact is a horizontal
+  stroke against a vertical one (the L's foot under a `4`, a hyphen over the L foot, a hyphen between `C` and `3`)
+  engraved a full tool wider than the model thought, in **y** as much as in x. `kerning_window_fraction` was the
+  workaround and it cannot work as a knob: a small window lets `L4` overlap, a large one reads the L's foot and the
+  `4`'s bottom-left corner as "same height" and spaces the pair as if the `4` were a full-height `H`.
+  - `dilate_envelope()` grows a profile envelope to the disc silhouette: x by the tool radius, y by the radius **plus
+    half the catalog band pitch** (the disc centred on a band centre reaches a full radius past it, and the stored x is
+    that band's extreme over its whole span). Radius = `(cutter_diameter + cutter_buffer_text) / 2` in the line's
+    **engraved** inches, so bold markup is consistent by construction (the glyph scales by the thicker cutter *and*
+    its envelope dilates by the same engraved radius) and relief/bypass/packing stages need no wiring — they render
+    text through the same call sites
+  - The tool allowance is charged **once**, inside the kernel: the cursor's `+ pair_clearance` term is gone (it doubled
+    the allowance — measured +0.158 em per pair on the demo spec against +0.036 em single-charged — and tightened no
+    pair), and a structural floor `min(character_spacing, pair diameter)` covers recessions a band profile cannot see
+    and the no-height-overlap fallback
+  - **Shipped defaults move with the code**: `kerning_penetration_scale` 0.9 → 1.0 (penetration is clamped at the
+    engraved pair radius, so 1.0 is the physical minimum and penetration is now a *look* knob that cannot engrave an
+    overlap) and `kerning_window_fraction` 0.2 → 0.0 (the y-window stood in for the radius the kernel now models; it
+    stays available to loosen a look and the kernel floors it at the engraved tool diameter)
+  - **Font catalogs are re-extracted at 64 envelope bands** (`ENVELOPE_SAMPLES` 30 → 64, all 17 fonts): the kernel
+    samples the band grid directly, so the band pitch is the y-quantization floor of every pair separation. Glyph
+    strings, bounding boxes and metadata are byte-identical on all 2844 glyphs; 27% of envelope samples move by a mean
+    0.33 design units (worst-case x-extreme change 3.8 units = 0.09% of a 0.5 in cap height); extraction is
+    byte-reproducible
+  - Measured with the shipped renderer as control, ink gap measured disc-for-disc with the job's *engraved* tool
+    (0.0625 in cutter + 0.015 in buffer = 0.0775 in diameter, so a negative gap means the two tools' ink overlaps on
+    the machine): the demo spec `examples/job_specs/font kern test.yaml` goes **4 engraved overlaps → 0** (Dino `4.`,
+    Helv1 `-3`, `L-`, `C-`) for a mean +0.018 in per pair with a **median of 0.0000** (8 of 28 pairs move at all);
+    `2026-09-28 adk.yaml` (112 pairs) and the 16 in `coolsys` label (148 pairs) are clean on both sides, the big label
+    net *tightening* (−0.006 in)
+  - Docs: the `kerning_window_fraction` / `kerning_penetration_scale` descriptions in `schema.py` and `job_config.py`
+    (generated into `JOB_SPEC.md`, `JOB_CONFIG.md`, both schema JSONs and the `glyph-spacing-and-kerning` skill),
+    `generate/AGENTS.md`, `fonts/AGENTS.md`, and `docs/probes/kerning-tool-width.md` (contract, method, full census)
+  - Pins: new `tests/test_kerning_envelope_dilation.py` (dilation geometry against a brute-force circle-chain Minkowski
+    test, the design-unit radius contract, the kernel's window floor); three collision-flush export pins in
+    `tests/test_phase3_export.py` and the list-column indent are width-driven re-pins (the recorded slide is the
+    pre-compression slide, the emitted edge carries the re-solved one; "sharing off" is now pinned as *no slide is
+    shared*), and `GOLDEN_TRAVEL` in `tests/test_generate_determinism.py` is re-recorded by `record_golden()`
+    (`rapid_intra` grows as text spreads, which is the point of the change)
+
 * **generate / schema:** a label `order` no longer rejects a job that bin packs — it is **ignored with a warning**.
   `order` is a placement rank only the `*-simple` grid-fill layouts honour, and a `layout` of `columns` (the
   default when unset) / `rows` ranks placement by used material and discards a declared sequence, so the schema

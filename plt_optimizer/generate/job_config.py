@@ -458,9 +458,12 @@ class JobDefaults(BaseModel):
         description=(
             "Default kerning window for PLT-extracted fonts (job layer) as "
             "a fraction of the rendered text height in [0.0, 1.0]; widens "
-            "the envelope comparison so staggered pokes widen the "
-            "advance. Unset falls back to 0.05; 0.0 reproduces the "
-            "historical same-height maximum-penetration kerning."
+            "the envelope comparison, so a wider window only ever widens "
+            "the advance. Profile envelopes are dilated to the engraved "
+            "tool disc before they are compared and the kernel floors this "
+            "window at the engraved tool diameter, so a narrower value "
+            "cannot make a pair unsafe. Unset falls back to 0.0 (the "
+            "tool-only window)."
         ),
     )
     kerning_penetration_scale: Optional[ExprFloat] = Field(
@@ -468,8 +471,12 @@ class JobDefaults(BaseModel):
         ge=0.0,
         description=(
             "Default kerning penetration multiplier for PLT-extracted "
-            "fonts (job layer); over-kerns tight pairs proportionally. "
-            "Unset falls back to 1.0."
+            "fonts (job layer), applied to the penetration of the "
+            "engraved-tool-dilated envelopes: 1.0 closes the pair until the "
+            "engraved silhouettes touch (the physical minimum, since the "
+            "dilation already carries the tool allowance) and >1.0 "
+            "over-kerns tight pairs proportionally. Unset falls back to "
+            "1.0."
         ),
     )
     kerning_recession_scale: Optional[ExprFloat] = Field(
