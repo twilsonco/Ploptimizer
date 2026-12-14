@@ -324,6 +324,117 @@ class TestNoOverlapFallback:
         )
 
 
+class TestRecessionCap:
+    """``max_recession_design``: how far below its un-kerned advance a pair may slide.
+
+    The knob is the shop's ``kerning_max_recession_fraction``: ``0.0`` forbids
+    recession, ``1.0`` cap heights is no cap. It bounds a *recession*
+    (``ink_advance - advance <= cap``), so it enters as a **floor** on the advance
+    -- capping it with ``min()`` would bound a *minimum* recession and engrave
+    overlaps (measured: 144 of 288 demo-spec pairs with a negative engraved gap).
+
+    The fixtures give the cap an exact 100-unit recession to work with: a glyph
+    whose ink starts 100 units left of its bounding box (a negative side bearing)
+    has an ink advance 100 wider than the silhouette term asks for, so the pair
+    recedes by exactly 100 units = 0.1 cap heights.
+    """
+
+    BEARING = 100.0  # the leading glyph's negative side bearing, in design units
+
+    def _overhanging(self) -> _GlyphGeometry:
+        """A slab whose ink overhangs 100 units left of its 0..500 bounding box."""
+        return _glyph(
+            (0.0, 0.0, 500.0, 1000.0),
+            [(-self.BEARING, 0.0), (-self.BEARING, 1000.0)],
+            [(500.0, 0.0), (500.0, 1000.0)],
+        )
+
+    def test_cap_is_inert_when_unset(self) -> None:
+        """No cap (the renderer's default) is byte-identical to omitting the kwarg."""
+        left, right = self._overhanging(), _stem()
+        assert kerning_offset(
+            left, right, tool_radius=SHOP_RADIUS, max_recession_design=None
+        ) == kerning_offset(left, right, tool_radius=SHOP_RADIUS)
+
+    def test_cap_zero_switches_recession_off(self) -> None:
+        """A 0 cap advances the pair by its full un-kerned ink advance.
+
+        The ink advance counts the overhang (the box's right edge minus where the
+        ink starts, plus one pair diameter), which is 100 units more than the
+        silhouette term asks for -- the exact recession the cap takes away.
+        """
+        left, right = self._overhanging(), _stem()
+        uncapped = kerning_offset(left, right, tool_radius=SHOP_RADIUS)
+        capped = kerning_offset(left, right, tool_radius=SHOP_RADIUS, max_recession_design=0.0)
+        assert capped - uncapped == pytest.approx(self.BEARING)
+        assert capped == pytest.approx(500.0 + self.BEARING + SHOP_TOOL)
+
+    def test_cap_binds_only_below_the_pairs_recession(self) -> None:
+        """A cap at or above the pair's recession (0.1 cap heights here) is inert."""
+        left, right = self._overhanging(), _stem()
+        uncapped = kerning_offset(left, right, tool_radius=SHOP_RADIUS)
+        for cap in (1000.0, 200.0, self.BEARING):  # 1.0, 0.2, 0.1 cap heights
+            assert kerning_offset(
+                left, right, tool_radius=SHOP_RADIUS, max_recession_design=cap
+            ) == pytest.approx(uncapped)
+        for cap in (50.0, 0.0):
+            advance = kerning_offset(left, right, tool_radius=SHOP_RADIUS, max_recession_design=cap)
+            assert advance - uncapped == pytest.approx(self.BEARING - cap)
+
+    def test_cap_is_monotone_in_the_cap(self) -> None:
+        """Tightening the cap never lets a pair close further.
+
+        The fixture's recession is 100 units, so every cap at or above it returns
+        the same advance and every cap below it returns a larger one: the sequence
+        is non-decreasing as the cap tightens, with a plateau above the pair's own
+        recession (the cap cannot push a pair wider than its un-kerned advance).
+        """
+        left, right = self._overhanging(), _stem()
+        advances = [
+            kerning_offset(left, right, tool_radius=SHOP_RADIUS, max_recession_design=cap)
+            for cap in (1000.0, 500.0, 200.0, 100.0, 50.0, 0.0)
+        ]
+        assert advances == sorted(advances)
+        assert advances[0] < advances[-1]
+
+    def test_cap_counts_the_leading_glyphs_negative_bearing(self) -> None:
+        """The anchor is ink, not the bounding box: the overhang counts as ink."""
+        overhanging, flush, right = self._overhanging(), _block(0.0, 500.0), _stem()
+        assert kerning_offset(
+            overhanging, right, tool_radius=SHOP_RADIUS, max_recession_design=0.0
+        ) - kerning_offset(
+            flush, right, tool_radius=SHOP_RADIUS, max_recession_design=0.0
+        ) == pytest.approx(self.BEARING)
+
+    def test_cap_floors_the_no_overlap_fallback_too(self) -> None:
+        """A pair with no shared height pays the cap on the fallback return.
+
+        The trailing glyph sits entirely above the leading glyph's ink, so the
+        silhouette comparison never runs -- the cap has to bound that return as
+        well, or a stacked pair escapes it through the fallback.
+        """
+        left = self._overhanging()
+        high = _glyph(
+            (0.0, 5000.0, 200.0, 6000.0),
+            [(0.0, 5000.0), (0.0, 6000.0)],
+            [(200.0, 5000.0), (200.0, 6000.0)],
+        )
+        uncapped = kerning_offset(left, high, tool_radius=SHOP_RADIUS)
+        capped = kerning_offset(left, high, tool_radius=SHOP_RADIUS, max_recession_design=0.0)
+        assert capped - uncapped == pytest.approx(self.BEARING)
+
+    def test_cap_is_a_geometry_floor_without_a_tool(self) -> None:
+        """With no tool the cap still bounds the slide, anchored on the ink width.
+
+        The cap is not a tool term: it is a bound on how far the centreline model
+        may close a pair, so it survives the pen-centreline configuration.
+        """
+        left, right = self._overhanging(), _stem()
+        uncapped = kerning_offset(left, right)
+        capped = kerning_offset(left, right, max_recession_design=0.0)
+        assert capped - uncapped == pytest.approx(self.BEARING)
+
+
 class TestEngravedDiameterChain:
     """``cutter_buffer_text`` reaches the kerning through the engraved diameter."""
 
