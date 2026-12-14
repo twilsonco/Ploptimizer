@@ -4,6 +4,44 @@
 
 ### Breaking Changes
 
+* **generate / kerning:** a kerned pair can no longer recede towards its predecessor without limit.
+  `kerning_offset`'s dilated-silhouette term decides how far a pair closes and had **no ceiling** on that
+  slide, which is fine for pairs whose facing ink meets side-by-side and badly wrong for pairs whose
+  contact is **vertical stacking** - the `4`'s diagonal over the `L` foot, a hyphen under a bowl, a hyphen
+  between `C` and `3`. For a stacked pair the advance buys **no engraved air at all** until the trailing
+  glyph clears the leading glyph's ink extent; above that knee air grows 1:1. The silhouette minimum runs
+  past the knee, so the reported pairs stacked at **0.023-0.032 in of engraved air** at 0.45 in text while
+  ordinary neighbours sat at **0.12-0.20 in**.
+  - New cascading knob **`kerning_max_recession_fraction`** (`[0, 1]`, fraction of the frame's
+    cap-to-baseline distance, exactly as the eye reads it): how far below its **un-kerned advance** a pair
+    may close. The un-kerned advance is the leading glyph's ink width (bounding box **and** envelope
+    extremes, so a negative side bearing counts) plus one engraved pair diameter - the quantity
+    `ink_advance()`. The cap bounds a recession (`recession <= fraction x cap_height`), so it enters as a
+    **floor** `advance >= ink_advance - fraction x cap_height` on both kernel returns; the direction is
+    load-bearing, see the probe doc
+  - A mandated **air floor** (`advance >= penetration + g`) is *not* the same knob and cannot fix these
+    pairs: a stacked pair's penetration says nothing about the advance that buys air, so raising g from
+    0.02 to 0.11 in left the worst pair pinned at **0.0000** while every ordinary pair inflated (mean
+    **+0.045 in** per pair). Measured, with the knee table per spec, in
+    [`docs/probes/kerning-recession-cap.md`](docs/probes/kerning-recession-cap.md)
+  - **Shipped default: the module fallback is `1.0`** (one cap height - inert for every pair no wider than
+    a cap height, so a font whose glyphs are cap-height sized kerns exactly as before) and
+    `job-config.json` **ships `0.0`**, switching recession off shop-wide: no pair advances by less than its
+    un-kerned ink advance, which is what the reported `L4` / `L-` / `C-` / `-3` pairs need. At `0.0` the
+    demo spec's `L4` in Dino goes from 0.3337 in wide to **0.5558 in** (its un-kerned advance); a 0.1 cap
+    lands at 0.5058 in and a 0.2 cap at 0.4558 in, and the cost is surgical - at 0.1 the mean advance rises
+    **+0.002 in** per pair because only the extreme pairs bind
+  - **The direction trap, measured** (why the cap is a floor and not a ceiling): capping a recession
+    `ink_advance - advance` means `advance >= ink_advance - cap`. Implementing it as `min()` bounds the
+    *opposite* quantity - a **minimum** recession - and engraves real overlaps: 228 of 288 demo-spec pairs
+    moved, the mean advance fell **-0.31 in**, and **144 pairs ended with a negative engraved gap** (worst
+    **-0.075 in**). The exclusive-branch pair Dino `L4` went from +0.197 in of engraved air to -0.005 in.
+    Pinned by `tests/test_kerning_tool_radius.py::TestRecessionCap`
+  - Docs: the knob's description in `schema.py` and `job_config.py` (generated into `JOB_SPEC.md`,
+    `JOB_CONFIG.md`, both schema JSONs, `fallback-defaults.md` and the `glyph-spacing-and-kerning` skill),
+    the `DEFAULT_KERNING_MAX_RECESSION_FRACTION` entry in `docs/schema/generate_ai_docs.py`, and the
+    kerning contract in `plt_optimizer/generate/AGENTS.md`
+
 * **generate / kerning:** PLT auto-kerning now spaces a pair by the **ink the engraved tool leaves**, not the pen
   centreline the font catalog stores. `kerning_offset` compared the catalog's left/right profile envelopes — the
   farthest ink left/right per height band — and slid the pair together until the two silhouettes touched. Touching

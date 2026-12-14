@@ -494,6 +494,22 @@ class JobDefaults(BaseModel):
             "`min(character_spacing, 0.05 x engraved pair diameter)`."
         ),
     )
+    kerning_max_recession_fraction: Optional[ExprFloat] = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "Default kerning recession cap for PLT-extracted fonts (job layer), "
+            "as a fraction of the frame's cap-to-baseline distance: a pair's "
+            "advance never recedes more than this far below its un-kerned ink "
+            "advance (the leading glyph's real ink width plus one engraved pair "
+            "diameter). Unset falls back to 1.0 (no cap); 0.0 switches recession "
+            "off. Pairs whose contact is vertical stacking - the `4`'s diagonal "
+            "over the `L` foot, a hyphen under a bowl - get no engraved air from "
+            "the advance below the leading glyph's ink extent, so this cap is "
+            "what keeps them legible."
+        ),
+    )
     kerning_min_gap_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
@@ -1583,6 +1599,7 @@ _JOB_LAYER_FIELDS: tuple[str, ...] = (
     "kerning_window_fraction",
     "kerning_penetration_scale",
     "kerning_recession_scale",
+    "kerning_max_recession_fraction",
     "kerning_min_gap_fraction",
     "fallback_advance_fraction",
     "kern_pos_string",

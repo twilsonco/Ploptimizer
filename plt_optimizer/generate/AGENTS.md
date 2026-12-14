@@ -178,7 +178,10 @@ layer where `_JOB_LAYER_FIELDS` includes it; exceptions are named inline.
   diameter, so it cannot be dialled below safety) ·
   `kerning_penetration_scale` (1.0 - the dilation carries the tool allowance, so 1.0 is the physical
   minimum) · `kerning_recession_scale` (non-negative / gapped windowed penetration;
-  1.0) · `kerning_min_gap_fraction` (0.0) · `fallback_advance_fraction` (1.0).
+  1.0) · `kerning_max_recession_fraction` (`[0, 1]`, module fallback 1.0 = no cap, the shop's
+  `job-config.json` ships 0.0 = recession off - how far a pair may close below its un-kerned
+  advance, in cap heights; see the recession-cap bullet below) · `kerning_min_gap_fraction` (0.0) ·
+  `fallback_advance_fraction` (1.0).
 - **Kerning measures engraved ink, not the pen centreline** (`kerning_offset` +
   `dilate_envelope`, `plt_font_renderer.py`): the facing profile envelopes are grown to the
   silhouette the tool leaves - x by the radius, y by the radius plus half the catalog band pitch
@@ -193,6 +196,22 @@ layer where `_JOB_LAYER_FIELDS` includes it; exceptions are named inline.
   is consistent by construction: the glyph is scaled by the thicker cutter AND its envelope is
   dilated by the same engraved radius. Contract + measurements:
   [`../../docs/probes/kerning-tool-width.md`](../../docs/probes/kerning-tool-width.md).
+- **A pair may not recede without limit** (`kerning_offset`'s `max_recession_design`, the
+  `kerning_max_recession_fraction` knob): the silhouette term has no ceiling on how far a glyph may
+  slide towards its predecessor, and for pairs whose contact is **vertical stacking** - the `4`'
+  diagonal over the `L` foot, a hyphen under a bowl - the advance buys **no engraved air at all**
+  until the trailing glyph clears the leading glyph's ink extent, above which air grows 1:1. So the
+  silhouette minimum runs past the contact that matters and such pairs stack at ~0.02 in of air while
+  ordinary pairs sit at 0.12-0.20 in. The cap bounds the recession
+  (`ink_advance - advance <= fraction x cap_height`), so it enters as a **floor** on the advance at
+  `ink_advance - fraction x cap_height`, where `ink_advance` is the leading glyph's ink width (bbox
+  AND envelope extremes, so a negative side bearing counts) plus one engraved pair diameter. The
+  direction is load-bearing: applying the ceiling operator caps a *minimum* recession and engraves
+  real overlaps (measured: 144 of 288 demo-spec pairs at a negative gap, worst -0.075 in). A mandated
+  **air floor** (`advance >= penetration + g`) is NOT the same knob and cannot fix these pairs - a
+  vertically-stacked pair's penetration says nothing about the advance that buys air, so raising g
+  pins the worst pair at 0.0000 while inflating every ordinary pair (measured +0.045 in/pair mean).
+  Anchor + mechanism measurements: [`../../docs/probes/kerning-recession-cap.md`](../../docs/probes/kerning-recession-cap.md).
 - `kern_pos_string`/`kern_neg_string`/`kern_width_fraction` - manual-kern advance / retreat markers
   (stripped, never engrave; no clamp, so glyphs may overlap) + the step / cap height (0.1); markers take
   the shop value and resolution re-validates them against the line's effective `html_brackets` + tag

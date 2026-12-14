@@ -256,6 +256,24 @@
           "description": "Multiplier on a *recessed* (negative) profile-envelope penetration for PLT-extracted fonts - the case where the two engraved silhouettes never meet at any sampled height. 1.0 keeps the geometric recession, so lowering `kerning_penetration_scale` also pulls gapped pairs closer; `0.0` makes a recessed pair advance by nothing beyond its floors. The advance is always at least the structural pair floor `min(character_spacing, 0.05 x engraved pair diameter)`, and because the comparison window is floored at the tool diameter a recessed pair is separated by a full pair diameter before this knob acts. Cascades line -> label -> job (fallback 1.0); explicit 0.0 is honored.",
           "title": "Kerning Recession Scale"
         },
+        "kerning_max_recession_fraction": {
+          "anyOf": [
+            {
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cap on how far a kerned pair may recede below its un-kerned advance - the leading glyph's real ink width (bounding box AND envelope extremes, so a negative side bearing counts) plus one engraved pair diameter - as a fraction of the frame's cap-to-baseline distance. `1.0` imposes no cap (the dilated silhouette term alone decides how far a pair closes); `0.0` switches recession off, so no pair advances by less than its un-kerned ink advance. Pairs whose contact is vertical stacking - the `4`'s diagonal over the `L` foot, a hyphen under a bowl - get no engraved air from the advance until the trailing glyph clears the leading glyph's ink extent, above which air grows 1:1; this cap moves such a pair over that knee and leaves a pair that never receded that far untouched. Cascades line -> label -> job (fallback 1.0); explicit 0.0 is honored.",
+          "title": "Kerning Max Recession Fraction"
+        },
         "kerning_min_gap_fraction": {
           "anyOf": [
             {
@@ -1238,6 +1256,24 @@
           "description": "Multiplier on a *recessed* (negative) profile-envelope penetration for PLT-extracted fonts - the case where the two engraved silhouettes never meet at any sampled height. 1.0 keeps the geometric recession, so lowering `kerning_penetration_scale` also pulls gapped pairs closer; `0.0` makes a recessed pair advance by nothing beyond its floors. The advance is always at least the structural pair floor `min(character_spacing, 0.05 x engraved pair diameter)`, and because the comparison window is floored at the tool diameter a recessed pair is separated by a full pair diameter before this knob acts. Cascades line -> label -> job (fallback 1.0); explicit 0.0 is honored.",
           "title": "Kerning Recession Scale"
         },
+        "kerning_max_recession_fraction": {
+          "anyOf": [
+            {
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cap on how far a kerned pair may recede below its un-kerned advance - the leading glyph's real ink width (bounding box AND envelope extremes, so a negative side bearing counts) plus one engraved pair diameter - as a fraction of the frame's cap-to-baseline distance. `1.0` imposes no cap (the dilated silhouette term alone decides how far a pair closes); `0.0` switches recession off, so no pair advances by less than its un-kerned ink advance. Pairs whose contact is vertical stacking - the `4`'s diagonal over the `L` foot, a hyphen under a bowl - get no engraved air from the advance until the trailing glyph clears the leading glyph's ink extent, above which air grows 1:1; this cap moves such a pair over that knee and leaves a pair that never receded that far untouched. Cascades line -> label -> job (fallback 1.0); explicit 0.0 is honored.",
+          "title": "Kerning Max Recession Fraction"
+        },
         "kerning_min_gap_fraction": {
           "anyOf": [
             {
@@ -2106,6 +2142,24 @@
           "description": "Multiplier on a *recessed* (negative) profile-envelope penetration for PLT-extracted fonts - the case where the two engraved silhouettes never meet at any sampled height. 1.0 keeps the geometric recession, so lowering `kerning_penetration_scale` also pulls gapped pairs closer; `0.0` makes a recessed pair advance by nothing beyond its floors. The advance is always at least the structural pair floor `min(character_spacing, 0.05 x engraved pair diameter)`, and because the comparison window is floored at the tool diameter a recessed pair is separated by a full pair diameter before this knob acts. Cascades line -> label -> job (fallback 1.0); explicit 0.0 is honored.",
           "title": "Kerning Recession Scale"
         },
+        "kerning_max_recession_fraction": {
+          "anyOf": [
+            {
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cap on how far a kerned pair may recede below its un-kerned advance - the leading glyph's real ink width (bounding box AND envelope extremes, so a negative side bearing counts) plus one engraved pair diameter - as a fraction of the frame's cap-to-baseline distance. `1.0` imposes no cap (the dilated silhouette term alone decides how far a pair closes); `0.0` switches recession off, so no pair advances by less than its un-kerned ink advance. Pairs whose contact is vertical stacking - the `4`'s diagonal over the `L` foot, a hyphen under a bowl - get no engraved air from the advance until the trailing glyph clears the leading glyph's ink extent, above which air grows 1:1; this cap moves such a pair over that knee and leaves a pair that never receded that far untouched. Cascades line -> label -> job (fallback 1.0); explicit 0.0 is honored.",
+          "title": "Kerning Max Recession Fraction"
+        },
         "kerning_min_gap_fraction": {
           "anyOf": [
             {
@@ -2940,6 +2994,24 @@
           "default": null,
           "description": "Multiplier on a *recessed* (negative) profile-envelope penetration for PLT-extracted fonts - the case where the two engraved silhouettes never meet at any sampled height. 1.0 keeps the geometric recession, so lowering `kerning_penetration_scale` also pulls gapped pairs closer; `0.0` makes a recessed pair advance by nothing beyond its floors. The advance is always at least the structural pair floor `min(character_spacing, 0.05 x engraved pair diameter)`, and because the comparison window is floored at the tool diameter a recessed pair is separated by a full pair diameter before this knob acts. Cascades line -> label -> job (fallback 1.0); explicit 0.0 is honored.",
           "title": "Kerning Recession Scale"
+        },
+        "kerning_max_recession_fraction": {
+          "anyOf": [
+            {
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cap on how far a kerned pair may recede below its un-kerned advance - the leading glyph's real ink width (bounding box AND envelope extremes, so a negative side bearing counts) plus one engraved pair diameter - as a fraction of the frame's cap-to-baseline distance. `1.0` imposes no cap (the dilated silhouette term alone decides how far a pair closes); `0.0` switches recession off, so no pair advances by less than its un-kerned ink advance. Pairs whose contact is vertical stacking - the `4`'s diagonal over the `L` foot, a hyphen under a bowl - get no engraved air from the advance until the trailing glyph clears the leading glyph's ink extent, above which air grows 1:1; this cap moves such a pair over that knee and leaves a pair that never receded that far untouched. Cascades line -> label -> job (fallback 1.0); explicit 0.0 is honored.",
+          "title": "Kerning Max Recession Fraction"
         },
         "kerning_min_gap_fraction": {
           "anyOf": [
@@ -4485,6 +4557,24 @@
           "description": "Kerning recession multiplier applied to a negative (recessed) detected penetration (schema parity; not applied at plate level).",
           "title": "Kerning Recession Scale"
         },
+        "kerning_max_recession_fraction": {
+          "anyOf": [
+            {
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Kerning recession cap as a fraction of the cap-to-baseline distance (schema parity; not applied at plate level).",
+          "title": "Kerning Max Recession Fraction"
+        },
         "kerning_min_gap_fraction": {
           "anyOf": [
             {
@@ -5894,6 +5984,24 @@
           "description": "Multiplier on a *recessed* (negative) profile-envelope penetration for PLT-extracted fonts - the case where the two engraved silhouettes never meet at any sampled height. 1.0 keeps the geometric recession, so lowering `kerning_penetration_scale` also pulls gapped pairs closer; `0.0` makes a recessed pair advance by nothing beyond its floors. The advance is always at least the structural pair floor `min(character_spacing, 0.05 x engraved pair diameter)`, and because the comparison window is floored at the tool diameter a recessed pair is separated by a full pair diameter before this knob acts. Cascades line -> label -> job (fallback 1.0); explicit 0.0 is honored.",
           "title": "Kerning Recession Scale"
         },
+        "kerning_max_recession_fraction": {
+          "anyOf": [
+            {
+              "ge": 0.0,
+              "le": 1.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cap on how far a kerned pair may recede below its un-kerned advance - the leading glyph's real ink width (bounding box AND envelope extremes, so a negative side bearing counts) plus one engraved pair diameter - as a fraction of the frame's cap-to-baseline distance. `1.0` imposes no cap (the dilated silhouette term alone decides how far a pair closes); `0.0` switches recession off, so no pair advances by less than its un-kerned ink advance. Pairs whose contact is vertical stacking - the `4`'s diagonal over the `L` foot, a hyphen under a bowl - get no engraved air from the advance until the trailing glyph clears the leading glyph's ink extent, above which air grows 1:1; this cap moves such a pair over that knee and leaves a pair that never receded that far untouched. Cascades line -> label -> job (fallback 1.0); explicit 0.0 is honored.",
+          "title": "Kerning Max Recession Fraction"
+        },
         "kerning_min_gap_fraction": {
           "anyOf": [
             {
@@ -6750,6 +6858,24 @@
       "default": null,
       "description": "Multiplier on a *recessed* (negative) profile-envelope penetration for PLT-extracted fonts - the case where the two engraved silhouettes never meet at any sampled height. 1.0 keeps the geometric recession, so lowering `kerning_penetration_scale` also pulls gapped pairs closer; `0.0` makes a recessed pair advance by nothing beyond its floors. The advance is always at least the structural pair floor `min(character_spacing, 0.05 x engraved pair diameter)`, and because the comparison window is floored at the tool diameter a recessed pair is separated by a full pair diameter before this knob acts. Cascades line -> label -> job (fallback 1.0); explicit 0.0 is honored.",
       "title": "Kerning Recession Scale"
+    },
+    "kerning_max_recession_fraction": {
+      "anyOf": [
+        {
+          "ge": 0.0,
+          "le": 1.0,
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Cap on how far a kerned pair may recede below its un-kerned advance - the leading glyph's real ink width (bounding box AND envelope extremes, so a negative side bearing counts) plus one engraved pair diameter - as a fraction of the frame's cap-to-baseline distance. `1.0` imposes no cap (the dilated silhouette term alone decides how far a pair closes); `0.0` switches recession off, so no pair advances by less than its un-kerned ink advance. Pairs whose contact is vertical stacking - the `4`'s diagonal over the `L` foot, a hyphen under a bowl - get no engraved air from the advance until the trailing glyph clears the leading glyph's ink extent, above which air grows 1:1; this cap moves such a pair over that knee and leaves a pair that never receded that far untouched. Cascades line -> label -> job (fallback 1.0); explicit 0.0 is honored.",
+      "title": "Kerning Max Recession Fraction"
     },
     "kerning_min_gap_fraction": {
       "anyOf": [

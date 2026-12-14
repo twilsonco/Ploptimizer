@@ -220,6 +220,8 @@ def make_model(
     band: bool = False,
     rule: str = "none",
     mpf: float = 0.0,
+    cap_fraction: Optional[float] = None,
+    cap_clip: bool = False,
 ):
     """Factory for candidate kerning models over the captured pairs.
 
@@ -315,7 +317,15 @@ def make_model(
             bound = max(full, 0.0) * (p.ps if ps is None else ps)
             scaled = min(scaled, bound) if pen < 0 else scaled
         left_w = p.gl.bounding_box[2] - p.gl.bounding_box[0]
-        return (max(scaled, min(p.min_w, left_w)), p.clearance if clearance else 0.0)
+        offset = max(scaled, min(p.min_w, left_w))
+        if cap_fraction is not None:
+            # Mirror the shipped kernel: FLOOR the advance at the un-kerned ink
+            # advance minus (cap_fraction * cap height), where the cap height is
+            # 1 em in this frame. A pair that never receded that far is untouched.
+            extra = (p.clearance + p.spacing + p.min_gap) / p.h
+            want = p.ink_advance_em(cap_clip) - cap_fraction
+            offset = max(offset, want - extra)
+        return (offset, p.clearance if clearance else 0.0)
 
     return model
 
@@ -327,6 +337,14 @@ def m_base(p: Pair) -> Tuple[float, float]:
 
 MODELS: Dict[str, Callable[[Pair], Tuple[float, float]]] = {
     "base": m_base,
+    "cap00": make_model(cap_fraction=0.0),
+    "clip00": make_model(cap_fraction=0.0, cap_clip=True),
+    "clip15": make_model(cap_fraction=0.15, cap_clip=True),
+    "clip20": make_model(cap_fraction=0.20, cap_clip=True),
+    "cap10": make_model(cap_fraction=0.10),
+    "cap15": make_model(cap_fraction=0.15),
+    "cap20": make_model(cap_fraction=0.20),
+    "cap30": make_model(cap_fraction=0.30),
     "rect": make_model(window_from_tool=True),
     "rectA": make_model(window_from_tool=True, ps_ink_only=True),
     "rectb": make_model(window_from_tool=True, ps_ink_only=True, band=True),
@@ -391,6 +409,25 @@ class Pair:
     gr: object = None
     cl: List[np.ndarray] = field(default_factory=list)
     cr: List[np.ndarray] = field(default_factory=list)
+
+    def ink_advance_em(self, clip: bool = False) -> float:
+        """The pair's un-kerned advance in em, the anchor a recession cap needs.
+
+        The shipped kernel anchors this on the leading glyph's *design ink
+        width* (bounding box AND envelope extremes) plus one pair diameter,
+        measured on the pen centreline, so a negative side bearing counts.
+        ``clip=True`` is the diagnostic variant: the width the ink actually
+        occupies once the pair is closed to the left glyph's own right edge
+        (chains clipped at the bbox right edge), which subtracts the bearing.
+        """
+        bx = self.gl.bounding_box
+        if clip:
+            xs = [min(float(pt[0]), bx[2]) for chain in self.cl for pt in chain]
+            lo, hi = min(xs), bx[2]
+        else:
+            xs = [float(pt[0]) for chain in self.cl for pt in chain]
+            lo, hi = min(min(xs), bx[0]), bx[2]
+        return (hi - lo) + (self.rL + self.rR)
 
     @property
     def clearance(self) -> float:

@@ -3210,6 +3210,7 @@ def _render_line_core_once(
         "kerning_window_fraction": line.kerning_window_fraction,
         "kerning_penetration_scale": line.kerning_penetration_scale,
         "kerning_recession_scale": line.kerning_recession_scale,
+        "kerning_max_recession_fraction": line.kerning_max_recession_fraction,
         "kerning_min_gap_fraction": line.kerning_min_gap_fraction,
         "fallback_advance_fraction": line.fallback_advance_fraction,
     }

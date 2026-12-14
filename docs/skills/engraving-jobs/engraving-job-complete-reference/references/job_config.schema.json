@@ -467,6 +467,24 @@
       "description": "Default kerning recession multiplier for PLT-extracted fonts (job layer); scales a negative (recessed) detected penetration - the case where the two engraved silhouettes never meet at any sampled height. Unset falls back to 1.0; 0.0 makes a recessed pair advance by nothing beyond its floors. A recessed pair already keeps a full engraved pair diameter of air, because the comparison window is floored at the tool diameter, and the advance is never below the structural pair floor `min(character_spacing, 0.05 x engraved pair diameter)`.",
       "title": "Kerning Recession Scale"
     },
+    "kerning_max_recession_fraction": {
+      "anyOf": [
+        {
+          "ge": 0.0,
+          "le": 1.0,
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Default kerning recession cap for PLT-extracted fonts (job layer), as a fraction of the frame's cap-to-baseline distance: a pair's advance never recedes more than this far below its un-kerned ink advance (the leading glyph's real ink width plus one engraved pair diameter). Unset falls back to 1.0 (no cap); 0.0 switches recession off. Pairs whose contact is vertical stacking - the `4`'s diagonal over the `L` foot, a hyphen under a bowl - get no engraved air from the advance below the leading glyph's ink extent, so this cap is what keeps them legible.",
+      "title": "Kerning Max Recession Fraction"
+    },
     "kerning_min_gap_fraction": {
       "anyOf": [
         {

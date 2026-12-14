@@ -604,6 +604,7 @@ THEMES: Tuple[Theme, ...] = (
             "kerning_window_fraction",
             "kerning_penetration_scale",
             "kerning_recession_scale",
+            "kerning_max_recession_fraction",
             "kerning_min_gap_fraction",
             "fallback_advance_fraction",
             "kern_pos_string",
