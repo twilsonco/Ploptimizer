@@ -9,7 +9,9 @@ two dilated envelopes at the height where they come closest. Negative = the two 
 tools' ink overlaps on the machine. Tool: 0.0625 in cutter + 0.015 in
 `cutter_buffer_text` = 0.0775 in engraved diameter. Text height 0.5 in.
 
-Full corpus (323 pairs shown of 204): `pair-census-h0.5.log`.
+Full corpus: `pair-census-h0.5.log` (323 rows), the cap sweep at two text heights in
+`pair-census-cap0.10-h0.5.log` and `pair-census-cap0.10-h1.5.log`. Earlier anchor/direction
+findings: `cap-anchor-finding.md`. Plan of record: `.plans/2026-12-13-kerning-recession-cap.md`.
 
 ## The cap does exactly what the knob says, 1:1
 
@@ -63,9 +65,12 @@ included. Spacing these pairs is a per-pair-pairings decision (a kerning table, 
 rule keyed on the contact geometry -- "the trailing glyph's ink sits above the leading
 glyph's ink overhang"), not a global recession budget.
 
-Shipped state: the knob is committed for the record and then reverted (user decision,
-m02554). `kerning_max_recession_fraction` does not exist in the shipped schema; the
-kerning defaults remain `kerning_penetration_scale: 1.0`, `kerning_window_fraction: 0.0`.
+Shipped state: the knob exists in the kernel and cascades line -> label -> job as
+`kerning_max_recession_fraction` (fraction of the cap-to-baseline distance; `1.0` = the
+module fallback and inert, `0.0` = no recession kerning at all). `job-config.json` ships
+`0.0`, which finding (3) shows is the harshest setting in the table: it inflates every
+well-kerned diagonal pair by 0.10-0.18 in at 0.5 in text and stops kerning entirely. The
+recommended shop value while the stacked-pair objective is open is the inert `1.0`.
 
 ## Reproduce
 
