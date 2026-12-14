@@ -186,18 +186,6 @@ KERNING_PENETRATION_SCALE: float = 1.0
 # penetration dial only ever tightens pairs whose silhouettes overlap.
 KERNING_RECESSION_SCALE: float = 1.0
 
-# Fallback cap on how far a kerned pair may recede below its un-kerned advance,
-# as a fraction of the frame's cap-to-baseline distance, used when the caller
-# does not cascade an explicit ``kerning_max_recession_fraction``. ``1.0``
-# imposes no practical cap - no pair needs to recede a full cap height to reach
-# its silhouette minimum, so the term self-limits to today's behaviour; ``0.0``
-# switches recession off, every pair advancing by at least its un-kerned ink
-# advance. The silhouette term over-closes pairs whose contact is vertical
-# stacking (the ``4``'s diagonal over the ``L`` foot, a hyphen under a bowl)
-# because below the leading glyph's ink extent the advance buys no engraved air
-# at all; the cap is what converts such a pair into real air.
-KERNING_MAX_RECESSION_FRACTION: float = 1.0
-
 # Fallback extra air added to every kerned pair advance (on top of the
 # ``character_spacing`` the cursor adds -- the tool allowance itself is charged
 # inside :func:`kerning_offset`, not here), as a fraction of the rendered cap
@@ -549,7 +537,6 @@ def kerning_offset(
     tool_radius: float = 0.0,
     right_tool_radius: Optional[float] = None,
     pair_floor_design: float = 0.0,
-    max_recession_design: Optional[float] = None,
 ) -> float:
     """Design-unit origin-to-origin offset between two adjacent glyphs.
 
@@ -617,36 +604,6 @@ def kerning_offset(
             (``0.0`` disables it). The silhouette term can take a pair all the
             way to the silhouette minimum; the floor keeps the engraved discs
             apart when the facing ink is thinner than a tool.
-        max_recession_design: How far (in design units) a pair may recede below
-            its un-kerned advance, i.e. ``kerning_max_recession_fraction`` times
-            the cap-to-baseline distance. ``None`` (default) imposes no cap --
-            today's behaviour, the silhouette term and the pair floor alone
-            decide how far a pair closes; ``0.0`` switches recession off, so no
-            pair advances by less than its un-kerned ink advance.
-
-            The direction is the whole knob. A recession is
-            ``ink_advance - advance``, so capping it (``recession <= cap``)
-            enters as a **floor** ``advance >= ink_advance - max_recession_design``
-            on both returns. Applying the ceiling operator (``min``) instead caps
-            the opposite quantity -- a *minimum* recession -- and engraves real
-            overlaps: measured at 0.10 cap heights on the demo spec that version
-            moved 228 of 288 pairs, took the mean advance -0.31 in and left 144
-            pairs with a negative engraved gap (worst -0.075 in).
-
-            The anchor is :func:`ink_advance` -- the leading glyph's un-kerned
-            advance (its ink counted from where it starts, up to the advance's own
-            right edge, plus one pair diameter). Anchoring on the ink *extent*
-            instead breaks the gap promise for the stacked pairs this knob is for,
-            as :func:`ink_advance` explains. Those pairs are the vertically-stacked
-            contacts -- the ``4``'s diagonal over the ``L`` foot, a hyphen under a
-            bowl -- where the silhouette term over-closes because below the leading
-            glyph's ink extent the advance buys no engraved air at all, and above
-            it air grows 1:1; the floor moves such a pair over that knee and leaves
-            a pair that never receded that far untouched.
-
-            The knob value ``1.0`` (one cap height) is inert for every pair no
-            wider than a cap height, and binds wide glyphs (``W``, ``M``, ``@``)
-            whose ink advance exceeds one cap height.
 
     Returns:
         Offset in design units (multiply by the render scale, then add
@@ -673,15 +630,6 @@ def kerning_offset(
     # past its real silhouette.
     advance_floor = min(left_width, min_glyph_width_design)
     pair_floor = pair_floor_design if pair_floor_design > 0.0 else 0.0
-    # The un-kerned advance: where the pair sits with kerning switched off. A
-    # recession cap is anchored here (not on the penetration) because a
-    # vertically-stacked pair's penetration says nothing about how much air the
-    # advance can buy -- see the Args note. Capping a recession
-    # ``recession = ink_advance - advance`` means ``recession <= cap``, i.e. a
-    # FLOOR ``advance >= ink_advance - cap`` on the advance. ``None`` = no cap.
-    recession_floor = (
-        ink_advance(left, tool) - max_recession_design if max_recession_design is not None else 0.0
-    )
     y_low = max(left_box[1], right_box[1])
     y_high = min(left_box[3], right_box[3])
     if y_high >= y_low and left.right_envelope and right.left_envelope:
@@ -734,7 +682,7 @@ def kerning_offset(
                 if penetration >= 0.0
                 else penetration * recession_scale
             )
-            return max(scaled, advance_floor, pair_floor, recession_floor)
+            return max(scaled, advance_floor, pair_floor)
     # No overlapping height (or missing envelopes): fall back to the left
     # glyph's bounding-box width, floored by the minimum width and scaled
     # by the fallback fraction. BOTH discs are added on top -- the silhouette
@@ -745,53 +693,7 @@ def kerning_offset(
     return max(
         max(left_width, min_glyph_width_design) * fallback_fraction + tool,
         pair_floor,
-        recession_floor,
     )
-
-
-def ink_advance(left: _GlyphGeometry, tool: float) -> float:
-    """The un-kerned advance (design units) the pair falls back to when kerning is off.
-
-    ``left``'s advance counted from where its ink actually starts (its bounding
-    box unioned with its envelope extremes, so a negative side bearing -- a
-    hyphen's left overhang -- counts as ink that must clear the previous glyph)
-    up to **the advance's own right edge**, plus one pair diameter (``tool`` =
-    the two engraved radii). Two properties make this the anchor a recession cap
-    measures from:
-
-    * The right edge is the advance's edge, never the ink that pokes past it, so
-      a negative bearing counts and a positive side bearing is not counted as
-      room to slide. Anchoring on the ink extent instead subtracts the leading
-      glyph's positive bearing, and that is a hole in the gap promise: a cap of
-      ``c`` cap heights then asks the pair to close to ``c`` below an advance at
-      which the trailing glyph is still ahead of the leading glyph's ink, and
-      below that ink extent the advance buys no engraved air at all -- the gap
-      stays at 0.0000 however far the pair slides. Measured on the demo spec at
-      1.5 in text, an ink-anchored 0.10 cap took ``C-`` (Helv3 / Romaine) and
-      ``L4`` (Dino) from 0.024 / 0.197 in of engraved air to **0.0000**.
-    * It is the quantity the kernel's *exclusive* branch already floors the
-      advance at (its ``advance_floor`` plus the pair diameter), so a cap of 1.0
-      cap heights -- and every cap that binds a pair whose centreline never
-      penetrates at all, which is the whole ``C-`` / ``L-`` family -- lands
-      exactly on the advance that branch already produces. Such pairs are
-      untouched by the knob, which is what "cap the kerning, keep the mandated
-      separation" means.
-
-    The amount by which the silhouette term takes a pair below this anchor is
-    what ``kerning_max_recession_fraction`` bounds.
-
-    Args:
-        left: The earlier (left) glyph geometry.
-        tool: Pair diameter in design units (see :func:`kerning_offset`).
-
-    Returns:
-        Un-kerned advance in design units.
-    """
-    box = left.bounding_box
-    xs = [box[0], box[2]]
-    xs.extend(x for x, _y in left.left_envelope)
-    xs.extend(x for x, _y in left.right_envelope)
-    return box[2] - min(min(xs), box[2]) + tool
 
 
 def _resolve_plt_font(
@@ -1082,7 +984,6 @@ def _walk_line(
     kerning_window_fraction: Optional[float] = None,
     kerning_penetration_scale: Optional[float] = None,
     kerning_recession_scale: Optional[float] = None,
-    kerning_max_recession_fraction: Optional[float] = None,
     kerning_min_gap_fraction: Optional[float] = None,
     fallback_advance_fraction: Optional[float] = None,
     library_dir: Optional[Path] = None,
@@ -1137,10 +1038,6 @@ def _walk_line(
             penetration (``None`` falls back to
             :data:`KERNING_PENETRATION_SCALE`; ``1.0`` = geometric).
         kerning_recession_scale: Multiplier on a *recessed* (negative)
-        kerning_max_recession_fraction: Cap on how far a kerned pair
-                    may recede below its un-kerned ink advance, as a fraction
-                    of the frame's cap-to-baseline distance (``None`` =
-                    default ``1.0`` = no cap; ``0.0`` switches recession off).
             detected penetration (``None`` falls back to
             :data:`KERNING_RECESSION_SCALE`; ``1.0`` = geometric, ``0.0``
             = a recessed pair advances by nothing beyond the floor).
@@ -1358,14 +1255,6 @@ def _walk_line(
     recession_scale = (
         KERNING_RECESSION_SCALE if kerning_recession_scale is None else kerning_recession_scale
     )
-    # How far a pair may recede below its un-kerned ink advance, as a fraction of
-    # the frame's cap-to-baseline distance; converts by the frame's reference
-    # height, the same conversion the kerning window uses.
-    max_recession_fraction = (
-        KERNING_MAX_RECESSION_FRACTION
-        if kerning_max_recession_fraction is None
-        else kerning_max_recession_fraction
-    )
     fallback_fraction = (
         FALLBACK_ADVANCE_FRACTION
         if fallback_advance_fraction is None
@@ -1462,10 +1351,6 @@ def _walk_line(
                     char_ref_height,
                 ) = frames[run_font]
             geometry = _glyph_entry(library_dir_key, char_library, source)
-            # The cap is a fraction of this frame's cap-to-baseline distance, so
-            # a per-character frame (<scale:N>, <sup>, <sc>, <f:...>) caps its own
-            # pairs by its own height.
-            char_max_recession = max_recession_fraction * char_ref_height
             # Cap-line enforcement (strictly pre-markup): an alphanumeric
             # glyph overshooting its frame's capline is clamped top-down
             # FIRST, so every markup transform below (small caps, bold/scale,
@@ -1538,7 +1423,6 @@ def _walk_line(
                     tool_radius=tool_radius_design,
                     right_tool_radius=right_tool_radius_design,
                     pair_floor_design=pair_floor_design,
-                    max_recession_design=char_max_recession,
                 )
                 cursor = previous_origin + offset * char_scale + character_spacing + min_gap_inches
                 # NOTE: no ``+ pair_clearance`` term here. The engraved tool
@@ -1583,7 +1467,6 @@ def render_text_line_plt_font_with_words(
     kerning_window_fraction: Optional[float] = None,
     kerning_penetration_scale: Optional[float] = None,
     kerning_recession_scale: Optional[float] = None,
-    kerning_max_recession_fraction: Optional[float] = None,
     kerning_min_gap_fraction: Optional[float] = None,
     fallback_advance_fraction: Optional[float] = None,
     library_dir: Optional[Path] = None,
@@ -1633,10 +1516,6 @@ def render_text_line_plt_font_with_words(
             penetration (``None`` falls back to
             :data:`KERNING_PENETRATION_SCALE`; ``1.0`` = geometric).
         kerning_recession_scale: Multiplier on a *recessed* (negative)
-        kerning_max_recession_fraction: Cap on how far a kerned pair
-                    may recede below its un-kerned ink advance, as a fraction
-                    of the frame's cap-to-baseline distance (``None`` =
-                    default ``1.0`` = no cap; ``0.0`` switches recession off).
             detected penetration (``None`` falls back to
             :data:`KERNING_RECESSION_SCALE`; ``1.0`` = geometric, ``0.0``
             = a recessed pair advances by nothing beyond the floor).
@@ -1690,7 +1569,6 @@ def render_text_line_plt_font_with_words(
         kerning_window_fraction,
         kerning_penetration_scale,
         kerning_recession_scale,
-        kerning_max_recession_fraction,
         kerning_min_gap_fraction,
         fallback_advance_fraction,
         library_dir,
@@ -1721,7 +1599,6 @@ def render_text_line_plt_font_with_glyphs(
     kerning_window_fraction: Optional[float] = None,
     kerning_penetration_scale: Optional[float] = None,
     kerning_recession_scale: Optional[float] = None,
-    kerning_max_recession_fraction: Optional[float] = None,
     kerning_min_gap_fraction: Optional[float] = None,
     fallback_advance_fraction: Optional[float] = None,
     library_dir: Optional[Path] = None,
@@ -1767,10 +1644,6 @@ def render_text_line_plt_font_with_glyphs(
         kerning_penetration_scale: Penetration multiplier
             (``None`` = default).
         kerning_recession_scale: Recession multiplier (``None`` = default).
-        kerning_max_recession_fraction: Cap on how far a kerned pair
-                    may recede below its un-kerned ink advance, as a fraction
-                    of the frame's cap-to-baseline distance (``None`` =
-                    default ``1.0`` = no cap; ``0.0`` switches recession off).
         kerning_min_gap_fraction: Extra kerned-pair air as a fraction of
             ``target_height_inches`` (``None`` = default).
         fallback_advance_fraction: No-overlap fallback multiplier
@@ -1818,7 +1691,6 @@ def render_text_line_plt_font_with_glyphs(
         kerning_window_fraction,
         kerning_penetration_scale,
         kerning_recession_scale,
-        kerning_max_recession_fraction,
         kerning_min_gap_fraction,
         fallback_advance_fraction,
         library_dir,
@@ -1848,7 +1720,6 @@ def render_text_line_plt_font(
     kerning_window_fraction: Optional[float] = None,
     kerning_penetration_scale: Optional[float] = None,
     kerning_recession_scale: Optional[float] = None,
-    kerning_max_recession_fraction: Optional[float] = None,
     kerning_min_gap_fraction: Optional[float] = None,
     fallback_advance_fraction: Optional[float] = None,
     library_dir: Optional[Path] = None,
@@ -1892,10 +1763,6 @@ def render_text_line_plt_font(
             penetration (``None`` falls back to
             :data:`KERNING_PENETRATION_SCALE`).
         kerning_recession_scale: Multiplier on a *recessed* (negative)
-        kerning_max_recession_fraction: Cap on how far a kerned pair
-                    may recede below its un-kerned ink advance, as a fraction
-                    of the frame's cap-to-baseline distance (``None`` =
-                    default ``1.0`` = no cap; ``0.0`` switches recession off).
             detected penetration (``None`` falls back to
             :data:`KERNING_RECESSION_SCALE`).
         kerning_min_gap_fraction: Extra air added to every kerned pair
@@ -1945,7 +1812,6 @@ def render_text_line_plt_font(
         kerning_window_fraction=kerning_window_fraction,
         kerning_penetration_scale=kerning_penetration_scale,
         kerning_recession_scale=kerning_recession_scale,
-        kerning_max_recession_fraction=kerning_max_recession_fraction,
         kerning_min_gap_fraction=kerning_min_gap_fraction,
         fallback_advance_fraction=fallback_advance_fraction,
         library_dir=library_dir,

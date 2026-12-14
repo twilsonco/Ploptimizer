@@ -956,26 +956,6 @@ class TextAttributes(BaseModel):
             "explicit 0.0 is honored."
         ),
     )
-    kerning_max_recession_fraction: Optional[ExprFloat] = Field(
-        default=None,
-        ge=0.0,
-        le=1.0,
-        description=(
-            "Cap on how far a kerned pair may recede below its un-kerned advance "
-            "- the leading glyph's real ink width (bounding box AND envelope "
-            "extremes, so a negative side bearing counts) plus one engraved pair "
-            "diameter - as a fraction of the frame's cap-to-baseline distance. "
-            "`1.0` imposes no cap (the dilated silhouette term alone decides how "
-            "far a pair closes); `0.0` switches recession off, so no pair advances "
-            "by less than its un-kerned ink advance. Pairs whose contact is "
-            "vertical stacking - the `4`'s diagonal over the `L` foot, a hyphen "
-            "under a bowl - get no engraved air from the advance until the trailing "
-            "glyph clears the leading glyph's ink extent, above which air grows 1:1; "
-            "this cap moves such a pair over that knee and leaves a pair that never "
-            "receded that far untouched. Cascades line -> label -> job (fallback "
-            "1.0); explicit 0.0 is honored."
-        ),
-    )
     kerning_min_gap_fraction: Optional[ExprFloat] = Field(
         default=None,
         ge=0.0,
@@ -2190,7 +2170,6 @@ _TOOLPATH_INCOMPATIBLE_FIELDS: tuple[str, ...] = (
     "kerning_min_gap_fraction",
     "kerning_penetration_scale",
     "kerning_recession_scale",
-    "kerning_max_recession_fraction",
     "kerning_window_fraction",
     "min_glyph_width_fraction",
     "fallback_advance_fraction",
@@ -2895,12 +2874,6 @@ class PlateSpec(BaseModel):
                 "Kerning recession multiplier applied to a negative (recessed) detected penetration"
             )
         ),
-    )
-    kerning_max_recession_fraction: Optional[ExprFloat] = Field(
-        default=None,
-        ge=0.0,
-        le=1.0,
-        description=_parity("Kerning recession cap as a fraction of the cap-to-baseline distance"),
     )
     kerning_min_gap_fraction: Optional[ExprFloat] = Field(
         default=None,

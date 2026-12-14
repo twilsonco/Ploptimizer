@@ -38,7 +38,6 @@ GATED_FIELD_PROBES: Dict[str, Any] = {
     "kerning_min_gap_fraction": 0.1,
     "kerning_penetration_scale": 1.0,
     "kerning_recession_scale": 1.0,
-    "kerning_max_recession_fraction": 0.5,
     "kerning_window_fraction": 0.5,
     "min_glyph_width_fraction": 0.2,
     "fallback_advance_fraction": 0.5,

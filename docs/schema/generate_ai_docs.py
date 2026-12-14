@@ -215,7 +215,6 @@ _CONFIG_GROUP_FIELDS: dict[str, tuple[str, ...]] = {
         "kerning_window_fraction",
         "kerning_penetration_scale",
         "kerning_recession_scale",
-        "kerning_max_recession_fraction",
         "kerning_min_gap_fraction",
         "fallback_advance_fraction",
         "kern_pos_string",
@@ -635,18 +634,6 @@ _FALLBACK_NOTES: dict[str, str] = {
     "height (capline - baseline). 0.0 = no extra gap.",
     "DEFAULT_KERNING_PENETRATION_SCALE": "Multiplier on the detected windowed penetration (PLT-extracted fonts). "
     "1.0 keeps the geometric penetration; >1.0 over-kerns tight pairs.",
-    "DEFAULT_KERNING_MAX_RECESSION_FRACTION": "Cap on how far a kerned pair may recede below its un-kerned "
-    "advance, as a fraction of the cap-to-baseline distance (PLT-extracted "
-    "fonts). The un-kerned advance is the leading glyph's real ink width - "
-    "bounding box AND envelope extremes, so a negative side bearing counts - "
-    "plus one engraved pair diameter. 1.0 imposes no cap (the dilated "
-    "silhouette term alone decides how far a pair closes); 0.0 switches "
-    "recession off, so no pair advances by less than its un-kerned ink advance. "
-    "Pairs whose contact is vertical stacking (the `4`'s diagonal over the `L` "
-    "foot, a hyphen under a bowl) get no engraved air from the advance until the "
-    "trailing glyph clears the leading glyph's ink extent, above which air grows "
-    "1:1; the cap moves such a pair over that knee and leaves a pair that never "
-    "receded that far untouched.",
     "DEFAULT_KERNING_RECESSION_SCALE": "Multiplier on a *recessed* (negative) detected penetration (PLT-extracted "
     "fonts). 1.0 keeps the geometric recession (the historical linear "
     "behavior); 0.0 makes a recessed pair advance by nothing beyond the "

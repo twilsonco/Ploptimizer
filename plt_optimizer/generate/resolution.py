@@ -385,15 +385,6 @@ DEFAULT_KERNING_PENETRATION_SCALE: float = 1.0
 # pairs whose
 # silhouettes overlap.
 DEFAULT_KERNING_RECESSION_SCALE: float = 1.0
-# Cap on how far a kerned pair may recede below its un-kerned advance (the
-# leading glyph's real ink width plus one pair diameter), as a fraction of the
-# cap-to-baseline distance. 1.0 = no cap (the silhouette term alone decides how
-# far a pair closes); 0.0 switches recession off. The silhouette term
-# over-closes pairs whose contact is vertical stacking -- the 4's diagonal over
-# the L foot, a hyphen under a bowl -- because below the leading glyph's ink
-# extent the advance buys no engraved air at all; the cap converts such a pair
-# into real air and leaves a pair that never receded that far untouched.
-DEFAULT_KERNING_MAX_RECESSION_FRACTION: float = 1.0
 # Extra air added to every kerned pair advance on top of the
 # cutter + character-spacing clearance, as a fraction of the rendered cap
 # height (capline - baseline). 0.0 = no extra gap.
@@ -1339,16 +1330,6 @@ class ResolvedTextLine:
             nothing beyond the `min_glyph_width_fraction` floor. Cascaded
             line ->
             label -> job, default `DEFAULT_KERNING_RECESSION_SCALE`
-        * - ``kerning_max_recession_fraction``
-            - Cap on how far a kerned pair may recede below its un-kerned
-            advance (the leading glyph's real ink width plus one engraved pair
-            diameter), as a fraction of the cap-to-baseline distance. 1.0 = no
-            cap; 0.0 switches recession off. Pairs whose contact is vertical
-            stacking (the 4's diagonal over the L foot, a hyphen under a bowl)
-            get no air from x-advance below the leading glyph's ink extent, so
-            this cap is what keeps them legible; a pair that never receded that
-            far is untouched. Cascades line -> label -> job, default
-            `DEFAULT_KERNING_MAX_RECESSION_FRACTION` (1.0).
             (1.0). Explicit `0.0` is honored; only `None` means unset.
         kerning_min_gap_fraction: Extra air added to every kerned pair
             advance on top of the clearance, as a fraction of the rendered
@@ -1676,7 +1657,6 @@ class ResolvedTextLine:
     kerning_window_fraction: float = DEFAULT_KERNING_WINDOW_FRACTION
     kerning_penetration_scale: float = DEFAULT_KERNING_PENETRATION_SCALE
     kerning_recession_scale: float = DEFAULT_KERNING_RECESSION_SCALE
-    kerning_max_recession_fraction: float = DEFAULT_KERNING_MAX_RECESSION_FRACTION
     kerning_min_gap_fraction: float = DEFAULT_KERNING_MIN_GAP_FRACTION
     fallback_advance_fraction: float = DEFAULT_FALLBACK_ADVANCE_FRACTION
     kern_pos_string: Optional[str] = DEFAULT_KERN_POS_STRING
@@ -5979,15 +5959,6 @@ def _resolve_content(
         else:
             line_kerning_recession_scale = DEFAULT_KERNING_RECESSION_SCALE
 
-        if line.kerning_max_recession_fraction is not None:
-            line_kerning_max_recession_fraction: float = line.kerning_max_recession_fraction
-        elif label_input.kerning_max_recession_fraction is not None:
-            line_kerning_max_recession_fraction = label_input.kerning_max_recession_fraction
-        elif job.kerning_max_recession_fraction is not None:
-            line_kerning_max_recession_fraction = job.kerning_max_recession_fraction
-        else:
-            line_kerning_max_recession_fraction = DEFAULT_KERNING_MAX_RECESSION_FRACTION
-
         if line.kerning_min_gap_fraction is not None:
             line_kerning_min_gap_fraction: float = line.kerning_min_gap_fraction
         elif label_input.kerning_min_gap_fraction is not None:
@@ -6411,7 +6382,6 @@ def _resolve_content(
                 kerning_window_fraction=line_kerning_window_fraction,
                 kerning_penetration_scale=line_kerning_penetration_scale,
                 kerning_recession_scale=line_kerning_recession_scale,
-                kerning_max_recession_fraction=line_kerning_max_recession_fraction,
                 kerning_min_gap_fraction=line_kerning_min_gap_fraction,
                 fallback_advance_fraction=line_fallback_advance_fraction,
                 kern_pos_string=line_kern_pos_string,
