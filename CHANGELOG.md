@@ -41,6 +41,15 @@
   - Docs: the `kerning_window_fraction` / `kerning_penetration_scale` descriptions in `schema.py` and `job_config.py`
     (generated into `JOB_SPEC.md`, `JOB_CONFIG.md`, both schema JSONs and the `glyph-spacing-and-kerning` skill),
     `generate/AGENTS.md`, `fonts/AGENTS.md`, and `docs/probes/kerning-tool-width.md` (contract, method, full census)
+  - Measured and **reverted** (so the same knob is not proposed twice): a recession cap — floor a kerned pair's advance
+    at its un-kerned ink advance minus `kerning_max_recession_fraction` of the cap-to-baseline distance — was built on
+    this kernel and censused pair-by-pair, and **a recession cap cannot fix the stacked pairs**: at the harshest cap the
+    demo spec's worst kerned pair still engraves 0.0000 in of engraved air, 15 of 20 tight pairs need an advance
+    *wider* than the un-kerned advance (which no recession cap can reach), and pulling `L-`/`C-` open charges `AV`/`VA`
+    real width. Reverted in `0453df01`; the method, the knee table and the full census stay in git history under
+    `docs/probes/kerning-recession-cap.md`. The binding constraint is the **flattened contact test** (the envelope
+    comparison ignores vertical distance, which is what `kerning_window_fraction` proxies), so the way forward is a 2D
+    envelope distance, not a second penetration knob
   - Pins: new `tests/test_kerning_envelope_dilation.py` (dilation geometry against a brute-force circle-chain Minkowski
     test, `envelope_band_step`, identity/order/NaN/monotone properties) and `tests/test_kerning_tool_radius.py` (the
     kernel's tool terms: the design-unit engraved radius contract, the window floor, the structural tool term against
