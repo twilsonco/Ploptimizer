@@ -213,6 +213,7 @@ _CONFIG_GROUP_FIELDS: dict[str, tuple[str, ...]] = {
         "space_width_fraction",
         "min_glyph_width_fraction",
         "kerning_window_fraction",
+        "kerning_metric",
         "kerning_penetration_scale",
         "kerning_recession_scale",
         "kerning_min_gap_fraction",
@@ -634,6 +635,14 @@ _FALLBACK_NOTES: dict[str, str] = {
     "height (capline - baseline). 0.0 = no extra gap.",
     "DEFAULT_KERNING_PENETRATION_SCALE": "Multiplier on the detected windowed penetration (PLT-extracted fonts). "
     "1.0 keeps the geometric penetration; >1.0 over-kerns tight pairs.",
+    "DEFAULT_KERNING_METRIC": "Gap model for the automatic kerning kernel (PLT-extracted fonts). "
+    "`distance` (the shop default) charges the straight-line distance between the "
+    "closest points of the facing silhouettes — a disc of radius target air plus "
+    "both engraved radii swept along the left envelope — so `character_spacing` "
+    "and `kerning_min_gap_fraction` literally ARE the target ink air and oblique "
+    "pairs (`L-`, `Y4`) land at the target instead of inflating; equal-height "
+    "pairs reduce bit-for-bit to the rectilinear charge. `flat` is the historical "
+    "rectilinear scan, kept as the config-only rollback for Windows 7 runtimes.",
     "DEFAULT_KERNING_RECESSION_SCALE": "Multiplier on a *recessed* (negative) detected penetration (PLT-extracted "
     "fonts). 1.0 keeps the geometric recession (the historical linear "
     "behavior); 0.0 makes a recessed pair advance by nothing beyond the "

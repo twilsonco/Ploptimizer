@@ -157,25 +157,24 @@ measured rows: no pair engraves into its neighbour.
   kernel dominates. The metric is not a cost argument; it just is not a cost
   problem.
 
-## 6. The catalog moves 64 -> 128 envelope bands (gated, not shipped)
+## 6. The catalog moved 64 -> 128 envelope bands (shipped, 2026-12-14)
 
 128 envelope bands (`ENVELOPE_SAMPLES`, [`fonts/extract_plt_fonts.py`](../../fonts/extract_plt_fonts.py))
 halve the band-quantization residual (§4) where the old kernel needed the
-bands to *hide* the rectilinear error. **The shipped `fonts.json` is NOT
-re-extracted in this change.** The band count is a measured constant, not a
-knob: [`kerning-tool-width.md`](kerning-tool-width.md) §6/§9 measured
-rectilinear-kernel ink overlaps at h = 0.425/1.0/2.0 in as 30 → 2/3/0 at 32
-bands, 0/0/0 at 64, 2/3/0 at 128 -- density-dependent and *not* monotone --
-so raising the density is gated on the disc metric showing **zero hard ink
-overlaps at every height where the old kernel's regression appears**
-(h = 0.425/1.0/2.0 in, the production kernel, both metrics, 17 fonts x 42
-pairs, [`.probe/k2d/matrix.py`](../../.probe/k2d/matrix.py)). The probe
-catalogs at 128 bands live under `.probe/cat128b`, and the 128-band catalog
-reproduces the same advances to <0.005 design (`L-` 0.706 -> 0.707, `E-` 0.817
--> 0.821, `T-` 0.484 -> 0.702, `OX` 0.825 -> 0.755, `Y4` 0.666 -> 0.518) --
-the gains come from the model, not from finer envelopes.
-`tests/test_catalog_envelope_density.py` pins the band count the shipped
-catalog carries and **skips on an un-extracted catalog**.
+bands to *hide* the rectilinear error. **Shipped: re-extracted 2026-12-14, all
+17 fonts** -- glyph strings, bounding boxes and metadata byte-identical on all
+1869 glyphs, all 3738 envelopes byte-identical to the probe catalog
+(`.probe/cat128b`, the V2b gate), +7.9% catalog size, 12 ms/font load. The
+128-band catalog reproduces the same advances to <0.005 design (`L-` 0.706 ->
+0.707, `E-` 0.817 -> 0.821, `T-` 0.484 -> 0.702, `OX` 0.825 -> 0.755, `Y4`
+0.666 -> 0.518) -- the gains come from the model, not from finer envelopes.
+The rectilinear census (30 -> 2/3/0, 64 -> 0/0/0, 128 -> 2/3/0 ink overlaps at
+h = 0.425/1.0/2.0 in, [`kerning-tool-width.md`](kerning-tool-width.md) §6/§9)
+is a property of the *old kernel*: it hid quantization by over-charging; the
+disc metric exposes it (Stylus `V,` at 64 bands = 13 hard overlaps, every one
+an envelope lie -- §4). `tests/test_catalog_envelope_density.py` pins the band
+count to `ENVELOPE_SAMPLES` and skips loudly if the catalog falls behind the
+extractor -- re-extraction stays a coordinated human step.
 
 ## 7. Reference behaviour that did not change
 

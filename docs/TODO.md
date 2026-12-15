@@ -140,9 +140,12 @@
 
 - [ ] Implement optical/fluid kerning system.
   - See `docs/optical_fluid_kerning.md`
-  - This will *fully replace* the current kerning system; all of the current kerning parameters will be removed. The cleanup of the old kerning system will be a separate task to ensure a smooth transition and avoid breaking existing functionality.
-  - Because the current kerning system will be removed, do not utilize any of its existing parameters for the new system.
-  - Any new parameters should cascade job -> plate -> label -> line, and have defaults in `job-config.json`.
+  - This will supplement the current kerning system, so we'll add a new enum parameter `kerning_type` one of `optical` or `simple`. This will cascade job -> plate -> label -> line and default in job-config.json to `simple`.
+
+- [x] Improve kerning system by switching to a 2d distance check using glyph profile envelopes. **(2026-12-14, DONE)** — shipped as `kerning_metric="distance"` (new default, config-only rollback `flat`); full write-up at `docs/DONE.md:2`, measurements at `docs/probes/kerning-2d-distance.md`. Original request preserved below.
+  - Our current approach uses the glyph profile envelopes (which tell you how far to the left/right a glyph extends at a given vertical position) to detect neighboring glyph proximity, and then we apply horizontal translation adjustments in order to achieve a desired spacing between glyphs. This works *ok*, but it doesn't handle vertical overlaps well. 
+  - To deal with vertical overlaps, we introduced `kerning_window_fraction` (in [0,1], as a fraction of the total profile envelope height), whereby for a given vertical position on the left glyph, we compare not only to the same vertical position on the right glyph, but also to other vertical positions on the right glyph within the specified window fraction. Then we apply the horizontal shift based on the closest distance found within that window. The problem here is that, in order to catch all potential *unwanted* overlaps, e.g. the pair "L-", the `kerning_window_fraction` has to be increased to a very high value, which results in it being too sensitive and adding too much space between pairs like "OX" or "Y4". This problem results from that fact that the *vertical distance* between the close vertical positions in the profile envelopes isn't taken into consideration, so the `kerning_window_fraction` has the effect of flattening the vertical dimension for the sake of proximity checks and then adding/removing horizontal space as if the close profile envelope bands were at the same vertical position.
+  - Which leads us to the 2d distance system I'd like to implement. I want the `kerning_window_fraction` mechanism to consider the vertical distance between profile envelope bands of the glyphs being compared, so that in effect we are computing the straight-line distance between the closest points of the profile envelopes, regardless of their vertical positions (though still within the specified window fraction), rather than flattening the vertical dimension. This should allow for more accurate kerning adjustments that account for both horizontal and vertical proximity of glyphs. Then, the `character_spacing` that (along with `kerning_min_gap_fraction`) defines the desired spacing between glyphs will become the target straight-line distance between the closest points of the profile envelopes.
 
 - [ ] Add new item type for `content` lists: `shape` that allows the user to define a geometric shape to be included in the job. e.g. `- shape: rectangle`
   - The main `shape` field will be enum type, one of `rectangle`, `square`, `circle`, `ellipse`, `h-line`, `star`, `polygon`.
@@ -159,3 +162,5 @@
 - [ ] When a `jobset` is processed, it should generate standalone proofs (collages if a job has itself more than one plate) for each job. They should be placed adjacent to the whole jobset proof.
 
 - [ ] BUG: when running `examples/job_specs/job_sets/2026-12-12 coolsys WM 3x.yaml` (a jobset), in the list of PDFs that are produced, one of the "all" PDF files is missing for the WM5367 job: the file `kw_p03_all_2026_12_12_coolsys_WM5367` should be created but isn't.
+
+- [ ] `auto_line_spacing_interline_to_top_bottom_ratio` should be be a cascading parameter, also specifiable at the plate or label level.
