@@ -7062,7 +7062,10 @@ class TestListDemoExample:
         # re-extraction (ENVELOPE_SAMPLES 30 -> 64), then for the tool-aware
         # kerning envelopes, which add the engraved tool radius to the facing
         # silhouettes the column is measured from (1.7922 -> 1.8333).
-        assert content[0].indent_left == pytest.approx(1.8333, abs=1e-3)
+        # Re-pinned 2026-12-14 for the 128-band re-extraction: halving the
+        # band chord shifts every envelope-quantized advance slightly
+        # (1.8333 -> 1.8399).
+        assert content[0].indent_left == pytest.approx(1.8399, abs=1e-3)
 
     def test_growing_item_splits_to_fit(self, tmp_path: Path) -> None:
         """An over-wide item with no cap takes as many lines as it needs."""

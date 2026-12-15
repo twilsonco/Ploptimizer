@@ -420,6 +420,12 @@ class TestLayoutMath:
         (x=1.0) with the y=0 silhouette (x=0.0), deepening it to 1.0 and
         giving ``[0.5, 1.0, 0.0]`` -- the max of the windowed profile
         keeps it whole, so the line widens to 2.0.
+
+        Pinned on ``kerning_metric="flat"``: the windowed widening is the
+        rectilinear model's mechanism. Under the production ``distance``
+        metric the look is pinned to the disc's reach (the knob is inert by
+        construction -- ``min(max(window, target), target)``), pinned in
+        ``tests/test_kerning_distance_metric.py``.
         """
         historical = _render(
             "CA",
@@ -428,8 +434,16 @@ class TestLayoutMath:
             cutter_diameter=0.0,
             character_spacing=0.0,
             kerning_window_fraction=0.0,
+            kerning_metric="flat",
         )
-        default = _render("CA", 1.0, synth_lib, cutter_diameter=0.0, character_spacing=0.0)
+        default = _render(
+            "CA",
+            1.0,
+            synth_lib,
+            cutter_diameter=0.0,
+            character_spacing=0.0,
+            kerning_metric="flat",
+        )
         assert historical.bounds() is not None and default.bounds() is not None
         # The default 0.05 window (half-width 0.025) stays below the 0.5
         # sample spacing of this coarse synthetic font, so it is a no-op.
@@ -442,6 +456,7 @@ class TestLayoutMath:
             cutter_diameter=0.0,
             character_spacing=0.0,
             kerning_window_fraction=1.0,
+            kerning_metric="flat",
         )
         assert wide.bounds() is not None
         assert wide.bounds()[2] == pytest.approx(2.0, abs=1e-9)
