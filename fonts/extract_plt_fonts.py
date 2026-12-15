@@ -241,16 +241,23 @@ LIBRARY_UNITS_PER_INCH = 1000.0
 # geometry within half a sampling step of its height. Overridable with
 # --envelope-samples.
 #
-# 64, not the original 30. A band stores the EXTREME x of any ink that lies
-# within half a step of its centre, so a coarse envelope over-reaches: on the
-# shipped 30-band catalog Dino's ``L`` stores max_x = 1016.0 in its bottom band,
-# 32% beyond its own centreline bbox (768.0), and the kerning kernel reads that
-# phantom reach as geometry. Measured on the captured pair census
+# 128, not the historical 64/30. A band stores the EXTREME x of any ink that
+# lies within half a step of its centre, so a coarse envelope over-reaches: on
+# the shipped 30-band catalog Dino's ``L`` stores max_x = 1016.0 in its bottom
+# band, 32% beyond its own centreline bbox (768.0), and the kerning kernel
+# reads that phantom reach as geometry. Measured on the captured pair census
 # (docs/probes/kerning-tool-width.md section 6), engraved ink overlaps at
-# h = 0.425 / 1.0 / 2.0 in: 30 bands -> 2/3/0, 64 -> 0/0/0, 128 -> 2/3/0. The
-# bias is density-dependent and NOT monotone, so 64 is a measured constant, not
-# a knob -- growing the y-pad of a fixed catalog is provably inert (same doc).
-ENVELOPE_SAMPLES = 64
+# h = 0.425 / 1.0 / 2.0 in: 30 bands -> 2/3/0, 64 -> 0/0/0, 128 -> 2/3/0 --
+# that bias was a property of the old rectilinear kernel. The 2D metric
+# (kerning_metric="distance") charges the straight line between the facing
+# silhouettes, and its residual is envelope quantization: sub-sampling the
+# disc sweep changes nothing, while 64 bands let the Stylus ``V`` tail engrave
+# through a comma (13 hard overlaps on the 42-pair census, every one a
+# sampled-envelope lie -- docs/probes/kerning-2d-distance.md). 128 halves the
+# chord between bands and is the shipped density: the catalog is byte-
+# identical under it for glyph strings and metadata (+7.9% size), and
+# tests/test_catalog_envelope_density.py pins it.
+ENVELOPE_SAMPLES = 128
 
 # Declared-vs-measured height drift above which a WARNING is logged. The
 # measured height is always stored unadjusted; this only flags likely
