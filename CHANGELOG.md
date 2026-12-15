@@ -4,6 +4,16 @@
 
 ### Breaking Changes
 
+* **generate / kerning:** the 2D straight-line kerning metric (`kerning_metric="distance"` — a disc of radius
+  target air + both engraved radii swept along the facing profile envelopes) shipped on 2026-12-14 and was
+  **reverted the same day**. The model met the straight-line target between the closest silhouette points, but a
+  pair whose envelopes face each other across a real vertical offset (`L-`, `C-3`) reaches that target *while the
+  ink still overlaps*: oblique-equal pairs (`L4`) improved; the overlap cases the 2026-12-12 rectilinear floor
+  catches did not. The tool-aware rectilinear kernel, `kerning_window_fraction`, the shop defaults
+  (`kerning_window_fraction` 0.0, `kerning_min_gap_fraction` 0.015) and the 64-band catalogs stand as documented
+  below. The write-up, probe (`docs/probes/kerning-2d-distance.md`, `scripts/probes/kerning_2d_distance.py`) and
+  the 128-band regeneration live in git history (`bb6f5f66`..`702c3911`) if the numbers are ever needed.
+
 * **generate / kerning:** PLT auto-kerning now spaces a pair by the **ink the engraved tool leaves**, not the pen
   centreline the font catalog stores. `kerning_offset` compared the catalog's left/right profile envelopes — the
   farthest ink left/right per height band — and slid the pair together until the two silhouettes touched. Touching
@@ -59,44 +69,6 @@
     pre-compression slide, the emitted edge carries the re-solved one; "sharing off" is now pinned as *no slide is
     shared*), and `GOLDEN_TRAVEL` in `tests/test_generate_determinism.py` is re-recorded by `record_golden()`
     (`rapid_intra` grows as text spreads, which is the point of the change)
-
-* **generate / kerning:** auto-kerning now charges the **straight line between the facing silhouettes**, not the legs
-  of a rectilinear scan — `kerning_metric="distance"` is the new default, and `character_spacing` +
-  `kerning_min_gap_fraction` literally ARE the target ink-to-ink air. The ink is the stored centreline silhouette
-  dilated by the engraved disc, so `dist(ink_L, ink_R) >= G` is exactly "slide a disc of radius
-  `D = G + r_left + r_right` along the left facing envelope and measure how far past the right one it reaches":
-  `kerning_offset` returns the excess `S - G` and the cursor adds `G` (plus the structural pair floor). At `dy = 0`
-  the charge reduces **bit-for-bit** to the rectilinear one, so the dominant case is unchanged; oblique pairs pay the
-  hypotenuse — `Y4` closes +0.034 in of surplus air to +0.004 in while `T-` grows to pay what the scan under-charged.
-  - The 23-pair census over-separation sum falls **1.969 em → 0.087 em** at h = 0.5 (96–98% removed at every height
-    measured); worst per-pair over-separation +0.009 em, worst under-separation 0.006 em across 1360 rows; the
-    structural pair floor is load-bearing (9 pairs of 1368 want to go below it: a period under a `W` diagonal). The
-    disc radius carries the tool allowance exactly, so the `distance` path applies no envelope dilation; `flat` keeps
-    the dilation and every floor/scale/structural rule as the config-only rollback (the plotter PC is Windows 7 —
-    rollback is a config edit, not a code deploy)
-  - The sampling grid runs over the **overlap of the two envelopes' y supports** (widened half a band step), not
-    bounding boxes, and a right sample with no left sample inside the disc's reach charges **nothing** — charging it
-    the bare `left_x - right_x` (what a degenerate one-sample window does, its `sqrt` clamped to 0) re-flattens the
-    vertical dimension for exactly the pairs this metric exists to release
-  - `kerning_window_fraction` keeps its meaning and gains a floor: under `distance` the look is
-    `min(max(window, target), target)` — a disc of radius `target` cannot touch a contact further away in y than
-    `target` — so the knob widens the look, never blinds it (unfloored at 0.0 the Dino census under-separates 1.914 em)
-  - **Shop defaults move with the code**: `kerning_metric: "distance"`, `kerning_window_fraction` 0.0 → 0.9, and
-    `kerning_min_gap_fraction` 0.015 → 0.0 (the disc carries the tool allowance exactly, so the historical pad is
-    double-charging)
-  - **Font catalogs re-extract at 128 envelope bands** (`ENVELOPE_SAMPLES` 64 → 128, all 17 fonts): the new metric's
-    residual is envelope quantization (sub-sampling the disc sweep changes nothing; at 64 bands the Stylus `V` tail
-    engraves through a comma — 13 hard overlaps, every one a sampled-envelope lie), and 128 halves the chord between
-    bands. Glyph strings, bounding boxes and metadata byte-identical on all 1869 glyphs, envelopes byte-identical to
-    the probe catalog, +7.9% catalog size; the rectilinear §6 non-monotone census (0/0/0 at 64, 2/3/0 at 128) was a
-    property of the old kernel, which hid quantization in over-charge
-  - Pins: new `tests/test_kerning_distance_metric.py` (metric default, equal-height identity, oblique straight-line
-    target, degenerate hyphen sampling, window floor + monotonicity, disc ≤ flat, floors unchanged, determinism,
-    end-to-end `L-` tighter than `OX`, plumbing through `_walk_line` / `render_text_line_plt_font` /
-    `ResolvedTextLine`) and `tests/test_catalog_envelope_density.py` (every stored envelope carries
-    `ENVELOPE_SAMPLES` bands; a stale catalog with a raised extractor skips loudly — re-extraction is the coordinated
-    human step); window-floor tests re-pinned on the `flat` model, `GOLDEN_TRAVEL` re-recorded. Full measurements:
-    `docs/probes/kerning-2d-distance.md` + `scripts/probes/kerning_2d_distance.py`
 
 * **generate / schema:** a label `order` no longer rejects a job that bin packs — it is **ignored with a warning**.
   `order` is a placement rank only the `*-simple` grid-fill layouts honour, and a `layout` of `columns` (the

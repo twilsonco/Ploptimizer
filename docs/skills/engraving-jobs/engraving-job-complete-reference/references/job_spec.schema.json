@@ -222,23 +222,6 @@
           "description": "Kerning window for PLT-extracted fonts as a fraction of the rendered text height in `[0.0, 1.0]`: each envelope sample compares against the opposite silhouette within +/- (half of this fraction) of the text height and the effective penetration is the worst windowed penetration, so a wider window only ever widens the advance. Profile envelopes are dilated to the engraved tool disc before they are compared, and the kernel floors this window at the engraved tool diameter, so a narrower value cannot make a pair unsafe. Cascades line -> label -> job (fallback 0.0 = the tool-only window); explicit 0.0 is honored.",
           "title": "Kerning Window Fraction"
         },
-        "kerning_metric": {
-          "anyOf": [
-            {
-              "enum": [
-                "flat",
-                "distance"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "How the PLT profile-envelope kerning measures a glyph pair. `distance` (the default when unset) charges the straight-line distance between the closest points of the two facing profile envelopes: a disc of radius `character_spacing + kerning_min_gap_fraction x text height + both engraved radii` is swept along the left silhouette, so an oblique pair (`L-`, `Y4`, `AV`) pays the hypotenuse and lands at exactly that target air, while an equal-height contact reduces to the rectilinear charge bit for bit. `flat` is the historical rectilinear scan - it charges every envelope band inside `kerning_window_fraction` as if it sat at the same height, which is why a window wide enough to catch `L-` also inflates `OX` and `Y4`; kept as the config-only rollback. Under `distance` the window is floored at the target distance, so it can only widen the look, never blind the kernel. Cascades line -> label -> job (fallback `distance`); an explicit `flat` is honored.",
-          "title": "Kerning Metric"
-        },
         "kerning_penetration_scale": {
           "anyOf": [
             {
@@ -1221,23 +1204,6 @@
           "description": "Kerning window for PLT-extracted fonts as a fraction of the rendered text height in `[0.0, 1.0]`: each envelope sample compares against the opposite silhouette within +/- (half of this fraction) of the text height and the effective penetration is the worst windowed penetration, so a wider window only ever widens the advance. Profile envelopes are dilated to the engraved tool disc before they are compared, and the kernel floors this window at the engraved tool diameter, so a narrower value cannot make a pair unsafe. Cascades line -> label -> job (fallback 0.0 = the tool-only window); explicit 0.0 is honored.",
           "title": "Kerning Window Fraction"
         },
-        "kerning_metric": {
-          "anyOf": [
-            {
-              "enum": [
-                "flat",
-                "distance"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "How the PLT profile-envelope kerning measures a glyph pair. `distance` (the default when unset) charges the straight-line distance between the closest points of the two facing profile envelopes: a disc of radius `character_spacing + kerning_min_gap_fraction x text height + both engraved radii` is swept along the left silhouette, so an oblique pair (`L-`, `Y4`, `AV`) pays the hypotenuse and lands at exactly that target air, while an equal-height contact reduces to the rectilinear charge bit for bit. `flat` is the historical rectilinear scan - it charges every envelope band inside `kerning_window_fraction` as if it sat at the same height, which is why a window wide enough to catch `L-` also inflates `OX` and `Y4`; kept as the config-only rollback. Under `distance` the window is floored at the target distance, so it can only widen the look, never blind the kernel. Cascades line -> label -> job (fallback `distance`); an explicit `flat` is honored.",
-          "title": "Kerning Metric"
-        },
         "kerning_penetration_scale": {
           "anyOf": [
             {
@@ -2106,23 +2072,6 @@
           "description": "Kerning window for PLT-extracted fonts as a fraction of the rendered text height in `[0.0, 1.0]`: each envelope sample compares against the opposite silhouette within +/- (half of this fraction) of the text height and the effective penetration is the worst windowed penetration, so a wider window only ever widens the advance. Profile envelopes are dilated to the engraved tool disc before they are compared, and the kernel floors this window at the engraved tool diameter, so a narrower value cannot make a pair unsafe. Cascades line -> label -> job (fallback 0.0 = the tool-only window); explicit 0.0 is honored.",
           "title": "Kerning Window Fraction"
         },
-        "kerning_metric": {
-          "anyOf": [
-            {
-              "enum": [
-                "flat",
-                "distance"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "How the PLT profile-envelope kerning measures a glyph pair. `distance` (the default when unset) charges the straight-line distance between the closest points of the two facing profile envelopes: a disc of radius `character_spacing + kerning_min_gap_fraction x text height + both engraved radii` is swept along the left silhouette, so an oblique pair (`L-`, `Y4`, `AV`) pays the hypotenuse and lands at exactly that target air, while an equal-height contact reduces to the rectilinear charge bit for bit. `flat` is the historical rectilinear scan - it charges every envelope band inside `kerning_window_fraction` as if it sat at the same height, which is why a window wide enough to catch `L-` also inflates `OX` and `Y4`; kept as the config-only rollback. Under `distance` the window is floored at the target distance, so it can only widen the look, never blind the kernel. Cascades line -> label -> job (fallback `distance`); an explicit `flat` is honored.",
-          "title": "Kerning Metric"
-        },
         "kerning_penetration_scale": {
           "anyOf": [
             {
@@ -2957,23 +2906,6 @@
           "default": null,
           "description": "Kerning window for PLT-extracted fonts as a fraction of the rendered text height in `[0.0, 1.0]`: each envelope sample compares against the opposite silhouette within +/- (half of this fraction) of the text height and the effective penetration is the worst windowed penetration, so a wider window only ever widens the advance. Profile envelopes are dilated to the engraved tool disc before they are compared, and the kernel floors this window at the engraved tool diameter, so a narrower value cannot make a pair unsafe. Cascades line -> label -> job (fallback 0.0 = the tool-only window); explicit 0.0 is honored.",
           "title": "Kerning Window Fraction"
-        },
-        "kerning_metric": {
-          "anyOf": [
-            {
-              "enum": [
-                "flat",
-                "distance"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "How the PLT profile-envelope kerning measures a glyph pair. `distance` (the default when unset) charges the straight-line distance between the closest points of the two facing profile envelopes: a disc of radius `character_spacing + kerning_min_gap_fraction x text height + both engraved radii` is swept along the left silhouette, so an oblique pair (`L-`, `Y4`, `AV`) pays the hypotenuse and lands at exactly that target air, while an equal-height contact reduces to the rectilinear charge bit for bit. `flat` is the historical rectilinear scan - it charges every envelope band inside `kerning_window_fraction` as if it sat at the same height, which is why a window wide enough to catch `L-` also inflates `OX` and `Y4`; kept as the config-only rollback. Under `distance` the window is floored at the target distance, so it can only widen the look, never blind the kernel. Cascades line -> label -> job (fallback `distance`); an explicit `flat` is honored.",
-          "title": "Kerning Metric"
         },
         "kerning_penetration_scale": {
           "anyOf": [
@@ -4519,23 +4451,6 @@
           "description": "Kerning window fraction as a fraction of the rendered text height (schema parity; not applied at plate level).",
           "title": "Kerning Window Fraction"
         },
-        "kerning_metric": {
-          "anyOf": [
-            {
-              "enum": [
-                "flat",
-                "distance"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Kerning distance metric (`flat` = rectilinear scan, `distance` = straight-line) (schema parity; not applied at plate level).",
-          "title": "Kerning Metric"
-        },
         "kerning_penetration_scale": {
           "anyOf": [
             {
@@ -5945,23 +5860,6 @@
           "description": "Kerning window for PLT-extracted fonts as a fraction of the rendered text height in `[0.0, 1.0]`: each envelope sample compares against the opposite silhouette within +/- (half of this fraction) of the text height and the effective penetration is the worst windowed penetration, so a wider window only ever widens the advance. Profile envelopes are dilated to the engraved tool disc before they are compared, and the kernel floors this window at the engraved tool diameter, so a narrower value cannot make a pair unsafe. Cascades line -> label -> job (fallback 0.0 = the tool-only window); explicit 0.0 is honored.",
           "title": "Kerning Window Fraction"
         },
-        "kerning_metric": {
-          "anyOf": [
-            {
-              "enum": [
-                "flat",
-                "distance"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "How the PLT profile-envelope kerning measures a glyph pair. `distance` (the default when unset) charges the straight-line distance between the closest points of the two facing profile envelopes: a disc of radius `character_spacing + kerning_min_gap_fraction x text height + both engraved radii` is swept along the left silhouette, so an oblique pair (`L-`, `Y4`, `AV`) pays the hypotenuse and lands at exactly that target air, while an equal-height contact reduces to the rectilinear charge bit for bit. `flat` is the historical rectilinear scan - it charges every envelope band inside `kerning_window_fraction` as if it sat at the same height, which is why a window wide enough to catch `L-` also inflates `OX` and `Y4`; kept as the config-only rollback. Under `distance` the window is floored at the target distance, so it can only widen the look, never blind the kernel. Cascades line -> label -> job (fallback `distance`); an explicit `flat` is honored.",
-          "title": "Kerning Metric"
-        },
         "kerning_penetration_scale": {
           "anyOf": [
             {
@@ -6818,23 +6716,6 @@
       "default": null,
       "description": "Kerning window for PLT-extracted fonts as a fraction of the rendered text height in `[0.0, 1.0]`: each envelope sample compares against the opposite silhouette within +/- (half of this fraction) of the text height and the effective penetration is the worst windowed penetration, so a wider window only ever widens the advance. Profile envelopes are dilated to the engraved tool disc before they are compared, and the kernel floors this window at the engraved tool diameter, so a narrower value cannot make a pair unsafe. Cascades line -> label -> job (fallback 0.0 = the tool-only window); explicit 0.0 is honored.",
       "title": "Kerning Window Fraction"
-    },
-    "kerning_metric": {
-      "anyOf": [
-        {
-          "enum": [
-            "flat",
-            "distance"
-          ],
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "How the PLT profile-envelope kerning measures a glyph pair. `distance` (the default when unset) charges the straight-line distance between the closest points of the two facing profile envelopes: a disc of radius `character_spacing + kerning_min_gap_fraction x text height + both engraved radii` is swept along the left silhouette, so an oblique pair (`L-`, `Y4`, `AV`) pays the hypotenuse and lands at exactly that target air, while an equal-height contact reduces to the rectilinear charge bit for bit. `flat` is the historical rectilinear scan - it charges every envelope band inside `kerning_window_fraction` as if it sat at the same height, which is why a window wide enough to catch `L-` also inflates `OX` and `Y4`; kept as the config-only rollback. Under `distance` the window is floored at the target distance, so it can only widen the look, never blind the kernel. Cascades line -> label -> job (fallback `distance`); an explicit `flat` is honored.",
-      "title": "Kerning Metric"
     },
     "kerning_penetration_scale": {
       "anyOf": [

@@ -128,11 +128,10 @@ The module is matplotlib-free (core parser + text_geometry only).
 from __future__ import annotations
 
 import logging
-import math
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from plt_optimizer.core.parser import PLTParser
 from plt_optimizer.generate.font_registry import (
@@ -213,33 +212,6 @@ FALLBACK_ADVANCE_FRACTION: float = 1.0
 # the gap beyond the tool, and ``KERN_PAIR_FLOOR_CAP_FRACTION = 0.0`` disables
 # it. Module-level: no cascading spec field exists for it.
 KERN_PAIR_FLOOR_CAP_FRACTION: float = 0.05
-
-# How :func:`kerning_offset` measures a pair.
-#
-# ``"flat"`` is the historical windowed scan: at each sample height of the left
-# silhouette it charges the *deepest* right silhouette found within
-# ``kerning_window_fraction`` of that height, as if both bands sat at the same
-# height. The vertical dimension is flattened, so widening the window buys
-# overlap coverage by inflating every pair -- at the shop's
-# ``kerning_window_fraction = 0.9`` the ``L-`` pair engraves +0.062 in of air
-# over its target and ``OX``/``Y4`` are inflated too (the measured census in
-# ``docs/probes/kerning-2d-distance.md``).
-#
-# ``"distance"`` charges the straight-line distance instead: a disc of radius
-# ``target_gap + r_left + r_right`` is swept along the facing centreline
-# silhouettes and the pair pays how far the disc reaches past the opposing one.
-# ``character_spacing`` plus ``kerning_min_gap_fraction`` then means the target
-# *straight-line* air between the engraved inks, which is what the
-# ``docs/TODO.md:145-148`` item asks for. Same-height contacts reduce to the
-# ``"flat"`` arithmetic exactly (``dy = 0``), so the dominant case is unchanged.
-#
-# ``"flat"`` is the module default and the config-only rollback for the
-# Windows 7 plotter PC; the cascading ``kerning_metric`` field
-# (``schema.py`` / ``job_config.py``) is what selects ``"distance"`` in
-# production.
-KerningMetric = Literal["flat", "distance"]
-KERNING_METRIC_FLAT: KerningMetric = "flat"
-KERNING_METRIC_DISTANCE: KerningMetric = "distance"
 
 # Glyphs are stored in the library design frame: 1000 units per *design* inch.
 #
@@ -531,178 +503,6 @@ def _kerning_sample_heights(
     return sorted(heights)
 
 
-def _kerning_curve_samples(
-    envelope: Sequence[Tuple[float, float]],
-    y_low: float,
-    y_high: float,
-) -> Tuple[List[float], List[float]]:
-    """Sample one facing silhouette strictly inside its own height extent.
-
-    :func:`_kerning_sample_heights` adds the sampling range's two endpoints and
-    :func:`interpolate_envelope` clamps to the first/last stored sample, so a
-    height outside a glyph's extent returns that glyph's extreme x at a height
-    where it has no ink. The flattened scan reads that as extra material, which
-    is conservative; the disc sweep of :func:`_kerning_distance_penetration`
-    would turn it into phantom ink -- a hyphen, period and comma envelope is a
-    single height, so sampling ``T`` against a clamped hyphen up at the capline
-    charges the T bar's full reach (measured: ``T-`` over-separated by +0.109 in
-    at h = 0.5 in before this rule, +0.000 in after).
-
-    The extent is widened by half a band at each end with x held at the
-    outermost stored sample, because a stored point stands for the ink within
-    ``step / 2`` of its centre (:func:`envelope_band_step`) -- the same term
-    :func:`dilate_envelope`'s vertical growth charges in the flattened model.
-
-    Args:
-        envelope: One facing envelope, samples ``((x, y), ...)``.
-        y_low: Lower bound of the sampling range.
-        y_high: Upper bound of the sampling range.
-
-    Returns:
-        ``(ys, xs)``: heights inside the clipped range with their interpolated
-        x, both ascending in y; both empty when the range misses the envelope.
-    """
-    if not envelope:
-        return [], []
-    points = sorted(envelope, key=lambda point: point[1])
-    pad = envelope_band_step(points) / 2.0
-    low = max(y_low, points[0][1] - pad)
-    high = min(y_high, points[-1][1] + pad)
-    if high < low:
-        return [], []
-    ys: List[float] = []
-    xs: List[float] = []
-    for y in _kerning_sample_heights(points, points, low, high):
-        x = interpolate_envelope(points, y)
-        if x is None:  # pragma: no cover - guards an empty envelope
-            continue
-        ys.append(y)
-        xs.append(x)
-    return ys, xs
-
-
-def _kerning_distance_penetration(
-    left: _GlyphGeometry,
-    right: _GlyphGeometry,
-    target_gap_design: float,
-    tool: float,
-    window: float,
-) -> Optional[float]:
-    """Straight-line (disc-sweep) penetration of a pair, in design units.
-
-    Each glyph's ink is its centreline envelope swept by a disc of its own
-    radius, so the pair needs ``target_gap_design`` of air between the inks,
-    i.e. ``target = target_gap_design + tool`` between the two facing centreline
-    silhouettes. Sliding a disc of that radius along the left silhouette, the
-    height at which it touches the right silhouette at ``y`` is
-    ``left_x(t) + sqrt(target**2 - (t - y)**2)``; the pair's penetration is the
-    most that expression overshoots the right silhouette, measured past the
-    target gap:
-
-    ``penetration = max_y (max_{|t - y| <= reach} (left_x(t)
-        + sqrt(target**2 - (t - y)**2)) - right_x(y)) - target_gap_design``
-
-    At ``t == y`` this is ``(left_x - right_x) + tool``, exactly the quantity
-    the flattened scan computes at equal heights, so same-height pairs advance
-    identically under both metrics and the tool is charged once, inside the
-    kernel (no envelope dilation on this path -- the disc radius *is* the tool
-    allowance, and the rectilinear dilation additionally over-charges an oblique
-    contact by up to ``(1 - 1/sqrt(2)) * (r_left + r_right)``, see
-    :func:`dilate_envelope` and ``docs/probes/kerning-tool-width.md``).
-
-    Both curves are sampled on their own envelopes -- never dilated -- through
-    :func:`_kerning_curve_samples`, over the *overlap of the two envelopes' y
-    supports* (the heights at which both glyphs have ink), widened by half a
-    band step. No sample is taken where a glyph has no ink, which kills the
-    phantom silhouette a bbox-domain scan gives a narrow glyph (a hyphen's
-    full-height wall, measured at +0.109 em on ``T-``). It also makes the grid
-    independent of the tool: sampling each curve over its own reach-extended
-    domain re-aligns the sample heights as ``character_spacing``/tool grow, and
-    the max over a re-aligned grid can dip -- which broke the shop-facing
-    monotonicity property that a wider engraved diameter never narrows a
-    rendered string (``L-4``, Dino). The support overlap is the complete set of
-    contact heights: outside it one of the glyphs has no ink, so a disc there
-    contacts nothing.
-
-    Args:
-        left: The earlier (left) glyph geometry.
-        right: The following (right) glyph geometry.
-        target_gap_design: Target straight-line air between the engraved inks,
-            in design units (``character_spacing + kerning_min_gap_fraction *
-            height`` converted through the glyph's scale).
-        tool: ``r_left + r_right`` in design units.
-        window: The requested comparison window in design units
-            (``kerning_window_fraction * height / scale``).
-
-    Returns:
-        The penetration in design units -- positive when the pair must open up,
-        negative when its closest points are farther apart than the target (a
-        recession, scaled by the caller's ``recession_scale``); ``None`` when the
-        pair has no overlapping height, lacks envelopes, or the sampling finds no
-        facing pair, in which case the caller uses the bounding-box fallback.
-    """
-    left_env = left.right_envelope
-    right_env = right.left_envelope
-    if not (left_env and right_env):
-        return None
-    # The contact heights are exactly the overlap of the two envelopes' y
-    # supports -- the heights where both glyphs have ink. This gate is the
-    # envelope support, not the bounding boxes: two glyphs whose boxes overlap
-    # while their inks occupy disjoint heights (a hyphen beside a full-height
-    # stem whose ink sits elsewhere) have no facing points at all, and the
-    # caller's bbox fallback is the honest answer for them.
-    y_low = max(min(y for _, y in left_env), min(y for _, y in right_env))
-    y_high = min(max(y for _, y in left_env), max(y for _, y in right_env))
-    if y_high < y_low:
-        return None
-    gap = target_gap_design if target_gap_design > 0.0 else 0.0
-    target = gap + tool
-    # The knob floors the look at the target distance and saturates there: a
-    # disc of radius ``target`` cannot touch a contact further away in y than
-    # ``target``, so the ``min`` is geometric, and below it the window can only
-    # blind the kernel (unfloored at ``kerning_window_fraction = 0.0`` the 42
-    # pair Dino census under-separates by 1.914 em).
-    reach = min(max(window, target), target)
-    r_ys, r_xs = _kerning_curve_samples(right_env, y_low, y_high)
-    l_ys, l_xs = _kerning_curve_samples(left_env, y_low, y_high)
-    if not r_ys or not l_ys:
-        return None
-    sweep = float("-inf")
-    lo = 0
-    hi = 0
-    n_left = len(l_ys)
-    for y_k, r_x in zip(r_ys, r_xs):
-        # Ascending heights on both curves, so the window is a sliding range.
-        while lo < n_left and l_ys[lo] < y_k - reach:
-            lo += 1
-        if lo >= n_left:
-            break
-        hi = max(hi, lo)
-        while hi + 1 < n_left and l_ys[hi + 1] <= y_k + reach:
-            hi += 1
-        if l_ys[lo] > y_k + reach:
-            # No left sample lies inside ``[y_k - reach, y_k + reach]``: the disc
-            # cannot touch the right silhouette at this height at all, so this
-            # height contributes no contact. Charging it the bare
-            # ``left_x - right_x`` (what a degenerate single-sample window does,
-            # its ``sqrt`` term clamped to ``0``) would re-flatten the vertical
-            # dimension for exactly the pairs the 2D metric exists to release --
-            # a pair 850 apart in x and 797 in y is 1165 apart in a straight
-            # line and needs nothing.
-            continue
-        best = float("-inf")
-        for j in range(lo, hi + 1):
-            dy = l_ys[j] - y_k
-            value = l_xs[j] + math.sqrt(max(0.0, target * target - dy * dy))
-            if value > best:
-                best = value
-        if best > float("-inf"):
-            sweep = max(sweep, best - r_x)
-    if sweep == float("-inf"):
-        return None
-    return sweep - gap
-
-
 def _tool_radius_design(cutter_inches: float, scale: float) -> float:
     """Convert a cutter engraved width in inches to a design-unit tool radius.
 
@@ -737,8 +537,6 @@ def kerning_offset(
     tool_radius: float = 0.0,
     right_tool_radius: Optional[float] = None,
     pair_floor_design: float = 0.0,
-    metric: KerningMetric = KERNING_METRIC_FLAT,
-    target_gap_design: float = 0.0,
 ) -> float:
     """Design-unit origin-to-origin offset between two adjacent glyphs.
 
@@ -768,21 +566,6 @@ def kerning_offset(
     from each other) by ``recession_scale``, so tightening the tight
     pairs never pulls the gapped pairs closer. The clearance is NOT
     included -- the caller adds it in the output frame.
-
-    ``metric="distance"`` replaces that flattening with the straight-line
-    distance: the pair is measured by sliding a disc of radius
-    ``target_gap_design + r_left + r_right`` along the facing centreline
-    silhouettes (see :func:`_kerning_distance_penetration`), so a poke that is
-    close in x but far in y costs only what it geometrically needs. The
-    consequences are all measured (``docs/probes/kerning-2d-distance.md``): an
-    equal-height contact is **identical** to the scan above (at ``dy = 0`` the
-    disc term reduces to ``left_x - right_x + tool``); the envelopes are **not**
-    dilated on that path, because the disc radius *is* the tool allowance and the
-    rectilinear dilation over-charges an oblique contact by up to
-    ``(1 - 1/sqrt(2)) * (r_left + r_right)``; the ``window_design`` look floors
-    at -- and saturates at -- the target distance; and the accuracy ceiling is
-    the catalog's own band quantisation, not the metric: the worst pair of the
-    shipped census lands 0.009 em off target at 64 bands, 0.004 em at 128.
 
     ``min_glyph_width_design`` then floors the advance so a glyph reserves
     real air, capped by the left glyph's own bounding-box width: a thin
@@ -821,18 +604,6 @@ def kerning_offset(
             (``0.0`` disables it). The silhouette term can take a pair all the
             way to the silhouette minimum; the floor keeps the engraved discs
             apart when the facing ink is thinner than a tool.
-        metric: How the pair is measured -- :data:`KERNING_METRIC_FLAT` (the
-            windowed scan above; the module default and the config-only
-            rollback) or :data:`KERNING_METRIC_DISTANCE` (the straight-line disc
-            sweep, which is what the cascading ``kerning_metric`` field selects
-            in production).
-        target_gap_design: Target straight-line air between the engraved inks,
-            in design units -- ``(character_spacing + kerning_min_gap_fraction *
-            height) / scale``. Read only by ``metric="distance"``: it is the gap
-            the disc sweep adds its radii to, which makes it the distance the
-            pair keeps between its closest points instead of a horizontal-only
-            offset. ``0.0`` with ``metric="distance"`` means "touching is the
-            target" and is used only by tests.
 
     Returns:
         Offset in design units (multiply by the render scale, then add
@@ -859,15 +630,9 @@ def kerning_offset(
     # past its real silhouette.
     advance_floor = min(left_width, min_glyph_width_design)
     pair_floor = pair_floor_design if pair_floor_design > 0.0 else 0.0
-    use_distance = metric == KERNING_METRIC_DISTANCE
-    penetration: Optional[float] = (
-        _kerning_distance_penetration(left, right, target_gap_design, tool, window)
-        if use_distance
-        else None
-    )
     y_low = max(left_box[1], right_box[1])
     y_high = min(left_box[3], right_box[3])
-    if not use_distance and y_high >= y_low and left.right_envelope and right.left_envelope:
+    if y_high >= y_low and left.right_envelope and right.left_envelope:
         # Kern on the engraved silhouette, not the pen centreline (the catalog
         # stores the pen path; the label is the disc swept along it).
         left_env = dilate_envelope(left.right_envelope, "right", left_radius)
@@ -906,21 +671,18 @@ def kerning_offset(
             # window contains itself, so the max of the per-sample maxes
             # is simply the global maximum of the stage-1 profile.
             penetration = max(penetrations)
-    if penetration is not None:
-        # The tool allowance is structural: the first ``tool`` units of
-        # penetration are the discs that have to be cleared, and are never
-        # scaled. Scaling the whole penetration is what made a look dial
-        # cancel the tool width out of a pair (``penetration_scale`` 0.9
-        # engraved hairline pairs that touch); this way it only tunes the
-        # body of a glyph's silhouette. Both metrics hand this rule the same
-        # quantity -- the penetration measured *past* the target gap, which at
-        # equal heights is ``left_x - right_x + tool``.
-        scaled = (
-            max(penetration - tool, 0.0) * penetration_scale + min(penetration, tool)
-            if penetration >= 0.0
-            else penetration * recession_scale
-        )
-        return max(scaled, advance_floor, pair_floor)
+            # The tool allowance is structural: the first ``tool`` units of
+            # penetration are the discs that have to be cleared, and are never
+            # scaled. Scaling the whole penetration is what made a look dial
+            # cancel the tool width out of a pair (``penetration_scale`` 0.9
+            # engraved hairline pairs that touch); this way it only tunes the
+            # body of a glyph's silhouette.
+            scaled = (
+                max(penetration - tool, 0.0) * penetration_scale + min(penetration, tool)
+                if penetration >= 0.0
+                else penetration * recession_scale
+            )
+            return max(scaled, advance_floor, pair_floor)
     # No overlapping height (or missing envelopes): fall back to the left
     # glyph's bounding-box width, floored by the minimum width and scaled
     # by the fallback fraction. BOTH discs are added on top -- the silhouette
@@ -1238,7 +1000,6 @@ def _walk_line(
     kern_shifts: Optional[Sequence[float]] = None,
     enforce_cap_line: bool = False,
     preserve_arcs: bool = True,
-    kerning_metric: KerningMetric = KERNING_METRIC_DISTANCE,
 ) -> Tuple[
     TextBlock,
     List[Tuple[str, List[int]]],
@@ -1273,20 +1034,6 @@ def _walk_line(
             rendered text height in ``[0, 1]`` (``None`` falls back to
             :data:`KERNING_WINDOW_FRACTION`; ``0.0`` = historical
             same-height maximum-penetration kerning).
-        kerning_metric: How a pair is measured -- ``KERNING_METRIC_DISTANCE``
-            (the default) charges the straight-line distance between the closest
-            points of the facing silhouettes: a disc of radius
-            ``target_gap + rL + rR`` swept along the left one, so an oblique
-            pair pays the hypotenuse and lands at exactly the target air, while
-            an equal-height contact reduces to the rectilinear charge bit for
-            bit. ``KERNING_METRIC_FLAT`` keeps the historical dilate-and-compare
-            scan as the config-only rollback. The cascading ``kerning_metric``
-            field lands here; the module docstring carries the geometry and the
-            measured census.
-        kerning_metric: How a pair is measured -- ``KERNING_METRIC_DISTANCE``
-            (the default) charges the straight-line distance between the
-            closest points of the facing silhouettes; ``KERNING_METRIC_FLAT``
-            keeps the historical rectilinear scan (see :func:`_walk_line`).
         kerning_penetration_scale: Multiplier on the detected windowed
             penetration (``None`` falls back to
             :data:`KERNING_PENETRATION_SCALE`; ``1.0`` = geometric).
@@ -1665,16 +1412,6 @@ def _walk_line(
                 else 0.0
             )
             if previous is not None:
-                # The 2D metric needs the pair's target air in this glyph's
-                # design frame; the flat metric must keep the shipped call shape
-                # exactly, so the kwargs stay empty on that path (the same
-                # empty-kwargs discipline as ``preserve_arcs``).
-                metric_kwargs: Dict[str, Any] = {}
-                if kerning_metric == KERNING_METRIC_DISTANCE and char_scale > 0.0:
-                    metric_kwargs = {
-                        "metric": KERNING_METRIC_DISTANCE,
-                        "target_gap_design": (character_spacing + min_gap_inches) / char_scale,
-                    }
                 offset = kerning_offset(
                     previous,
                     geometry,
@@ -1686,7 +1423,6 @@ def _walk_line(
                     tool_radius=tool_radius_design,
                     right_tool_radius=right_tool_radius_design,
                     pair_floor_design=pair_floor_design,
-                    **metric_kwargs,
                 )
                 cursor = previous_origin + offset * char_scale + character_spacing + min_gap_inches
                 # NOTE: no ``+ pair_clearance`` term here. The engraved tool
@@ -1747,7 +1483,6 @@ def render_text_line_plt_font_with_words(
     kern_shifts: Optional[Sequence[float]] = None,
     enforce_cap_line: bool = False,
     preserve_arcs: bool = True,
-    kerning_metric: KerningMetric = KERNING_METRIC_DISTANCE,
 ) -> Tuple[TextBlock, List[Tuple[str, List[int]]]]:
     """Render a text line in a PLT-extracted font, partitioned by word.
 
@@ -1777,10 +1512,6 @@ def render_text_line_plt_font_with_words(
             rendered text height in ``[0, 1]`` (``None`` falls back to
             :data:`KERNING_WINDOW_FRACTION`; ``0.0`` = historical
             same-height maximum-penetration kerning).
-        kerning_metric: How a pair is measured -- ``KERNING_METRIC_DISTANCE``
-            (the default) charges the straight-line distance between the
-            closest points of the facing silhouettes; ``KERNING_METRIC_FLAT``
-            keeps the historical rectilinear scan (see :func:`_walk_line`).
         kerning_penetration_scale: Multiplier on the detected windowed
             penetration (``None`` falls back to
             :data:`KERNING_PENETRATION_SCALE`; ``1.0`` = geometric).
@@ -1853,7 +1584,6 @@ def render_text_line_plt_font_with_words(
         kern_shifts=kern_shifts,
         enforce_cap_line=enforce_cap_line,
         preserve_arcs=preserve_arcs,
-        kerning_metric=kerning_metric,
     )
     return block, word_groups
 
@@ -1885,7 +1615,6 @@ def render_text_line_plt_font_with_glyphs(
     kern_shifts: Optional[Sequence[float]] = None,
     enforce_cap_line: bool = False,
     preserve_arcs: bool = True,
-    kerning_metric: KerningMetric = KERNING_METRIC_DISTANCE,
 ) -> Tuple[
     TextBlock,
     List[Tuple[str, List[int]]],
@@ -1977,7 +1706,6 @@ def render_text_line_plt_font_with_glyphs(
         kern_shifts=kern_shifts,
         enforce_cap_line=enforce_cap_line,
         preserve_arcs=preserve_arcs,
-        kerning_metric=kerning_metric,
     )
 
 
@@ -2008,7 +1736,6 @@ def render_text_line_plt_font(
     kern_shifts: Optional[Sequence[float]] = None,
     enforce_cap_line: bool = False,
     preserve_arcs: bool = True,
-    kerning_metric: KerningMetric = KERNING_METRIC_DISTANCE,
 ) -> TextBlock:
     """Render a text line in a PLT-extracted font (arcs preserved).
 
@@ -2083,7 +1810,6 @@ def render_text_line_plt_font(
         space_width_fraction=space_width_fraction,
         min_glyph_width_fraction=min_glyph_width_fraction,
         kerning_window_fraction=kerning_window_fraction,
-        kerning_metric=kerning_metric,
         kerning_penetration_scale=kerning_penetration_scale,
         kerning_recession_scale=kerning_recession_scale,
         kerning_min_gap_fraction=kerning_min_gap_fraction,

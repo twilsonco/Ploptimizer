@@ -433,23 +433,6 @@
       "description": "Default kerning window for PLT-extracted fonts (job layer) as a fraction of the rendered text height in [0.0, 1.0]; widens the envelope comparison, so a wider window only ever widens the advance. Profile envelopes are dilated to the engraved tool disc before they are compared and the kernel floors this window at the engraved tool diameter, so a narrower value cannot make a pair unsafe. Unset falls back to 0.0 (the tool-only window).",
       "title": "Kerning Window Fraction"
     },
-    "kerning_metric": {
-      "anyOf": [
-        {
-          "enum": [
-            "flat",
-            "distance"
-          ],
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "Default kerning distance metric for PLT-extracted fonts (job layer): `distance` charges the straight-line distance between the closest points of the two facing profile envelopes - a disc of radius `character_spacing + kerning_min_gap_fraction x text height + both engraved radii` swept along the left silhouette - so an oblique pair (`L-`, `Y4`, `AV`) pays the hypotenuse and lands at exactly that target air, while equal-height contacts are unchanged; `flat` is the historical rectilinear scan, which charges every envelope band inside `kerning_window_fraction` as if it sat at the same height (a window wide enough to catch `L-` therefore also inflates `OX` and `Y4`), kept as the config-only rollback. Under `distance` the window is floored at the target distance, so it can only widen the look, never blind the kernel. Unset falls back to `distance`.",
-      "title": "Kerning Metric"
-    },
     "kerning_penetration_scale": {
       "anyOf": [
         {

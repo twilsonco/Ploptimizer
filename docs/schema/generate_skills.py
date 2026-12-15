@@ -602,7 +602,6 @@ THEMES: Tuple[Theme, ...] = (
             "space_width_fraction",
             "min_glyph_width_fraction",
             "kerning_window_fraction",
-            "kerning_metric",
             "kerning_penetration_scale",
             "kerning_recession_scale",
             "kerning_min_gap_fraction",

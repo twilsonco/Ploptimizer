@@ -124,9 +124,6 @@ class KerningOverrides:
         min_glyph_width_fraction: Override for
             ``min_glyph_width_fraction`` (cap-height fraction).
         window_fraction: Override for ``kerning_window_fraction``.
-        metric: Override for ``kerning_metric`` (``"flat"`` or
-            ``"distance"``) - the report must measure the metric production
-            runs, not a hardcoded one.
         model: ``"kernel"`` (default) measures the shipped
             :func:`plt_optimizer.generate.plt_font_renderer.kerning_offset`,
             engraved-tool dilation and all. ``"legacy"`` keeps this script's own
@@ -141,7 +138,6 @@ class KerningOverrides:
     recession_scale: Optional[float] = None
     min_glyph_width_fraction: Optional[float] = None
     window_fraction: Optional[float] = None
-    metric: Optional[str] = None
     model: Optional[str] = None
     kerning_min_gap_fraction: Optional[float] = None
     fallback_fraction: Optional[float] = None
@@ -169,11 +165,6 @@ class LineFrame:
         min_width_design: ``min_glyph_width_fraction`` resolved to inches
             and converted to design units.
         window_design: Kerning half-window in design units.
-        metric: The resolved ``kerning_metric`` the shipped kernel runs
-            (``"flat"`` rectilinear scan, ``"distance"`` straight-line disc).
-        target_gap_design: The pair's target air in design units,
-            ``clearance / scale`` - the straight-line target the ``distance``
-            metric aims at (ignored by the flat metric).
         penetration_scale: Resolved penetration multiplier.
         recession_scale: Resolved recession (negative penetration) multiplier.
         fallback_fraction: Resolved bbox-fallback multiplier.
@@ -194,8 +185,6 @@ class LineFrame:
     recession_scale: float
     fallback_fraction: float
     font: str
-    metric: str = "distance"
-    target_gap_design: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -420,10 +409,6 @@ def build_frame(
             (tool_radius_inches + tool_radius_inches) / scale if scale > 0 else 0.0,
         ),
         penetration_scale=_pick(overrides.penetration_scale, line.kerning_penetration_scale),
-        metric=_pick(overrides.metric, line.kerning_metric),
-        target_gap_design=(line.character_spacing + kerning_min_gap_inches) / scale
-        if scale > 0
-        else 0.0,
         recession_scale=_pick(
             overrides.recession_scale,
             getattr(line, "kerning_recession_scale", _RECESSION_DEFAULT),
@@ -469,8 +454,6 @@ def kernel_advance_inches(
             tool_radius=frame.tool_radius / scale,
             right_tool_radius=frame.tool_radius / scale,
             pair_floor_design=frame.pair_floor / scale,
-            metric=frame.metric,
-            target_gap_design=frame.target_gap_design,
         )
         * scale
         + frame.clearance
@@ -878,12 +861,6 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         help="Override kerning_window_fraction",
     )
     parser.add_argument(
-        "--metric",
-        choices=("flat", "distance"),
-        default=None,
-        help="Override kerning_metric (default: whatever the spec/config cascade resolves)",
-    )
-    parser.add_argument(
         "--min-gap-override",
         type=float,
         default=None,
@@ -955,7 +932,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         recession_scale=args.recession_override,
         min_glyph_width_fraction=args.min_glyph_width_override,
         window_fraction=args.window_override,
-        metric=args.metric,
         kerning_min_gap_fraction=args.min_gap_override,
         model=args.model,
     )

@@ -71,7 +71,6 @@ from plt_optimizer.generate.schema import (
     ContentEntry,
     CounterStyle,
     JobSpec,
-    KerningMetric,
     LabelShape,
     LabelSpec,
     ListAttributes,
@@ -376,16 +375,6 @@ DEFAULT_MIN_GLYPH_WIDTH_FRACTION: float = 0.0
 # penetration, so staggered pokes widen the advance;
 # 0.0 reproduces the historical same-height maximum-penetration kerning.
 DEFAULT_KERNING_WINDOW_FRACTION: float = 0.05
-# How a kerned pair is measured (PLT-extracted fonts). "distance" charges the
-# straight-line distance between the closest points of the facing profile
-# envelopes - a disc of radius (target air + both engraved radii) swept along
-# the left silhouette - so an oblique pair pays the hypotenuse and lands at the
-# target air; "flat" keeps the historical rectilinear scan (every band inside
-# `kerning_window_fraction` charged as if it sat at the same height) as the
-# config-only rollback. See plt_font_renderer's module docstring for the
-# geometry and the measured 17-font census, and schema.KerningMetric for the
-# field's own contract.
-DEFAULT_KERNING_METRIC: KerningMetric = "distance"
 # Multiplier on the detected windowed penetration (PLT-extracted fonts).
 # 1.0 keeps the geometric penetration; >1.0 over-kerns tight pairs.
 DEFAULT_KERNING_PENETRATION_SCALE: float = 1.0
@@ -1330,18 +1319,6 @@ class ResolvedTextLine:
             job, default `DEFAULT_KERNING_WINDOW_FRACTION` (0.05).
             Explicit `0.0` is honored (= historical same-height
             kerning); only `None` means unset.
-        kerning_metric: How a kerned pair is measured (PLT-extracted
-            fonts): `distance` charges the straight-line distance between
-            the closest points of the facing profile envelopes (a disc of
-            radius `target air + both engraved radii` swept along the left
-            silhouette, so an oblique pair pays the hypotenuse and lands at
-            the target air), `flat` keeps the historical rectilinear
-            dilate-and-compare scan as the config-only rollback. Under
-            `distance` the window is floored at the target distance, so it
-            can only widen the look beyond it, never blind the kernel.
-            Cascaded line -> label -> job, default
-            `DEFAULT_KERNING_METRIC` ('distance'). Explicit `flat` is
-            honored; only `None` means unset.
         kerning_penetration_scale: Multiplier on the detected windowed
             penetration (PLT-extracted fonts): 1.0 keeps the geometric
             penetration, >1.0 over-kerns tight pairs. Cascaded line ->
@@ -1678,7 +1655,6 @@ class ResolvedTextLine:
     space_width_fraction: float = DEFAULT_SPACE_WIDTH_FRACTION
     min_glyph_width_fraction: float = DEFAULT_MIN_GLYPH_WIDTH_FRACTION
     kerning_window_fraction: float = DEFAULT_KERNING_WINDOW_FRACTION
-    kerning_metric: KerningMetric = DEFAULT_KERNING_METRIC
     kerning_penetration_scale: float = DEFAULT_KERNING_PENETRATION_SCALE
     kerning_recession_scale: float = DEFAULT_KERNING_RECESSION_SCALE
     kerning_min_gap_fraction: float = DEFAULT_KERNING_MIN_GAP_FRACTION
@@ -5963,17 +5939,6 @@ def _resolve_content(
         else:
             line_kerning_window_fraction = DEFAULT_KERNING_WINDOW_FRACTION
 
-        # Resolve the PLT-font kerning metric with the same explicit-None
-        # precedence (line -> label -> job -> default).
-        if line.kerning_metric is not None:
-            line_kerning_metric: KerningMetric = line.kerning_metric
-        elif label_input.kerning_metric is not None:
-            line_kerning_metric = label_input.kerning_metric
-        elif job.kerning_metric is not None:
-            line_kerning_metric = job.kerning_metric
-        else:
-            line_kerning_metric = DEFAULT_KERNING_METRIC
-
         # Resolve the PLT-font kerning spacing knobs with the same
         # explicit-None precedence (line -> label -> job -> default).
         if line.kerning_penetration_scale is not None:
@@ -6415,7 +6380,6 @@ def _resolve_content(
                 space_width_fraction=line_space_width_fraction,
                 min_glyph_width_fraction=line_min_glyph_width_fraction,
                 kerning_window_fraction=line_kerning_window_fraction,
-                kerning_metric=line_kerning_metric,
                 kerning_penetration_scale=line_kerning_penetration_scale,
                 kerning_recession_scale=line_kerning_recession_scale,
                 kerning_min_gap_fraction=line_kerning_min_gap_fraction,

@@ -36,7 +36,6 @@ GATED_FIELD_PROBES: Dict[str, Any] = {
     "kern_neg_string": "\x02",
     "kern_width_fraction": 0.5,
     "kerning_min_gap_fraction": 0.1,
-    "kerning_metric": "flat",
     "kerning_penetration_scale": 1.0,
     "kerning_recession_scale": 1.0,
     "kerning_window_fraction": 0.5,
