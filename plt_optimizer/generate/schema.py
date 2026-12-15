@@ -790,6 +790,14 @@ def _parity(
     return f"{core} (schema parity; not applied at plate level)."
 
 
+#: How the PLT profile-envelope kerning measures a glyph pair. Canonical here;
+#: :mod:`plt_optimizer.generate.plt_font_renderer` keeps matching
+#: ``KERNING_METRIC_FLAT`` / ``KERNING_METRIC_DISTANCE`` constants (its own copy
+#: keeps the watch-path import graph free of pydantic) and
+#: ``tests/test_kerning_distance_metric.py`` pins the two together.
+KerningMetric = Literal["flat", "distance"]
+
+
 class TextAttributes(BaseModel):
     """Attributes that can cascade down to individual text lines.
 
@@ -923,6 +931,27 @@ class TextAttributes(BaseModel):
             "diameter, so a narrower value cannot make a pair unsafe. "
             "Cascades line -> label -> job (fallback 0.0 = the tool-only "
             "window); explicit 0.0 is honored."
+        ),
+    )
+    kerning_metric: Optional[KerningMetric] = Field(
+        default=None,
+        description=(
+            "How the PLT profile-envelope kerning measures a glyph pair. "
+            "`distance` (the default when unset) charges the straight-line "
+            "distance between the closest points of the two facing profile "
+            "envelopes: a disc of radius `character_spacing + "
+            "kerning_min_gap_fraction x text height + both engraved radii` is "
+            "swept along the left silhouette, so an oblique pair (`L-`, `Y4`, "
+            "`AV`) pays the hypotenuse and lands at exactly that target air, "
+            "while an equal-height contact reduces to the rectilinear charge "
+            "bit for bit. `flat` is the historical rectilinear scan - it "
+            "charges every envelope band inside `kerning_window_fraction` as "
+            "if it sat at the same height, which is why a window wide enough "
+            "to catch `L-` also inflates `OX` and `Y4`; kept as the "
+            "config-only rollback. Under `distance` the window is floored at "
+            "the target distance, so it can only widen the look, never blind "
+            "the kernel. Cascades line -> label -> job (fallback `distance`); "
+            "an explicit `flat` is honored."
         ),
     )
     kerning_penetration_scale: Optional[ExprFloat] = Field(
@@ -2171,6 +2200,7 @@ _TOOLPATH_INCOMPATIBLE_FIELDS: tuple[str, ...] = (
     "kerning_penetration_scale",
     "kerning_recession_scale",
     "kerning_window_fraction",
+    "kerning_metric",
     "min_glyph_width_fraction",
     "fallback_advance_fraction",
     "sc_scale",
@@ -2860,6 +2890,12 @@ class PlateSpec(BaseModel):
         ge=0.0,
         le=1.0,
         description=_parity("Kerning window fraction as a fraction of the rendered text height"),
+    )
+    kerning_metric: Optional[KerningMetric] = Field(
+        default=None,
+        description=_parity(
+            "Kerning distance metric (`flat` = rectilinear scan, `distance` = straight-line)"
+        ),
     )
     kerning_penetration_scale: Optional[ExprFloat] = Field(
         default=None,

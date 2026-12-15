@@ -175,7 +175,11 @@ layer where `_JOB_LAYER_FIELDS` includes it; exceptions are named inline.
   `min_glyph_width_fraction` (0.0 = pure envelope kerning; the floor is capped by the left glyph's own
   width) · `kerning_window_fraction` (`[0, 1]`, module fallback 0.05, the shop's `job-config.json`
   ships 0.0 - widens an advance, never narrows; the kernel floors the window at the engraved tool
-  diameter, so it cannot be dialled below safety) ·
+  diameter, so it cannot be dialled below safety) · `kerning_metric` (`flat` | `distance`, module
+  fallback `distance` - `distance` charges the straight-line distance between the closest points of
+  the facing envelopes (a disc of radius `target air + both engraved radii` swept along the left
+  silhouette), which is what makes an oblique pair (`L-`, `Y4`) land at the target instead of
+  inflating; `flat` is the historical rectilinear scan, the config-only rollback for the Win7 box) ·
   `kerning_penetration_scale` (1.0 - the dilation carries the tool allowance, so 1.0 is the physical
   minimum) · `kerning_recession_scale` (non-negative / gapped windowed penetration;
   1.0) · `kerning_min_gap_fraction` (0.0) · `fallback_advance_fraction` (1.0).

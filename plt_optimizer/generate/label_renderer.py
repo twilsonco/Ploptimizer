@@ -3208,6 +3208,7 @@ def _render_line_core_once(
         "space_width_fraction": line.space_width_fraction,
         "min_glyph_width_fraction": line.min_glyph_width_fraction,
         "kerning_window_fraction": line.kerning_window_fraction,
+        "kerning_metric": line.kerning_metric,
         "kerning_penetration_scale": line.kerning_penetration_scale,
         "kerning_recession_scale": line.kerning_recession_scale,
         "kerning_min_gap_fraction": line.kerning_min_gap_fraction,

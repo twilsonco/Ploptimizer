@@ -83,6 +83,7 @@ from plt_optimizer.generate.schema import (
     BordersHolesOutput,
     CounterStyle,
     HoleSpec,
+    KerningMetric,
     LabelShape,
     LayoutMode,
     PackingTerm,
@@ -464,6 +465,26 @@ class JobDefaults(BaseModel):
             "window at the engraved tool diameter, so a narrower value "
             "cannot make a pair unsafe. Unset falls back to 0.0 (the "
             "tool-only window)."
+        ),
+    )
+    kerning_metric: Optional[KerningMetric] = Field(
+        default=None,
+        description=(
+            "Default kerning distance metric for PLT-extracted fonts "
+            "(job layer): `distance` charges the straight-line distance "
+            "between the closest points of the two facing profile "
+            "envelopes - a disc of radius `character_spacing + "
+            "kerning_min_gap_fraction x text height + both engraved radii` "
+            "swept along the left silhouette - so an oblique pair (`L-`, "
+            "`Y4`, `AV`) pays the hypotenuse and lands at exactly that "
+            "target air, while equal-height contacts are unchanged; `flat` "
+            "is the historical rectilinear scan, which charges every "
+            "envelope band inside `kerning_window_fraction` as if it sat at "
+            "the same height (a window wide enough to catch `L-` therefore "
+            "also inflates `OX` and `Y4`), kept as the config-only "
+            "rollback. Under `distance` the window is floored at the target "
+            "distance, so it can only widen the look, never blind the "
+            "kernel. Unset falls back to `distance`."
         ),
     )
     kerning_penetration_scale: Optional[ExprFloat] = Field(
@@ -1581,6 +1602,7 @@ _JOB_LAYER_FIELDS: tuple[str, ...] = (
     "space_width_fraction",
     "min_glyph_width_fraction",
     "kerning_window_fraction",
+    "kerning_metric",
     "kerning_penetration_scale",
     "kerning_recession_scale",
     "kerning_min_gap_fraction",
