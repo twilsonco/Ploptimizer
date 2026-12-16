@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from plt_optimizer.generate.resolution import resolve_job_spec
-from plt_optimizer.generate.schema import JobSpec, LabelSpec, TextLine
+from plt_optimizer.generate.schema import JobSpec, LabelSpec, PlateSpec, TextLine
 
 
 class TestAutoLineSpacing:
@@ -256,3 +256,96 @@ class TestAutoLineSpacing:
         assert abs(label.content[0].line_spacing - 0.4286) < 0.01
         # line_spacing should be approximately ratio * v_margin
         assert abs(label.content[0].line_spacing / label.v_margin - 1.5) < 0.01
+
+    def test_interline_ratio_label_overrides_job(self) -> None:
+        """A label-level ratio wins over the job-level ratio.
+
+        Same geometry as ``test_auto_spacing_with_interline_ratio`` but the
+        label declares ratio=0.5 against a job-level 1.5:
+        - top_bottom_gap = 1.0 / (2 + 1*0.5) = 0.4"
+        - interline_gap = 0.5 * 0.4 = 0.2"
+        """
+        job = JobSpec(
+            name="Test Interline Ratio Label Override",
+            width=3.0,
+            height=2.0,
+            text_height=0.5,
+            line_spacing="auto",
+            auto_line_spacing_interline_to_top_bottom_ratio=1.5,
+            labels=[
+                LabelSpec(
+                    id="label_1",
+                    auto_line_spacing_interline_to_top_bottom_ratio=0.5,
+                    content=[
+                        TextLine(text="Line 1"),
+                        TextLine(text="Line 2"),
+                    ],
+                ),
+            ],
+        )
+
+        label = resolve_job_spec(job)[0]
+
+        assert abs(label.v_margin - 0.4) < 0.01
+        assert abs(label.content[0].line_spacing - 0.2) < 0.01
+
+    def test_interline_ratio_label_inherits_job_sibling_keeps_override(self) -> None:
+        """A label without the ratio inherits the job value; a sibling's override stays local."""
+        job = JobSpec(
+            name="Test Interline Ratio Cascade",
+            width=3.0,
+            height=2.0,
+            text_height=0.5,
+            line_spacing="auto",
+            auto_line_spacing_interline_to_top_bottom_ratio=1.5,
+            labels=[
+                LabelSpec(
+                    id="overridden",
+                    auto_line_spacing_interline_to_top_bottom_ratio=0.5,
+                    content=[TextLine(text="Line 1"), TextLine(text="Line 2")],
+                ),
+                LabelSpec(
+                    id="inheriting",
+                    content=[TextLine(text="Line 1"), TextLine(text="Line 2")],
+                ),
+            ],
+        )
+
+        overridden, inheriting = resolve_job_spec(job)
+
+        assert abs(overridden.v_margin - 0.4) < 0.01
+        assert abs(overridden.content[0].line_spacing - 0.2) < 0.01
+        assert abs(inheriting.v_margin - 0.2857) < 0.01
+        assert abs(inheriting.content[0].line_spacing - 0.4286) < 0.01
+
+    def test_interline_ratio_plate_value_is_parity_only(self) -> None:
+        """A plate-level ratio is accepted but inert: labels render before packing.
+
+        With no job/label ratio the fallback 1.0 applies (every gap equal:
+        top_bottom_gap = interline_gap = 1.0 / 3), despite the declared
+        plate carrying ratio=0.5.
+        """
+        job = JobSpec(
+            name="Test Interline Ratio Plate Parity",
+            width=3.0,
+            height=2.0,
+            text_height=0.5,
+            line_spacing="auto",
+            plates=[
+                PlateSpec(
+                    id="plate_1",
+                    width=24.0,
+                    height=12.0,
+                    auto_line_spacing_interline_to_top_bottom_ratio=0.5,
+                )
+            ],
+            content=[
+                TextLine(text="Line 1"),
+                TextLine(text="Line 2"),
+            ],
+        )
+
+        label = resolve_job_spec(job)[0]
+
+        assert abs(label.v_margin - 1.0 / 3.0) < 0.01
+        assert abs(label.content[0].line_spacing - 1.0 / 3.0) < 0.01

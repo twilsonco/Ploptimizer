@@ -102,7 +102,7 @@ the docs byte-pin; everything above is derived purely from the model.
 | `optimize_line_content` | bool \| null | null (unset) | — | Default word-level line-content reflow permission (job layer; consecutive enabled text lines redistribute their words to equalize rendered width, minimizing horizontal compression). Unset falls back to False. |
 | `use_baseline_spacing` | bool \| null | null (unset) | — | Default baseline-to-baseline line spacing permission (job layer; cascades label -> job, never text lines). True stacks a label's lines by baseline pitch so descenders hang into the gap and every gap reads as one uniform visual spacing; false stacks by rendered ink box. Unset falls back to true. |
 | `optimize_line_content_max_lines` | ? \| null | null (unset) | — | Default ceiling N on the consecutive lines a reflow group may use (job layer). Growth-only: the group starts at its existing line count and may gain lines up to N. Unset (null) means no growth. |
-| `auto_line_spacing_interline_to_top_bottom_ratio` | ? \| null | null (unset) | — | Ratio controlling inter-line spacing relative to top/bottom margins when auto line spacing is enabled. Default 1.0 makes all gaps equal. Values > 1.0 increase inter-line spacing at the expense of top/bottom margins. |
+| `auto_line_spacing_interline_to_top_bottom_ratio` | ? \| null | null (unset) | — | Default ratio of the inter-line gap to the top/bottom gap when `line_spacing: auto` distributes a label's spare height (job layer; cascades label -> job, never text lines). 1.0 makes all gaps equal; > 1.0 widens the inter-line gaps at the expense of the top/bottom margins. Unset falls back to 1.0. |
 
 ### Centering and Descender Relief
 

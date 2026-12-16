@@ -1331,9 +1331,11 @@ class JobDefaults(BaseModel):
         default=None,
         gt=0.0,
         description=(
-            "Ratio controlling inter-line spacing relative to top/bottom margins "
-            "when auto line spacing is enabled. Default 1.0 makes all gaps equal. "
-            "Values > 1.0 increase inter-line spacing at the expense of top/bottom margins."
+            "Default ratio of the inter-line gap to the top/bottom gap when "
+            "`line_spacing: auto` distributes a label's spare height (job "
+            "layer; cascades label -> job, never text lines). 1.0 makes all "
+            "gaps equal; > 1.0 widens the inter-line gaps at the expense of "
+            "the top/bottom margins. Unset falls back to 1.0."
         ),
     )
     tool_options: Optional[dict[str, Any]] = Field(

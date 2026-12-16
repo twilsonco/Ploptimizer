@@ -7570,8 +7570,17 @@ def _resolve_label(
     # Check if v_margin was explicitly specified (not derived from cascading margins)
     v_margin_is_explicit = label_input.v_margin is not None or job.v_margin is not None
 
-    # Resolve auto line spacing ratio (job level only)
-    interline_to_top_bottom_ratio = job.auto_line_spacing_interline_to_top_bottom_ratio or 1.0
+    # Resolve the auto-spacing inter-line/top-bottom ratio explicitly so
+    # an unset label inherits the job value (which `job_defaults_for_labels`
+    # may have filled from `job-config.json`); only `None` at both tiers
+    # means unset and falls back to 1.0 (every gap equal). The plate tier is
+    # schema parity only, see `schema.PlateSpec`.
+    if label_input.auto_line_spacing_interline_to_top_bottom_ratio is not None:
+        interline_to_top_bottom_ratio = label_input.auto_line_spacing_interline_to_top_bottom_ratio
+    elif job.auto_line_spacing_interline_to_top_bottom_ratio is not None:
+        interline_to_top_bottom_ratio = job.auto_line_spacing_interline_to_top_bottom_ratio
+    else:
+        interline_to_top_bottom_ratio = 1.0
 
     # Band centering (see ResolvedLabel.center_text_by_band): the margin fit
     # and auto-spacing size the block as its baseline-to-capline band, so

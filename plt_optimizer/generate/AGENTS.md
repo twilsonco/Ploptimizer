@@ -155,7 +155,7 @@ JobSpec (job-level defaults)
 └── PlateSpec (material sheet definitions)
 ```
 
-The field set is `TextAttributes` (51) + the `LabelAttributes` additions (22) in `schema.py`; this is
+The field set is `TextAttributes` (51) + the `LabelAttributes` additions (23) in `schema.py`; this is
 a **routing index** (tiers, code fallback, owning section), never a restatement of the `description`
 strings. `parity` = accepted on `PlateSpec` for schema parity only, not applied at plate level (labels
 render before packing). "shop value" = the `job-config.json` entry - hand-tuned, never cited
@@ -272,7 +272,9 @@ layer where `_JOB_LAYER_FIELDS` includes it; exceptions are named inline.
   `relief_engraving_preserve_border` (false) → [`relief/AGENTS.md`](relief/AGENTS.md). Relief neglects
   `cutter_buffer_text` under all circumstances and zeroes the label margins (the ink IS the island).
 - Stacking block knobs, all **job → plate → label, never text lines** (parity; labels render before
-  packing): `use_baseline_spacing` (true) → §Baseline-to-Baseline Line Spacing · `v_center_by_content`
+  packing): `use_baseline_spacing` (true) → §Baseline-to-Baseline Line Spacing ·
+  `auto_line_spacing_interline_to_top_bottom_ratio` (`gt=0.0`; inter-line gap = ratio × top/bottom
+  gap when `line_spacing: auto`; shop value, code fallback 1.0) · `v_center_by_content`
   (false; inert while the relief is off) → §Baseline-to-Capline Band Centering ·
   `auto_descending_character_adjustment` (true) · `descending_character_v_scale` (`[0.2, 1.0]`, 0.5) ·
   `descending_character_raise` (`[0, 1]`, fallback 0.7 - a fraction of the glyph's **own descender depth**) ·
@@ -302,16 +304,14 @@ layer where `_JOB_LAYER_FIELDS` includes it; exceptions are named inline.
   → §Job Specification Patterns, §Plate-Level Replacement Files, [`packing/AGENTS.md`](packing/AGENTS.md).
 - `layout` (`columns`, `rows`, `columns-simple`, `rows-simple`) · `allow_rotation` ·
   `text_chunk_mode` (`line` | `word`) -> [`packing/AGENTS.md`](packing/AGENTS.md)
-  "Plate-Space Fill Order", "Text Chunking". -
-  `auto_line_spacing_interline_to_top_bottom_ratio` (inter-line gap = ratio x top/bottom gap)
+  "Plate-Space Fill Order", "Text Chunking".
   · `replacement_text_file` + `replacement_text_delimiter`/
   `replacement_text_file_comment_string`/`replacement_text_file_allow_blank_lines` (label /
   plate / job) · `tool_options` (label / plate / job; keys are engraver option names, each value
   a scalar for both cutter classes or a `text`/`borders_holes` mapping - validated config
   **metadata** -> §Overview - and labels whose declared block differs pack onto separate plates)
   · `id` (label, plate) · plate `width`/`height` (usable pack area) · plate `left_clearance`/`top_clearance`.
-- `auto_line_spacing_interline_to_top_bottom_ratio` (inter-line gap = ratio x top/bottom
-  gap) - `replacement_text_file` + `replacement_text_delimiter`
+- `replacement_text_file` + `replacement_text_delimiter`
   /`replacement_text_file_comment_string`/`replacement_text_file_allow_blank_lines` (label /
   plate / job) - `tool_options` (label / plate / job; same shape and plate-splitting rule as
   above) - `id` (label, plate) - plate `width`/`height` (usable pack area) - plate `left_clearance`/`top_clearance`.

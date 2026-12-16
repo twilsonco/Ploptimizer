@@ -1820,6 +1820,14 @@ class LabelAttributes(TextAttributes):
             + PLATE_PARITY_TAIL
         ),
     )
+    auto_line_spacing_interline_to_top_bottom_ratio: Optional[ExprFloat] = Field(
+        default=None,
+        gt=0.0,
+        description=(
+            "Ratio of the inter-line gap to the top/bottom gap when `line_spacing: auto` distributes a label's spare height (1.0 = every gap equal; > 1.0 widens the inter-line gaps at the expense of the top/bottom margins, < 1.0 the reverse). Cascades job -> plate -> label (never text lines); unset (`null`) falls back to `job-config.json` then 1.0."
+            + PLATE_PARITY_TAIL
+        ),
+    )
     v_center_by_content: Optional[bool] = Field(
         default=None,
         description=(
@@ -3055,6 +3063,14 @@ class PlateSpec(BaseModel):
             _parity("Baseline-to-baseline line spacing", reason="labels render before packing")
         ),
     )
+    auto_line_spacing_interline_to_top_bottom_ratio: Optional[ExprFloat] = Field(
+        default=None,
+        gt=0.0,
+        description=_parity(
+            "Inter-line to top/bottom gap ratio for auto line spacing",
+            reason="labels render before packing",
+        ),
+    )
     v_center_by_content: Optional[bool] = Field(
         default=None,
         description=(
@@ -3961,15 +3977,6 @@ class JobSpec(LabelAttributes):
             "including 0.0, wins) and is never label-level. Reports the "
             "estimated weight of engraved labels; unset means weight is not "
             "estimated. 0.00260417 is the shop's 16x24 sheet (approx. 1 lb)."
-        ),
-    )
-    auto_line_spacing_interline_to_top_bottom_ratio: Optional[ExprFloat] = Field(
-        default=None,
-        gt=0.0,
-        description=(
-            "Ratio controlling inter-line spacing relative to top/bottom margins "
-            "when auto line spacing is enabled. Default 1.0 makes all gaps equal. "
-            "Values > 1.0 increase inter-line spacing at the expense of top/bottom margins."
         ),
     )
     tool_options: Optional[dict[str, Any]] = Field(

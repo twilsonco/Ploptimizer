@@ -3732,6 +3732,23 @@
           "description": "Stack a label's text lines by baseline-to-baseline pitch (`text_height` + `line_spacing`) so descenders hang into the gap and every gap reads as one uniform visual spacing; false stacks by rendered ink box (historical). Cascades job -> plate -> label (never text lines); unset (`null`) falls back to `job-config.json` then true. Accepted on plates for schema parity only.",
           "title": "Use Baseline Spacing"
         },
+        "auto_line_spacing_interline_to_top_bottom_ratio": {
+          "anyOf": [
+            {
+              "gt": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Ratio of the inter-line gap to the top/bottom gap when `line_spacing: auto` distributes a label's spare height (1.0 = every gap equal; > 1.0 widens the inter-line gaps at the expense of the top/bottom margins, < 1.0 the reverse). Cascades job -> plate -> label (never text lines); unset (`null`) falls back to `job-config.json` then 1.0. Accepted on plates for schema parity only.",
+          "title": "Auto Line Spacing Interline To Top Bottom Ratio"
+        },
         "v_center_by_content": {
           "anyOf": [
             {
@@ -4957,6 +4974,23 @@
           "default": null,
           "description": "Baseline-to-baseline line spacing (schema parity; not applied at plate level -- labels render before packing).",
           "title": "Use Baseline Spacing"
+        },
+        "auto_line_spacing_interline_to_top_bottom_ratio": {
+          "anyOf": [
+            {
+              "gt": 0.0,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Inter-line to top/bottom gap ratio for auto line spacing (schema parity; not applied at plate level -- labels render before packing).",
+          "title": "Auto Line Spacing Interline To Top Bottom Ratio"
         },
         "v_center_by_content": {
           "anyOf": [
@@ -7542,6 +7576,23 @@
       "description": "Stack a label's text lines by baseline-to-baseline pitch (`text_height` + `line_spacing`) so descenders hang into the gap and every gap reads as one uniform visual spacing; false stacks by rendered ink box (historical). Cascades job -> plate -> label (never text lines); unset (`null`) falls back to `job-config.json` then true. Accepted on plates for schema parity only.",
       "title": "Use Baseline Spacing"
     },
+    "auto_line_spacing_interline_to_top_bottom_ratio": {
+      "anyOf": [
+        {
+          "gt": 0.0,
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Ratio of the inter-line gap to the top/bottom gap when `line_spacing: auto` distributes a label's spare height (1.0 = every gap equal; > 1.0 widens the inter-line gaps at the expense of the top/bottom margins, < 1.0 the reverse). Cascades job -> plate -> label (never text lines); unset (`null`) falls back to `job-config.json` then 1.0. Accepted on plates for schema parity only.",
+      "title": "Auto Line Spacing Interline To Top Bottom Ratio"
+    },
     "v_center_by_content": {
       "anyOf": [
         {
@@ -8180,23 +8231,6 @@
       "default": null,
       "description": "Job-level default material weight per square inch in pounds (lb/in2), cascades job -> plate (an explicit plate value, including 0.0, wins) and is never label-level. Reports the estimated weight of engraved labels; unset means weight is not estimated. 0.00260417 is the shop's 16x24 sheet (approx. 1 lb).",
       "title": "Material Weight Per Square Inch"
-    },
-    "auto_line_spacing_interline_to_top_bottom_ratio": {
-      "anyOf": [
-        {
-          "gt": 0.0,
-          "type": [
-            "number",
-            "string"
-          ]
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "Ratio controlling inter-line spacing relative to top/bottom margins when auto line spacing is enabled. Default 1.0 makes all gaps equal. Values > 1.0 increase inter-line spacing at the expense of top/bottom margins.",
-      "title": "Auto Line Spacing Interline To Top Bottom Ratio"
     }
   },
   "required": [

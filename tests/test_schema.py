@@ -2381,6 +2381,84 @@ class TestUseBaselineSpacing:
         assert plate.use_baseline_spacing is False
 
 
+class TestAutoLineSpacingInterlineRatioField:
+    """Tests for the auto_line_spacing_interline_to_top_bottom_ratio cascading field."""
+
+    def test_inherited_on_label_and_job_tiers_only(self) -> None:
+        """The ratio lives on LabelAttributes, never on TextLine/TextAttributes."""
+        field = "auto_line_spacing_interline_to_top_bottom_ratio"
+        assert field in LabelAttributes.model_fields
+        assert field in LabelSpec.model_fields
+        assert field in JobSpec.model_fields
+        assert field in PlateSpec.model_fields
+        assert field not in TextLine.model_fields
+        assert field not in TextAttributes.model_fields
+
+    def test_label_job_and_plate_accept_values(self) -> None:
+        """Label, job and plate tiers all accept the ratio (plate = parity)."""
+        label = LabelSpec(
+            id="lbl",
+            content=[TextLine(text="X")],
+            auto_line_spacing_interline_to_top_bottom_ratio=0.5,
+        )
+        assert label.auto_line_spacing_interline_to_top_bottom_ratio == 0.5
+        job = JobSpec(
+            name="J",
+            width=2.0,
+            height=1.0,
+            auto_line_spacing_interline_to_top_bottom_ratio=1.5,
+            content=[TextLine(text="X")],
+        )
+        assert job.auto_line_spacing_interline_to_top_bottom_ratio == 1.5
+        plate = PlateSpec(
+            id="plate_1",
+            width=24.0,
+            height=12.0,
+            auto_line_spacing_interline_to_top_bottom_ratio=2.0,
+        )
+        assert plate.auto_line_spacing_interline_to_top_bottom_ratio == 2.0
+
+    def test_default_is_none(self) -> None:
+        """Schema default is None (unset); resolution applies the 1.0 fallback."""
+        assert (
+            LabelSpec(
+                id="lbl", content=[TextLine(text="X")]
+            ).auto_line_spacing_interline_to_top_bottom_ratio
+            is None
+        )
+        assert (
+            JobSpec(
+                name="J", width=2.0, height=1.0, content=[TextLine(text="X")]
+            ).auto_line_spacing_interline_to_top_bottom_ratio
+            is None
+        )
+
+    def test_ratio_must_be_positive(self) -> None:
+        """A zero or negative ratio is rejected on every tier that carries it."""
+        with pytest.raises(ValidationError):
+            LabelSpec(
+                id="lbl",
+                content=[TextLine(text="X")],
+                auto_line_spacing_interline_to_top_bottom_ratio=0.0,
+            )
+        with pytest.raises(ValidationError):
+            PlateSpec(
+                id="plate_1",
+                width=24.0,
+                height=12.0,
+                auto_line_spacing_interline_to_top_bottom_ratio=-1.0,
+            )
+
+    def test_ratio_accepts_math_expression(self) -> None:
+        """The numeric field accepts a math expression like every other number."""
+        label = LabelSpec(
+            id="lbl",
+            content=[TextLine(text="X")],
+            auto_line_spacing_interline_to_top_bottom_ratio="3/2",
+        )
+        assert label.auto_line_spacing_interline_to_top_bottom_ratio == 1.5
+
+
 class TestHoleAdjustForCutterField:
     """Tests for the hole_adjust_for_cutter label-tier field."""
 
