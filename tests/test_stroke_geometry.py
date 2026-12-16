@@ -311,3 +311,69 @@ class TestClosedPathPolygons:
     def test_empty_segments(self) -> None:
         """No input, no polygons."""
         assert closed_path_polygons([]) == []
+
+    def test_four_arc_circle_with_1unit_gaps_fills_disk(self) -> None:
+        """Four HPGL quadrant arcs with 1-unit rounding gaps fill the disk.
+
+        A circular label 1521 x 1521 plotter units wide has its center at
+        (761, 760).  The "radius" from the right side is 760 units; from the
+        left it is 761 units.  This 1-unit mismatch gives a 1-unit gap at two
+        arc junctions (arcs 2→3 and arc4→arc1 wrap-around), which breaks the
+        circle into two open runs and previously caused closed_path_polygons to
+        return [] — leaving the label background unfilled in proof previews.
+        _stitch_open_runs must bridge those gaps before the closure test.
+        """
+        # Mirroring actual HPGL:
+        # SP2;PU1521,760;PD;AA761,760,-90;PU761,0;PD;AA761,760,-90;
+        #     PU0,760;PD;AA761,760,-90;PU761,1521;PD;AA761,760,-90
+        # Arc 1: (1521,760)→(761,0);   center(761,760), r=760
+        # Arc 2: (761,0)  →(1,760);    center(761,760), r=760  [param end=(1,760)]
+        # Arc 3: (0,760)  →(761,1521); center(761,760), r=761  [PU gap: 1 unit]
+        # Arc 4: (761,1521)→(1522,760);center(761,760), r=761  [wrap gap: 1 unit]
+        arc1 = ArcSegment(
+            start=Coordinate(1521, 760),
+            end=Coordinate(761, 0),
+            center=Coordinate(761, 760),
+            sweep_angle=-90.0,
+            is_cutting=True,
+        )
+        arc2 = ArcSegment(
+            start=Coordinate(761, 0),
+            end=Coordinate(1, 760),
+            center=Coordinate(761, 760),
+            sweep_angle=-90.0,
+            is_cutting=True,
+        )
+        # 1-unit pen lift from arc2's parametric end (1,760) to arc3's start (0,760)
+        rapid_2_3 = StrokeSegment(Coordinate(1, 760), Coordinate(0, 760), False)
+        arc3 = ArcSegment(
+            start=Coordinate(0, 760),
+            end=Coordinate(761, 1521),
+            center=Coordinate(761, 760),
+            sweep_angle=-90.0,
+            is_cutting=True,
+        )
+        arc4 = ArcSegment(
+            start=Coordinate(761, 1521),
+            end=Coordinate(1522, 760),
+            center=Coordinate(761, 760),
+            sweep_angle=-90.0,
+            is_cutting=True,
+        )
+        # arc4's parametric end is (1522,760); arc1's start is (1521,760) — 1-unit
+        # wrap gap; closed_path_polygons must still recognise the ring as closed.
+        segs = [arc1, arc2, rapid_2_3, arc3, arc4]
+        polygons = closed_path_polygons(segs)
+
+        assert len(polygons) == 1, (
+            "Four HPGL quadrant arcs with 1-unit rounding gaps should fill as one "
+            f"disk; got {len(polygons)} polygon(s)"
+        )
+        assert polygons[0].interiors == ()
+        # Area ≈ π * r² where r ≈ 760.5 / 1016 ≈ 0.7485 in (mean of the two
+        # radius values); the 32-segment approximation loses < 0.5% of the area.
+        from shapely.geometry import Polygon as _Polygon
+
+        area = _Polygon(polygons[0].exterior).area
+        expected = math.pi * (760.5 / U) ** 2
+        assert area == pytest.approx(expected, rel=0.01)
