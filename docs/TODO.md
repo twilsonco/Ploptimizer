@@ -164,3 +164,5 @@
 - [ ] BUG: when running `examples/job_specs/job_sets/2026-12-12 coolsys WM 3x.yaml` (a jobset), in the list of PDFs that are produced, one of the "all" PDF files is missing for the WM5367 job: the file `kw_p03_all_2026_12_12_coolsys_WM5367` should be created but isn't.
 
 - [ ] `auto_line_spacing_interline_to_top_bottom_ratio` should be be a cascading parameter, also specifiable at the plate or label level.
+
+- [ ] Make `available_cutters` and `boundary_hole_cutter_size` (which reside in tools.json) optionally specifiable in a job spec as a cascading parameter job > plate > label. Default if unspecified should fall back to the values in `tools.json`.
