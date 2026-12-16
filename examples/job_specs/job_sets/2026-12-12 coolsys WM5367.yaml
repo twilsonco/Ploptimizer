@@ -1,0 +1,18 @@
+job:
+  name: "2026-12-12 coolsys WM5367"
+  material: kw
+  font: helv1
+  holes:
+    - location: sides
+  # layout: columns-simple
+  labels:
+    - id: case tags
+      height: 2
+      width: 3
+      text_height: 0.5
+      replacement_text_file: "2026-12-12 coolsys WM5367 case tags.txt"
+    - id: rack tags
+      height: 3
+      width: 6
+      text_height: 0.5
+      replacement_text_file: "2026-12-12 coolsys WM5367 rack tags.txt"

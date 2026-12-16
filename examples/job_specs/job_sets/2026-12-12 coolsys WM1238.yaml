@@ -1,0 +1,44 @@
+job:
+  name: "2026-12-12 coolsys WM1238"
+  font: helv1
+  # auto_line_spacing_interline_to_top_bottom_ratio: 0.5
+  material: kw
+  cutter_size: 0.045
+  holes:
+    - location: sides
+  # layout: columns-simple
+  labels:
+    # - id: case tags
+    #   height: 2
+    #   width: 3
+    #   text_height: 0.5
+    #   replacement_text_file: "2026-12-12 coolsys WM1238 case tags.txt"
+    # - id: round tags
+    #   type: round
+    #   material: wk
+    #   width: 2
+    #   text_height: 0.25
+    #   holes:
+    #     - location: top
+    #   replacement_text_file: "2026-12-12 coolsys WM1238 round tags.txt"
+      # content:
+      #   - text: a
+      #     placeholder: true
+      #     line_spacing: 0.25
+    - id: ball valves
+      height: 2
+      width: 3
+      text_height: 0.5
+      count: 41
+      content:
+        - text: Ball
+        - text: Valves
+    - id: cds valves
+      height: 2
+      width: 3
+      text_height: 0.5
+      count: 10
+      content:
+        - text: CDS
+        - text: Valves
+        

@@ -1,0 +1,21 @@
+job:
+  name: "2026-12-15 coolsys WM3833"
+  font: helv1
+  material: ok (brass)
+  holes:
+    - location: top
+  layout: columns-simple
+  hole_text_collision_distance: 0.3
+  cutter_buffer_routing: 0.01
+  h_margin: 0.1
+  plates:
+    - id: a
+      width: 7.5
+      height: 7.5
+  labels:
+    - id: brass tags
+      height: 1.4975
+      width: 1.4975
+      rounded_rectangle_fraction: 1.0
+      text_height: 0.3
+      replacement_text_file: "2026-12-15 coolsys WM3833.txt"

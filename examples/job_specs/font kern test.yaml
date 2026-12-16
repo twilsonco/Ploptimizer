@@ -1,0 +1,28 @@
+job:
+  name: "font kern test"
+  material: wkw
+  height: 2
+  width: 10
+  text_height: 0.5
+  layout: columns-simple
+  labels:
+    - id: dino
+      font: dino
+      content:
+        - text: "L4. L-C-3 V4"
+        - text: "HTAOOXVAZOHH"
+    - id: helv1
+      font: helv1
+      content:
+        - text: "L4. L-C-3 V4"
+        - text: "HTAOOXVAZOHH"
+    - id: helv3
+      font: helv3
+      content:
+        - text: "L4. L-C-3 V4"
+        - text: "HTAOOXVAZOHH"
+    - id: romaine
+      font: romaine
+      content:
+        - text: "L4. L-C-3 V4"
+        - text: "HTAOOXVAZOHH"
