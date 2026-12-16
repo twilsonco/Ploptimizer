@@ -95,8 +95,10 @@ report you read is this run's - including the report of a run that failed on the
 plotter controller still holds open is reported as a warning and the run continues.
 
 **Every proof title names the stock the sheet was proved on**, inside the same
-parentheses as the plate: `My Job (plate 2, wk(uv))`, and on a shared jobset
-sheet `Member (plate 1, wk, sheet shared with Alpha, Beta)`. A proof is the sheet
+parentheses as the plate: `My Job (plate 2, wk(uv))`. A jobset member's own
+proof uses that same standalone shape (`Member (plate 1, wk)`) - it reads as
+if the job ran on its own, with no mention of the other jobs sharing the
+sheet. A proof is the sheet
 a human signs, and the material is the fact an operator re-checks against the
 offcut in hand — which matters most exactly where the file name's material tag is
 easiest to miss: a mixed-stock job, or a jobset plate carrying jobs cut from

@@ -164,3 +164,5 @@
 
 - [x] BUG: when running `examples/job_specs/job_sets/2026-12-12 coolsys WM 3x.yaml` (a jobset), in the list of PDFs that are produced, one of the "all" PDF files is missing for the WM5367 job: the file `kw_p03_all_2026_12_12_coolsys_WM5367` should be created but isn't.
   - Fixed by addition (not rename): a solo plate now also writes its per-job `all_<member>.pdf` (e.g. `kw_p03_all_2026_12_12_coolsys_WM5367.pdf`) beside the retained batch-named whole-sheet PDF, as part of the standalone per-member proofs above.
+
+- [ ] Make `available_cutters` and `boundary_hole_cutter_size` (which reside in tools.json) optionally specifiable in a job spec as a cascading parameter job > plate > label. Default if unspecified should fall back to the values in `tools.json`.
