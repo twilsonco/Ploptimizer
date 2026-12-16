@@ -194,6 +194,7 @@ _CONFIG_GROUP_FIELDS: dict[str, tuple[str, ...]] = {
         "proof_collage_args",
         "proof_panel_dpi",
         "proof_plot_padding",
+        "borders_holes_outline_color",
     ),
     "label-geometry": (
         "margin",

@@ -1421,6 +1421,20 @@ class JobDefaults(BaseModel):
             "whose bezel would crop the ink. Cascades: job level."
         ),
     )
+    borders_holes_outline_color: str = Field(
+        default="text",
+        description=(
+            "Proof-preview outline colour drawn around label borders and drill "
+            "holes. Accepts any matplotlib/CSS colour string (e.g. `\"black\"`, "
+            "`\"#333333\"`, `\"red\"`), or the special value `\"text\"` (the "
+            "default) to inherit the material's text/core-layer colour (e.g. "
+            "black for orange/black `ok` stock), matching the bevel reveal a "
+            "cutter creates when it cuts through two-colour stock. When `\"text\"` "
+            "is active but the material encodes only one colour, the automatic "
+            "contrast rule is used as a fallback (black outline on white stock, "
+            "white on every other background). Cascades: job level."
+        ),
+    )
     toolpath_overflow_policy: str = Field(
         default="warn",
         description=(
@@ -1589,6 +1603,7 @@ _JOB_LAYER_FIELDS: tuple[str, ...] = (
     "kern_neg_string",
     "kern_width_fraction",
     "proof_plot_padding",
+    "borders_holes_outline_color",
     "sc_scale",
     "supersubscript_downscale",
     "html_brackets",

@@ -101,6 +101,7 @@
   "proof_collage_args": "-t rows",
   "proof_panel_dpi": 300,
   "proof_plot_padding": 0.0,
+  "borders_holes_outline_color": "text",
   "tool_options": {
     "cutting_velocity": {
       "name": "cutting velocity",

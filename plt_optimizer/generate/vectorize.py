@@ -1775,6 +1775,30 @@ def _resolve_proof_axis_padding(
     return 0.0
 
 
+def _resolve_borders_holes_outline_color(
+    job_spec: Optional[JobSpec], job_config: Optional[JobConfig]
+) -> str:
+    """Resolved outline colour specifier for label borders and drill holes.
+
+    Returns the job-spec value when set, the ``job-config.json`` default when
+    present, and ``"text"`` otherwise.  ``"text"`` is a special token meaning
+    *use the material's core/text layer colour* (see ``vectorize_plate`` for
+    how it is resolved against the actual material at render time).
+
+    Args:
+        job_spec: The job spec, when the caller has one.
+        job_config: The loaded shop config, when one was provided.
+
+    Returns:
+        ``"text"``, a named colour, or a hex colour string.
+    """
+    if job_spec is not None and job_spec.borders_holes_outline_color is not None:
+        return job_spec.borders_holes_outline_color
+    if job_config is not None:
+        return job_config.defaults.borders_holes_outline_color
+    return "text"
+
+
 def export_per_cutter_plts(
     resolved_labels: list[ResolvedLabel],
     provided_plates: list[PlateSpec] | None = None,
@@ -2614,6 +2638,7 @@ def export_per_cutter_plts(
         job_config.defaults.proof_panel_dpi if job_config is not None else PROOF_PANEL_DPI
     )
     proof_axis_padding = _resolve_proof_axis_padding(job_spec, job_config)
+    borders_holes_outline_color = _resolve_borders_holes_outline_color(job_spec, job_config)
     # The PDF directory follows the plt/ rule, at the same late point: a run's
     # proofs are exactly its own, so the proof of a retired revision is not
     # left beside the current sheets. A run that writes no PDFs at all (the
@@ -2642,6 +2667,7 @@ def export_per_cutter_plts(
                 proof_collage_args=proof_collage_args,
                 proof_panel_dpi=proof_panel_dpi,
                 axis_padding_inches=proof_axis_padding,
+                borders_holes_outline_color=borders_holes_outline_color,
             )
     if default_plots:
         with stage_timer("default_plots", _LOG, timings=stage_timings):
@@ -2673,6 +2699,7 @@ def _write_simple_plots(
     proof_collage_args: str = "",
     proof_panel_dpi: int = PROOF_PANEL_DPI,
     axis_padding_inches: float = 0.0,
+    borders_holes_outline_color: str = "text",
 ) -> list[Path]:
     """Write true-stroke-width PDF previews for a per-cutter export.
 
@@ -2787,6 +2814,13 @@ def _write_simple_plots(
             proof plot, per side (``job-config.json`` ``proof_plot_padding``,
             0.0 = frame the ink exactly). Forwarded to every plot, so the PDFs
             and the collage panel frame the same geometry.
+        borders_holes_outline_color: Outline colour for label borders and drill
+            holes. ``"text"`` (the default) resolves to the material's
+            core/text-layer colour at render time (e.g. black for orange/black
+            ``ok`` stock), falling back to the automatic contrast rule when the
+            material encodes only one colour. Any other string is forwarded
+            directly to matplotlib as a colour (named colour, hex string, etc.).
+            (``job-config.json`` ``borders_holes_outline_color``.)
 
     Returns:
         List of written PDF paths.
@@ -3070,12 +3104,21 @@ def _write_simple_plots(
                         pen_widths[pen_id],
                         plate_stroke_widths.get(plate_no) if plate_stroke_widths else None,
                         alpha=1.0,
-                        # Contrast outline for the structural pens: the
-                        # label border AND its drill holes share it --
-                        # black on white stock, white over every other
-                        # material background.
+                        # Outline colour for the structural pens (label
+                        # border + drill holes). ``borders_holes_outline_color``
+                        # is either "text" (resolve against the material's
+                        # core layer, falling back to contrast) or a literal
+                        # colour string forwarded straight to matplotlib.
                         facecolor=(
-                            outline_color_for(material_colors.background)
+                            (
+                                (
+                                    material_colors.text
+                                    if material_colors.text is not None
+                                    else outline_color_for(material_colors.background)
+                                )
+                                if borders_holes_outline_color == "text"
+                                else borders_holes_outline_color
+                            )
                             if structural
                             else resolve_text_color(
                                 pen_colors.get(pen_id) if pen_colors else None,

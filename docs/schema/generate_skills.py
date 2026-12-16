@@ -413,8 +413,12 @@ THEMES: Tuple[Theme, ...] = (
             "precedence",
             "proof plot",
             "proof padding",
+            "border outline",
+            "hole outline",
+            "bevel reveal",
+            "outline color",
         ),
-        fields=("proof_plot_padding",),
+        fields=("proof_plot_padding", "borders_holes_outline_color"),
         render_required_gate=True,
         extra_refs=("references/fallback-defaults.md",),
         pitfalls=(
