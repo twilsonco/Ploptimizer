@@ -5181,3 +5181,37 @@ class TestMaterialWeightPerSquareInch:
             ]
         )
         assert job.material_weight_for_plate("uv_2") is None
+
+
+class TestBordersHolesOutlineColor:
+    """Tests for the ``borders_holes_outline_color`` job-spec field."""
+
+    def _minimal(self, **overrides: Any) -> dict[str, Any]:
+        base: dict[str, Any] = {
+            "name": "J",
+            "width": 2.0,
+            "height": 1.0,
+            "labels": [{"id": "l1", "content": [{"text": "Hi"}]}],
+        }
+        base.update(overrides)
+        return base
+
+    def test_field_defaults_to_none_so_config_wins(self) -> None:
+        """Unset on a spec means 'ask the shop config'; the field stays None."""
+        spec = JobSpec.model_validate(self._minimal())
+        assert spec.borders_holes_outline_color is None
+
+    def test_text_token_is_accepted(self) -> None:
+        """\"text\" is the special token that resolves to the material core colour."""
+        spec = JobSpec.model_validate(self._minimal(borders_holes_outline_color="text"))
+        assert spec.borders_holes_outline_color == "text"
+
+    def test_named_colour_is_accepted(self) -> None:
+        """Any string is accepted as a colour specifier (validation is matplotlib's job)."""
+        spec = JobSpec.model_validate(self._minimal(borders_holes_outline_color="black"))
+        assert spec.borders_holes_outline_color == "black"
+
+    def test_hex_colour_is_accepted(self) -> None:
+        """CSS hex strings pass through unchanged."""
+        spec = JobSpec.model_validate(self._minimal(borders_holes_outline_color="#1a2b3c"))
+        assert spec.borders_holes_outline_color == "#1a2b3c"

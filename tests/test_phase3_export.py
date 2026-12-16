@@ -456,6 +456,46 @@ class TestExportAndOptimizePhase3:
             pytest.approx(0.0)
         )
 
+    def test_borders_holes_outline_color_resolution_precedence(self, tmp_path: Path) -> None:
+        """Spec value wins, then the shop config, then \"text\" (the material default)."""
+        from plt_optimizer.generate.job_config import load_job_config
+        from plt_optimizer.generate.schema import JobSpec
+        from plt_optimizer.generate.vectorize import _resolve_borders_holes_outline_color
+
+        def _spec(**overrides: Any) -> JobSpec:
+            payload: dict[str, Any] = {
+                "name": "J",
+                "width": 2.0,
+                "height": 1.0,
+                "labels": [{"id": "l1", "content": [{"text": "Hi"}]}],
+            }
+            payload.update(overrides)
+            return JobSpec.model_validate(payload)
+
+        config_path = tmp_path / "job-config.json"
+        config_path.write_text(
+            json.dumps({"borders_holes_outline_color": "black"}), encoding="utf-8"
+        )
+        config = load_job_config(config_path)
+        assert config is not None
+
+        # Neither spec nor config -> hardcoded fallback
+        assert _resolve_borders_holes_outline_color(_spec(), None) == "text"
+        # Config provides the value when the spec doesn't
+        assert _resolve_borders_holes_outline_color(_spec(), config) == "black"
+        # Spec wins over config
+        assert (
+            _resolve_borders_holes_outline_color(
+                _spec(borders_holes_outline_color="#ff0000"), config
+            )
+            == "#ff0000"
+        )
+        # An explicit "text" on the spec is a decision, not "unset"
+        assert (
+            _resolve_borders_holes_outline_color(_spec(borders_holes_outline_color="text"), config)
+            == "text"
+        )
+
     def test_the_spec_padding_reaches_the_plots_the_export_renders(self, tmp_path: Path) -> None:
         """Plumbing pin: a spec-level value reaches every plot the export makes.
 

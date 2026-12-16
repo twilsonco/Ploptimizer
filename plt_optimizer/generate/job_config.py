@@ -1425,11 +1425,11 @@ class JobDefaults(BaseModel):
         default="text",
         description=(
             "Proof-preview outline colour drawn around label borders and drill "
-            "holes. Accepts any matplotlib/CSS colour string (e.g. `\"black\"`, "
-            "`\"#333333\"`, `\"red\"`), or the special value `\"text\"` (the "
+            'holes. Accepts any matplotlib/CSS colour string (e.g. `"black"`, '
+            '`"#333333"`, `"red"`), or the special value `"text"` (the '
             "default) to inherit the material's text/core-layer colour (e.g. "
             "black for orange/black `ok` stock), matching the bevel reveal a "
-            "cutter creates when it cuts through two-colour stock. When `\"text\"` "
+            'cutter creates when it cuts through two-colour stock. When `"text"` '
             "is active but the material encodes only one colour, the automatic "
             "contrast rule is used as a fallback (black outline on white stock, "
             "white on every other background). Cascades: job level."

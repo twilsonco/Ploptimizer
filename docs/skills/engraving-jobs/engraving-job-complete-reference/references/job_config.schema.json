@@ -1803,6 +1803,12 @@
         "string"
       ]
     },
+    "borders_holes_outline_color": {
+      "default": "text",
+      "description": "Proof-preview outline colour drawn around label borders and drill holes. Accepts any matplotlib/CSS colour string (e.g. `\"black\"`, `\"#333333\"`, `\"red\"`), or the special value `\"text\"` (the default) to inherit the material's text/core-layer colour (e.g. black for orange/black `ok` stock), matching the bevel reveal a cutter creates when it cuts through two-colour stock. When `\"text\"` is active but the material encodes only one colour, the automatic contrast rule is used as a fallback (black outline on white stock, white on every other background). Cascades: job level.",
+      "title": "Borders Holes Outline Color",
+      "type": "string"
+    },
     "toolpath_overflow_policy": {
       "default": "warn",
       "description": "Shop-wide default for how a `toolpath` content item that overflows the label's content area (the label inside its margins) fails: `warn` records the overflow on the job's warnings and engraves the item as authored, so the proof image decides; `error` aborts the job at resolve time. Ink that overflows the label's OUTLINE fails under both policies. A job/plate/label `toolpath_overflow_policy` overrides this.",

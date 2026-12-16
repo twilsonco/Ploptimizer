@@ -1,6 +1,6 @@
 ---
 name: cascade-and-config
-description: 'How null inherits, shop defaults inject, and config gates bite. Use when: a value is not taking effect; deciding which tier to set a field on; `JobConfigError` about a required field; reading the cascade precedence table. Keywords: cascade, inherit, default, job-config, tools.json, fallback, precedence, proof plot, proof padding.'
+description: 'How null inherits, shop defaults inject, and config gates bite. Use when: a value is not taking effect; deciding which tier to set a field on; `JobConfigError` about a required field; reading the cascade precedence table. Keywords: cascade, inherit, default, job-config, tools.json, fallback, precedence, proof plot, proof padding, border outline, hole outline, bevel reveal, outline color.'
 version: 1.0.0
 metadata:
   hermes:
@@ -22,6 +22,7 @@ metadata:
 | Field | Type | Default | Constraints | Tiers | Description |
 |---|---|---|---|---|---|
 | `proof_plot_padding` | ? \| null | null (unset) | — | job | Empty inches between the ink and the edge of every proof plot (the per-cutter and per-plate PDFs and the collage panel), PER SIDE; 0.0 frames the ink exactly. Unset uses `job-config.json` `defaults.proof_plot_padding`. |
+| `borders_holes_outline_color` | str \| null | null (unset) | — | job | Proof-preview outline colour drawn around label borders and drill holes. Accepts any matplotlib/CSS colour string (e.g. `"black"`, `"#333333"`, `"red"`), or the special value `"text"` to inherit the material's text/core-layer colour (e.g. black for orange/black `ok` stock), matching the bevel reveal a cutter creates when it cuts through two-colour stock. When `"text"` is active but the material encodes only one colour, the automatic contrast rule is used as a fallback (black outline on white stock, white on every other background). Unset defers to `job-config.json` `defaults.borders_holes_outline_color`. |
 
 ## Required-when-unconfigured (job-config gate)
 

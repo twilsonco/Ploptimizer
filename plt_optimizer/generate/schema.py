@@ -3698,11 +3698,11 @@ class JobSpec(LabelAttributes):
         default=None,
         description=(
             "Proof-preview outline colour drawn around label borders and drill "
-            "holes. Accepts any matplotlib/CSS colour string (e.g. `\"black\"`, "
-            "`\"#333333\"`, `\"red\"`), or the special value `\"text\"` to inherit "
+            'holes. Accepts any matplotlib/CSS colour string (e.g. `"black"`, '
+            '`"#333333"`, `"red"`), or the special value `"text"` to inherit '
             "the material's text/core-layer colour (e.g. black for orange/black "
             "`ok` stock), matching the bevel reveal a cutter creates when it cuts "
-            "through two-colour stock. When `\"text\"` is active but the material "
+            'through two-colour stock. When `"text"` is active but the material '
             "encodes only one colour, the automatic contrast rule is used as a "
             "fallback (black outline on white stock, white on every other "
             "background). Unset defers to `job-config.json` "

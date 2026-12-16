@@ -330,7 +330,42 @@ class TestJobDefaultsModel:
         )
         assert filled["proof_plot_padding"] == pytest.approx(0.0)
 
-    def test_job_spec_padding_defaults_to_unset_not_zero(self) -> None:
+    def test_borders_holes_outline_color_defaults_to_text(self) -> None:
+        """The shop default for the outline colour is \"text\" (material core layer)."""
+        assert JobDefaults().borders_holes_outline_color == "text"
+
+    def test_borders_holes_outline_color_accepts_a_literal_color(self) -> None:
+        """Any string is accepted — validation is deferred to matplotlib."""
+        assert (
+            JobDefaults(borders_holes_outline_color="black").borders_holes_outline_color == "black"
+        )
+        assert (
+            JobDefaults(borders_holes_outline_color="#ff0000").borders_holes_outline_color
+            == "#ff0000"
+        )
+
+    def test_borders_holes_outline_color_is_a_job_layer_field(self) -> None:
+        """Specs may declare it, so it belongs to the job-layer registry."""
+        assert "borders_holes_outline_color" in _JOB_LAYER_FIELDS
+
+    def test_borders_holes_outline_color_injects_into_the_job(self, tmp_path: Path) -> None:
+        """A spec omitting the knob receives the config's job-level value."""
+        path = _write_config(tmp_path, {"borders_holes_outline_color": "black"})
+        config = load_job_config(path)
+        assert config is not None
+        filled = apply_job_config_defaults({"name": "J", "width": 2.0, "height": 1.0}, config)
+        assert filled["borders_holes_outline_color"] == "black"
+
+    def test_spec_borders_holes_outline_color_wins_over_config(self, tmp_path: Path) -> None:
+        """A job spec that declares the outline colour keeps it (config is a default)."""
+        path = _write_config(tmp_path, {"borders_holes_outline_color": "black"})
+        config = load_job_config(path)
+        assert config is not None
+        filled = apply_job_config_defaults(
+            {"name": "J", "width": 2.0, "height": 1.0, "borders_holes_outline_color": "white"},
+            config,
+        )
+        assert filled["borders_holes_outline_color"] == "white"
         """Unset on a spec means \"ask the shop config\", so it stays None."""
         spec = JobSpec.model_validate(_minimal_job(width=2.0, height=1.0))
         assert spec.proof_plot_padding is None
