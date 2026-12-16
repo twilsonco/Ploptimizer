@@ -53,7 +53,7 @@ a jobset.
 | Per job (unchanged) | Shared by the batch |
 |---|---|
 | cascade, fonts, markup, cutter sizes, hole placement, relief | the pool of plates — ONE packing pass |
-| `generation_report/` + `summary.txt`, each with its own `usage` | the plate proofs `pdf/*_all_*` (with a per-job overlay) |
+| `generation_report/` + `summary.txt`, each with its own `usage` | the plate proofs `pdf/*_all_*` (with a per-job overlay), the whole `<jobset>_proof.jpeg` sheet and each member's standalone `<member>_proof.jpeg` beside it |
 | its own label/plate ids (namespaced in the run's internals) | the run-level tool options, the shop config, the inventory |
 
 Shape is per label, and the pool mixes shapes freely.** A member whose labels are

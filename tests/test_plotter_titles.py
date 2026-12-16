@@ -134,11 +134,13 @@ class TestMaxTitleChars:
 
 
 class TestCombinedProofTitle:
-    """The whole-sheet proof title: job, plate, stock, neighbours, tool options.
+    """The proof title: job, plate, stock, tool options - nothing else.
 
     A proof is the sheet a human signs, and the stock in hand is the fact they
     re-check against it, so the material rides INSIDE the plate parentheses
     (``"My Job (plate 1, ACM)"``) - it qualifies the sheet, not the job.
+    Per-member jobset proofs use this same title, so a member's proof reads
+    exactly like its own standalone job's proof would (no sharing caption).
     """
 
     @staticmethod
@@ -157,13 +159,13 @@ class TestCombinedProofTitle:
         assert self._title("My Job", 2, material=None) == "My Job (plate 2)"
         assert self._title("My Job", 2, material="") == "My Job (plate 2)"
 
-    def test_the_material_precedes_the_jobs_sharing_the_sheet(self) -> None:
-        """The plate clause stays one group: plate, stock, then the neighbours."""
-        title = self._title("Member", 3, "", "Alpha, Beta", "wk(uv)")
-        assert title == "Member (plate 3, wk(uv), sheet shared with Alpha, Beta)"
+    def test_a_member_title_is_the_standalone_shape(self) -> None:
+        """A jobset member's title names the job, plate and stock only."""
+        title = self._title("Member", 3, "", "wk(uv)")
+        assert title == "Member (plate 3, wk(uv))"
 
     def test_the_tool_option_note_stays_outside_the_parentheses(self) -> None:
-        title = self._title("My Job", 1, "VS 0.5 (borders/holes)", "", "ACM")
+        title = self._title("My Job", 1, "VS 0.5 (borders/holes)", "ACM")
         assert title == "My Job (plate 1, ACM) -- tool options: VS 0.5 (borders/holes)"
 
     def test_an_unnamed_job_falls_back_and_still_names_the_stock(self) -> None:
@@ -173,9 +175,7 @@ class TestCombinedProofTitle:
         """The real string a mixed-stock jobset plate produces, on a small render."""
         fig = plt.figure(figsize=(8, 6))
         ax = fig.add_subplot(111)
-        title = self._title(
-            "CoolSys Lift Tags", 2, "VS 0.5 (borders/holes)", "Alpha, Beta", "wk(uv)"
-        )
+        title = self._title("CoolSys Lift Tags", 2, "VS 0.5 (borders/holes)", "wk(uv)")
 
         set_title_fitted(ax, fig, title)
 

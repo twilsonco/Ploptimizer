@@ -403,6 +403,22 @@ class TestComposition:
         image = open_sheet(out)
         assert image.width > 100 and image.height > 100
 
+    def test_a_single_panel_sheet_is_just_that_panel(self, tmp_path: Path) -> None:
+        """One panel composes to a sheet of that panel alone (no padding panels).
+
+        A jobset member occupying one plate gets a 1-panel standalone sheet,
+        so the mechanism must handle the degenerate collage.
+        """
+        out = tmp_path / "proof.jpeg"
+        assert compose_proof_sheet(panels(1), out) == out
+        image = open_sheet(out)
+        assert image.width > 100 and image.height > 100
+        target = tuple(int(RED[i : i + 2], 16) for i in (1, 3, 5))
+        assert any(
+            abs(c[0] - target[0]) < 40 and abs(c[1] - target[1]) < 40 and abs(c[2] - target[2]) < 40
+            for c in dominant_colors(image)
+        )
+
     def test_sheet_carries_no_title_band(self, tmp_path: Path) -> None:
         """The sheet is the previews only: no caption strips, no title band."""
         out = tmp_path / "proof.jpeg"

@@ -179,8 +179,7 @@ class TestGenerateSubcommand:
         report.
 
         Runs with the repo's real ``job-config.json``/``tools.json`` and the
-        two-member export fixture, plots disabled (matplotlib is not a CLI
-        requirement on the Win7 target). The cwd is redirected into ``tmp_path``
+        two-member export fixture. The cwd is redirected into ``tmp_path``
         so the run's ``./logs_generate`` directory does not pollute the repo.
         """
         from main import main
@@ -229,6 +228,14 @@ class TestGenerateSubcommand:
         # have to show up in one batch's file set.
         assert any("Export_Alpha" in name for name in shared)
         assert any("Export_Beta" in name for name in shared)
+
+        # Every member's standalone proof sheet sits beside the whole jobset
+        # sheet in the output root (files only - the reports do not name them).
+        assert (out_dir / "Export_Batch_proof.jpeg").stat().st_size > 0
+        for job_key in ("Export_Alpha", "Export_Beta"):
+            member_sheet = out_dir / f"{job_key}_proof.jpeg"
+            assert member_sheet.is_file(), member_sheet
+            assert member_sheet.stat().st_size > 0, member_sheet
 
         for entry in manifest["jobs"]:
             job_report = _read_json(out_dir / entry["report"])

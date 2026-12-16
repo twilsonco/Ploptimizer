@@ -159,8 +159,8 @@
   - The image will be transformed into a relief (filled) toolpath with one or more connected components. The image must therefore have edge-detection applied, and have a uniform background color to distinguish the foreground from the background.
   - This will be a large and potentially complex operation, as it involves image processing, edge detection, and conversion to a toolpath. Development will need to take place in multiple phases in order to ensure correctness and efficiency.
 
-- [ ] When a `jobset` is processed, it should generate standalone proofs (collages if a job has itself more than one plate) for each job. They should be placed adjacent to the whole jobset proof.
+- [x] When a `jobset` is processed, it should generate standalone proofs (collages if a job in the set has itself more than one plate) for each job. They should be placed adjacent to the whole jobset proof.
+  - Done: each member gets `<member>_proof.jpeg` beside `<jobset>_proof.jpeg` (1 panel for a single-plate job, collage for multi-plate), member-only ink; solo plates get a fresh member-titled render that also writes `all_<member>.pdf`. See `.plans/2026-12-16-jobset-standalone-member-proofs.md`.
 
-- [ ] BUG: when running `examples/job_specs/job_sets/2026-12-12 coolsys WM 3x.yaml` (a jobset), in the list of PDFs that are produced, one of the "all" PDF files is missing for the WM5367 job: the file `kw_p03_all_2026_12_12_coolsys_WM5367` should be created but isn't.
-
-- [ ] Make `available_cutters` and `boundary_hole_cutter_size` (which reside in tools.json) optionally specifiable in a job spec as a cascading parameter job > plate > label. Default if unspecified should fall back to the values in `tools.json`.
+- [x] BUG: when running `examples/job_specs/job_sets/2026-12-12 coolsys WM 3x.yaml` (a jobset), in the list of PDFs that are produced, one of the "all" PDF files is missing for the WM5367 job: the file `kw_p03_all_2026_12_12_coolsys_WM5367` should be created but isn't.
+  - Fixed by addition (not rename): a solo plate now also writes its per-job `all_<member>.pdf` (e.g. `kw_p03_all_2026_12_12_coolsys_WM5367.pdf`) beside the retained batch-named whole-sheet PDF, as part of the standalone per-member proofs above.

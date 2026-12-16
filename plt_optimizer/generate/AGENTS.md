@@ -1438,7 +1438,9 @@ unlike matplotlib, so this sits on the headless export path). Every run with plo
 every `generate` run) tiles the whole-sheet `all_*` proofs into ONE contact sheet,
 `<output_dir>/<job_id>_proof.jpeg` (`proof_image_name`), named from the sanitized `job_id` that every
 other artifact carries. It is reported on `PerCutterExport.proof_jpeg`, in `report.json`
-`outputs.proof_jpeg`, and as the `Proof:` line of `summary.txt`.
+`outputs.proof_jpeg`, and as the `Proof:` line of `summary.txt`. A jobset run additionally tiles
+each member's own per-job proofs into a standalone `<output_dir>/<member>_proof.jpeg` beside the
+whole sheet (see the per-member bullet under Scope below).
 
 - **Panels are rasterized offscreen** while each proof is written:
   `plotter.figure_to_image_tight(fig, dpi=PROOF_PANEL_DPI)` exports the figure through matplotlib's
@@ -1520,11 +1522,27 @@ other artifact carries. It is reported on `PerCutterExport.proof_jpeg`, in `repo
   to `-O input_order` (`ORDER_INPUT_ALIASES`) because upstream raises `ValueError` on the documented
   spelling, and `oldest_first`/`newest_first` fall back to plate order (`UNSUPPORTED_ORDER_MODES`) since
   in-memory panels have no mtimes.
-- **Scope**: the WHOLE-SHEET proofs only. The per-job jobset proofs
-  (`[<material>_]p<plate>_<job>_all_*.pdf`) and the mirrored per-cutter previews are not panels.
-  Like `all_*.pdf` this is a proof artifact that never reaches the controller, so it is OUTSIDE the
+- **Scope**: the whole sheet tiles the WHOLE-SHEET proofs only. The per-job jobset proofs
+  (`[<material>_]p<plate>_<job>_all_*.pdf`) and the mirrored per-cutter previews are not panels
+  of it. Like `all_*.pdf` this is a proof artifact that never reaches the controller, so it is OUTSIDE the
   39-character filename cap (see "PLT Identity & Writing" in
   [`../core/AGENTS.md`](../core/AGENTS.md)) and keeps the full job id.
+- **Per-member sheets (jobset only)**: each member's per-job proofs also tile, through the same
+  `compose_proof_sheet` mechanism, into `<output_dir>/<member>_proof.jpeg` beside the whole sheet
+  (1 panel for a single-plate member, a collage in plate order for a multi-plate one), recorded on
+  `PerCutterExport.proof_jpegs_by_job` (job_key -> path) and **files-only** (not surfaced in any
+  report). Shared plates reuse the per-job figures already rendered for their `all_<member>.pdf`;
+  a solo plate gets a FRESH member-titled render (like every per-member proof it carries no
+  sharing caption and no overlay key -
+  the tight panel crop includes the title, so the whole-sheet panel would leak the batch title),
+  which also writes that plate's solo `all_<member>.pdf` beside the retained batch-named
+  whole-sheet PDF. Solo content is stored proof-only (`combined_by_plate_and_job[plate] = {sole
+  owner: whole assembly}`) with the bucket builders' local `per_owner` staying empty, so file
+  grouping and every PLT name/content byte are unchanged. A member whose `job_id` equals the jobset id keeps the whole
+  sheet (never overwritten) and is pointed at it. Pins:
+  `tests/test_jobset_plots.py::TestPerMemberProofSheets` and
+  `test_a_solo_sheet_is_proved_twice`, `tests/test_proof_composite.py::TestComposition::test_a_single_panel_sheet_is_just_that_panel`,
+  CLI e2e in `tests/test_cli.py::test_generate_jobset_runs_the_jobset_pipeline`.
 - **Never fatal**: the sheet is a reporting artifact like the usage block — a raster/encode hiccup is
   WARNING-logged and `proof_jpeg` stays `None` (a plate whose figure cannot rasterize is skipped), so a
   proof-rendering problem never loses the PLTs already written.
@@ -1546,8 +1564,10 @@ on white.
 - **The title names the stock**: `_combined_title` writes `"<job> (plate N, <material>)"` - the
   material INSIDE the plate parentheses, because it qualifies the SHEET a human signs, not the job
   (a jobset sheet mixes stocks, and the file name's tag is the one fact easy to miss at the plotter).
-  The neighbours and the tool-option note keep their places around it:
-  `Member (plate 1, wk, sheet shared with Alpha, Beta) -- tool options: VS 0.5 (borders/holes)`. A
+  The tool-option note keeps its place outside the parentheses:
+  `Member (plate 1, wk) -- tool options: VS 0.5 (borders/holes)`. Per-member jobset proofs use
+  this same title, so each member's proof reads exactly like its own standalone job's proof
+  would - no "sheet shared with ..." clause and no neighbour job's name on any title. A
   plate with no `material` names none, keeping the historical `"<job> (plate N)"` byte for byte.
   Source: `PerCutterExport.material_by_plate` - the same map behind the file-name prefix and the
   panel captions - passed at every combined-title site (`_write_simple_plots`: the whole-sheet

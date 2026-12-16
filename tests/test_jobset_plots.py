@@ -199,11 +199,36 @@ def _proof_by_owner(proofs: Dict[str, Dict[str, Any]], owner: str) -> Dict[str, 
     return hits[0]
 
 
-def _plan_proofs(
+def _record_compose(monkeypatch: pytest.MonkeyPatch, fail_names: Any = ()) -> List[Dict[str, Any]]:
+    """Capture every proof-sheet composition, without rasterizing anything.
+
+    Patches ``compose_proof_sheet`` where the proof writer looks it up
+    (``plt_optimizer.generate.vectorize``), recording the output path and the
+    panel captions. A fake that raises for a named output exercises the
+    writer's failure isolation: one bad member sheet must not fail the export.
+
+    Returns:
+        One dict per compose call: ``path`` and ``captions``.
+    """
+    from plt_optimizer.generate import vectorize
+
+    calls: List[Dict[str, Any]] = []
+
+    def _compose(panels: Any, output_path: Any, *args: Any, **kwargs: Any) -> Path:
+        calls.append({"path": output_path, "captions": [caption for caption, _ in panels]})
+        if Path(str(output_path)).name in fail_names:
+            raise RuntimeError("boom")
+        return Path(str(output_path))
+
+    monkeypatch.setattr(vectorize, "compose_proof_sheet", _compose)
+    return calls
+
+
+def _plan_export(
     plan: JobSetPlan,
     output_dir: Path,
     monkeypatch: pytest.MonkeyPatch,
-) -> Dict[str, Dict[str, Any]]:
+) -> Any:
     """Run the real plate-proof writer over a real jobset export.
 
     The export is produced with ``plots=False`` (it writes the PLTs and fills
@@ -223,7 +248,9 @@ def _plan_proofs(
     by the CLI end-to-end jobset test.
 
     Returns:
-        The captured proofs, keyed by owner token (see :func:`_proofs`).
+        ``(export, proofs)``: the real export (its ``proof_jpeg`` /
+        ``proof_jpegs_by_job`` carry the composed sheets) and the captured
+        proofs, keyed by owner token (see :func:`_proofs`).
     """
     from plt_optimizer.generate.vectorize import _write_simple_plots, export_per_cutter_plts
 
@@ -249,20 +276,31 @@ def _plan_proofs(
         name=plan.jobset_name,
         provenance=plan.provenance,
     )
-    return _proofs(calls)
+    return export, _proofs(calls)
+
+
+def _plan_proofs(
+    plan: JobSetPlan,
+    output_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Dict[str, Dict[str, Any]]:
+    """The captured plate proofs of a real jobset export (see :func:`_plan_export`)."""
+    return _plan_export(plan, output_dir, monkeypatch)[1]
 
 
 class TestPerJobProofs:
-    """One plate proof per job that shares a sheet, beside the batch's own.
+    """One plate proof per job on every sheet it occupies, beside the batch's own.
 
     A pool sheet carries several jobs' labels in one merged toolpath, so the
     batch's whole-sheet proof cannot be filed under any one job - and a shop
     fixing one job's label cannot tell which sheet to pull. The proof writer
-    therefore emits, per SHARED sheet, one all-pens proof per contributing
-    job: titled with that job, captioned with the jobs it shares the sheet
-    with, and carrying only its own ink (no job key - the key is for a sheet
-    mixing jobs). A sheet one job occupies gets exactly one proof, because the
-    whole-sheet proof already is that job's proof.
+    therefore emits, per sheet, one all-pens proof per contributing job:
+    titled exactly as that job's own standalone proof would be (its declared
+    name, plate and stock - nothing about plate sharing, and no other job's
+    name) and carrying only its own ink (no job key - the key is for a sheet
+    mixing jobs). A sheet one job occupies gets a second, fresh member-titled
+    proof beside the batch's whole-sheet proof, so the job's standalone
+    proof sheet can tile it without the batch title or the overlay key.
     """
 
     def test_a_pool_batch_proves_the_batch_and_every_job_on_it(
@@ -277,14 +315,15 @@ class TestPerJobProofs:
         owners = sorted(_owner(stem) for stem in proofs)
         assert owners == sorted([plan.jobset_id, *members]), owners
 
-    def test_each_per_job_proof_is_titled_for_its_job_and_names_its_neighbours(
+    def test_each_per_job_proof_reads_like_a_standalone_job(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Titles carry the declared job name and the shared-with caption.
+        """Titles carry the declared job name and nothing about sharing.
 
         The shop reads the title off the PDF, so it must use the declared
-        ``name`` (not the filesystem slug), and must say the sheet is
-        shared - a per-job view of a merged sheet is not the whole sheet.
+        ``name`` (not the filesystem slug), and must read as if the job ran
+        on its own: no "sheet shared with ..." caption and no neighbour
+        job's name, even on a sheet the job in fact shares.
         """
         plan = build_jobset_plan(Path("tests_deps/jobset_export_batch.yaml"), job_config=None)
         proofs = _plan_proofs(plan, tmp_path / "batch", monkeypatch)
@@ -292,10 +331,10 @@ class TestPerJobProofs:
         for context in plan.contexts:
             title = _proof_by_owner(proofs, context.record.job_id)["title"]
             assert context.record.display_name in title, title
-            assert "shared" in title.lower(), title
+            assert "shared" not in title.lower(), title
             for other in plan.contexts:
                 if other is not context:
-                    assert other.record.display_name in title, f"{other} missing: {title}"
+                    assert other.record.display_name not in title, f"{other} named: {title}"
         # The batch proof is the whole sheet: it is not captioned as shared.
         assert "shared" not in _proof_by_owner(proofs, plan.jobset_id)["title"].lower()
 
@@ -318,18 +357,19 @@ class TestPerJobProofs:
         for context in plan.contexts:
             assert list(_proof_by_owner(proofs, context.record.job_id)["overlay_boxes"]) == []
 
-    def test_a_solo_sheet_is_proved_once(
+    def test_a_solo_sheet_is_proved_twice(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A batch mixing a shared sheet and a solo one proves each correctly.
 
         ``jobset_solo.yaml`` is built so member A's short sheet overflows onto
-        member B's: sheet 1 carries both jobs and sheet 2 carries B alone. A
-        solo sheet has a single owner WITH ink in ``combined_by_plate_and_job``,
-        so without the guard a second PDF is written for it - byte-identical to
-        the whole-sheet proof, and titled as if the sheet were shared with the
-        only job on it. The guard is keyed on owners with content, not on the
-        number of entries, which is every job in the batch.
+        member B's: sheet 1 carries both jobs and sheet 2 carries B alone. The
+        solo sheet's single owner has ink in ``combined_by_plate_and_job``
+        (proof-only storage of the whole-sheet assembly), so the writer emits
+        a SECOND proof for it: the batch's whole-sheet proof (retained,
+        batch-titled, with the overlay key) plus a fresh member-titled,
+        member-only proof. That fresh render is what the owner's standalone
+        sheet tiles.
         """
         plan = build_jobset_plan(Path("tests_deps/jobset_solo.yaml"), job_config=None)
         proofs = _plan_proofs(plan, tmp_path / "solo", monkeypatch)
@@ -337,14 +377,203 @@ class TestPerJobProofs:
         # Sheet 1 is shared: the batch's proof plus one per job.
         shared_sheet = sorted(stem for stem in proofs if stem.startswith("p01_"))
         assert len(shared_sheet) == 3, shared_sheet
-        # Sheet 2 holds one job only: the batch's proof, and nothing else.
+        # Sheet 2 holds one job only: the batch's proof plus that job's own.
         solo_sheet = sorted(stem for stem in proofs if stem.startswith("p02_"))
-        assert solo_sheet == [f"p02_all_{plan.jobset_id}"], solo_sheet
-        # Only the shared sheet's per-job proofs are captioned as shared.
+        solo_owners = {_owner(stem) for stem in solo_sheet}
+        assert len(solo_sheet) == 2, solo_sheet
+        assert plan.jobset_id in solo_owners, solo_sheet
+        solo_member = next(iter(solo_owners - {plan.jobset_id}))
+        assert f"p02_all_{solo_member}" in solo_sheet, solo_sheet
+        # No per-job proof (shared sheet or solo sheet) is captioned as
+        # shared: each reads like its job's standalone proof. The batch
+        # whole-sheet proofs are never captioned as shared either.
         for stem in shared_sheet:
             if _owner(stem) != plan.jobset_id:
-                assert "shared" in proofs[stem]["title"].lower(), stem
-        assert "shared" not in proofs[solo_sheet[0]]["title"].lower()
+                assert "shared" not in proofs[stem]["title"].lower(), stem
+        solo_title = proofs[f"p02_all_{solo_member}"]["title"]
+        assert "shared" not in solo_title.lower(), solo_title
+        # The fresh solo render shows one job's ink with no overlay key.
+        assert list(proofs[f"p02_all_{solo_member}"]["overlay_boxes"]) == []
+        record = next(c.record for c in plan.contexts if c.record.job_id == solo_member)
+        assert record.display_name in solo_title, solo_title
+        assert "shared" not in proofs[f"p02_all_{plan.jobset_id}"]["title"].lower()
+
+
+class TestPerMemberProofSheets:
+    """One standalone ``<member>_proof.jpeg`` per job, beside the whole sheet.
+
+    Each jobset member's per-job proofs tile into its own sheet through the
+    same ``compose_proof_sheet`` mechanism as the whole jobset proof: one
+    panel for a single-plate member, a collage (in plate order) for a
+    multi-plate one. The sheets carry only the member's ink, are recorded on
+    ``proof_jpegs_by_job``, and a member whose sheet cannot be composed is
+    logged and skipped - never fatal to the export.
+    """
+
+    @staticmethod
+    def _synthetic(
+        output_dir: Path,
+        provenance: Any,
+        monkeypatch: pytest.MonkeyPatch,
+        fail_render_for: str = "",
+    ) -> Any:
+        """A hand-built export: ALPHA on plates 1-2, BETA on plate 3.
+
+        ``fail_render_for`` names an output-path substring whose render raises,
+        for the per-job render failure-isolation pin.
+        """
+        from plt_optimizer.generate.vectorize import PerCutterExport, _write_simple_plots
+
+        content = "IN;PU0,0;PD400,400;PD0,0;"
+        export = PerCutterExport(
+            combined_by_plate={1: content, 2: content, 3: content},
+            combined_by_plate_and_job={
+                1: {ALPHA: content},
+                2: {ALPHA: content},
+                3: {BETA: content},
+            },
+            output_dir=output_dir,
+            job_id="Batch",
+        )
+        _record_proofs(monkeypatch)
+        if fail_render_for:
+            from plt_optimizer.diagnostics import plotter
+
+            def _raise_for(*args: Any, **kwargs: Any) -> None:
+                if fail_render_for in str(kwargs.get("output_path", "")):
+                    raise RuntimeError("boom")
+
+            monkeypatch.setattr(plotter, "plot_physical_strokes", _raise_for)
+            monkeypatch.setattr(plotter, "plot_plt_document", _raise_for)
+        _write_simple_plots(output_dir, "Batch", export, provenance=provenance)
+        return export
+
+    def test_each_member_sheet_tiles_only_its_plates_in_order(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A 2-plate member collages 2 panels; a 1-plate member gets 1 panel."""
+        composes = _record_compose(monkeypatch)
+        provenance = _provenance(ALPHA, BETA, ids={})
+        out = tmp_path / "synth"
+        export = self._synthetic(out, provenance, monkeypatch)
+
+        by_name = {Path(str(c["path"])).name: c["captions"] for c in composes}
+        assert by_name == {
+            "Batch_proof.jpeg": ["Plate 1", "Plate 2", "Plate 3"],
+            f"{ALPHA}_proof.jpeg": ["Plate 1", "Plate 2"],
+            f"{BETA}_proof.jpeg": ["Plate 3"],
+        }
+        # Adjacent to the whole jobset sheet, keyed by job key.
+        assert export.proof_jpegs_by_job == {
+            ALPHA: out / f"{ALPHA}_proof.jpeg",
+            BETA: out / f"{BETA}_proof.jpeg",
+        }
+        assert export.proof_jpeg == out / "Batch_proof.jpeg"
+
+    def test_a_real_batch_proves_every_member_beside_the_whole_sheet(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The two fixture members each occupy one sheet -> one panel each."""
+        composes = _record_compose(monkeypatch)
+        plan = build_jobset_plan(Path("tests_deps/jobset_export_batch.yaml"), job_config=None)
+        out = tmp_path / "batch"
+        export, _ = _plan_export(plan, out, monkeypatch)
+
+        member_ids = [context.record.job_id for context in plan.contexts]
+        expected = {f"{plan.jobset_id}_proof.jpeg", *(f"{m}_proof.jpeg" for m in member_ids)}
+        assert {Path(str(c["path"])).name for c in composes} == expected
+        assert set(export.proof_jpegs_by_job) == {c.job_key for c in plan.contexts}
+        for context in plan.contexts:
+            sheet = export.proof_jpegs_by_job[context.job_key]
+            assert sheet == out / f"{context.record.job_id}_proof.jpeg"
+            assert sheet.parent == out
+
+    def test_one_bad_member_sheet_never_fails_the_export(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """A compose failure for BETA leaves the whole sheet and ALPHA intact."""
+        _record_compose(monkeypatch, fail_names={f"{BETA}_proof.jpeg"})
+        provenance = _provenance(ALPHA, BETA, ids={})
+        out = tmp_path / "synth"
+        export = self._synthetic(out, provenance, monkeypatch)
+
+        assert export.proof_jpeg == out / "Batch_proof.jpeg"
+        assert set(export.proof_jpegs_by_job) == {ALPHA}
+        assert f"Could not compose the proof sheet for job {BETA}" in caplog.text
+
+    def test_a_failed_member_render_never_fails_the_export(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """A per-job render failure skips that member's proof, nothing else.
+
+        BETA's solo render raises; the whole-sheet proof of the same plate
+        (a different output path) still renders, ALPHA's sheet still
+        composes, and the export returns normally.
+        """
+        composes = _record_compose(monkeypatch)
+        provenance = _provenance(ALPHA, BETA, ids={})
+        out = tmp_path / "synth"
+        export = self._synthetic(out, provenance, monkeypatch, fail_render_for=f"all_{BETA}")
+
+        names = {Path(str(c["path"])).name for c in composes}
+        assert names == {"Batch_proof.jpeg", f"{ALPHA}_proof.jpeg"}, names
+        assert set(export.proof_jpegs_by_job) == {ALPHA}
+        assert f"Could not render the per-job proof for job {BETA}" in caplog.text
+
+    def test_no_plots_records_no_member_sheets(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """``plots=False`` never composes sheets: both proof fields stay empty."""
+        from plt_optimizer.generate.vectorize import export_per_cutter_plts
+
+        plan = build_jobset_plan(Path("tests_deps/jobset_export_batch.yaml"), job_config=None)
+        export = export_per_cutter_plts(
+            plan.merged_labels,
+            plan.merged_plates,
+            output_dir=tmp_path / "batch",
+            job_id=plan.jobset_id,
+            name=plan.jobset_name,
+            layout=plan.layout,
+            allow_rotation=plan.allow_rotation,
+            default_plate_clearance=plan.default_plate_clearance,
+            plots=False,
+            optimize=False,
+            provenance=plan.provenance,
+            layer_specs={context.job_key: context.spec for context in plan.contexts},
+        )
+        assert export.proof_jpeg is None
+        assert export.proof_jpegs_by_job == {}
+
+    def test_a_member_named_like_the_jobset_keeps_the_whole_sheet(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """``<member>_proof.jpeg`` must not overwrite the whole jobset sheet."""
+        composes = _record_compose(monkeypatch)
+        provenance = JobProvenance(
+            jobset_id="Batch",
+            jobs=(
+                JobRecord(key=ALPHA, job_id="Batch", name="Job Alpha", spec_path=Path("a.yaml")),
+                JobRecord(key=BETA, job_id=BETA, name="Job Beta", spec_path=Path("b.yaml")),
+            ),
+        )
+        out = tmp_path / "synth"
+        export = self._synthetic(out, provenance, monkeypatch)
+
+        names = [Path(str(c["path"])).name for c in composes]
+        assert names.count("Batch_proof.jpeg") == 1, names  # the whole sheet only
+        assert export.proof_jpegs_by_job[ALPHA] == out / "Batch_proof.jpeg"
+        assert export.proof_jpegs_by_job[BETA] == out / f"{BETA}_proof.jpeg"
+
+    def test_no_provenance_writes_no_member_sheets(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A single-job run (no provenance) proves only its whole sheet."""
+        composes = _record_compose(monkeypatch)
+        out = tmp_path / "synth"
+        export = self._synthetic(out, None, monkeypatch)
+
+        assert [Path(str(c["path"])).name for c in composes] == ["Batch_proof.jpeg"]
+        assert export.proof_jpegs_by_job == {}
 
 
 class TestJobOverlayGeometry:

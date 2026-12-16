@@ -555,8 +555,11 @@ class PerCutterExport:
             ``job_key ->`` that job's own combined per-plate content (its
             labels only, at the shared plate's placements). Drives the per-job
             ``all_*`` proof PDFs a batch writes beside the whole-sheet proof,
-            so each job can be approved on its own. Empty for a single-job run
-            (whose whole-sheet proof already IS that job).
+            so each job can be approved on its own. A plate only one job
+            occupies carries that sole owner mapped to the whole-sheet
+            assembly (proof-only storage; bucket file grouping is unchanged),
+            so the sole owner gets a fresh member-titled proof too. Empty for
+            a single-job run (whose whole-sheet proof already IS that job).
         proof_jpeg: The composite proof sheet (``<output_dir>/<job_id>_proof.
             jpeg``) tiling every whole-sheet ``all_*`` proof into one contact
             sheet (see :mod:`plt_optimizer.generate.proof_composite`), written
@@ -564,6 +567,13 @@ class PerCutterExport:
             are then no proofs to tile) or when the sheet could not be
             rendered (logged, never fatal: a proof-rendering hiccup must not
             fail a job whose PLTs and PDFs are fine).
+        proof_jpegs_by_job: Jobset only: ``job_key ->`` that member's own
+            standalone proof sheet (``<output_dir>/<member>_proof.jpeg``),
+            tiling only its per-job ``all_*`` proofs - one panel per plate it
+            occupies. Written beside :attr:`proof_jpeg`; files-only (not
+            surfaced in the reports). Empty for a single-job run, a
+            ``--no-plots`` run, and for members whose sheet could not be
+            composed (logged, never fatal).
     """
 
     plt_paths: list[Path] = field(default_factory=list)
@@ -583,6 +593,7 @@ class PerCutterExport:
     file_jobs: dict[Path, tuple[str, ...]] = field(default_factory=dict)
     combined_by_plate_and_job: dict[int, dict[str, str]] = field(default_factory=dict)
     proof_jpeg: Optional[Path] = None
+    proof_jpegs_by_job: dict[str, Path] = field(default_factory=dict)
 
 
 def _format_cutter(cutter_diameter: float) -> str:
@@ -1862,8 +1873,8 @@ def export_per_cutter_plts(
       when ``plots`` is enabled it also drives the combined
       ``[<material>_][p<plate>_]all_<job_id>.pdf`` preview. A jobset run
       additionally writes one **per contributing job** ``all_<member_id>.pdf``
-      proof for every plate its jobs share, so each job has a proof of its own
-      labels on the shared sheet (see
+      proof for every plate that job occupies (shared or solo), so each job
+      has a proof of its own labels on the sheet (see
       :attr:`PerCutterExport.combined_by_plate_and_job`).
     - Jobset runs group each plate layer **by tool**: one file per (cutter,
       color, header block) shared by every job engraving with that tool, so a
@@ -1980,8 +1991,8 @@ def export_per_cutter_plts(
             jobs share it and the lone member's own id otherwise; every job
             contributing to a file is recorded in
             :attr:`PerCutterExport.file_jobs`, which is how the per-job reports
-            measure themselves out of shared files. Mixed plates also record
-            per-job combined content
+            measure themselves out of shared files. Every plate (shared or
+            solo) also records per-job combined content
             (:attr:`PerCutterExport.combined_by_plate_and_job`) so each job can
             be proofed on its own. ``None`` (the default) is the single-job
             path and produces byte-identical output to a run without this
@@ -2343,10 +2354,14 @@ def export_per_cutter_plts(
         with stage_timer("assemble_split", _LOG, timings=stage_timings):
             combined = assemble_plt_from_rendered_labels(plate, rendered_labels_map)
         result.combined_by_plate[plate_no] = combined
-        # Per-job sheet content on the plates its jobs SHARE (a sheet one job
-        # owns outright already has that job as its sheet proof): it drives the
-        # per-job proof PDFs, and it is the membership test that keeps a merged
-        # file's job list - and its name - honest.
+        # Per-job sheet content: on the plates its jobs SHARE each owner
+        # gets its own segmented assembly; on a plate only one job occupies
+        # the sole owner maps to the whole-sheet assembly above (proof-only
+        # storage - ``per_owner`` stays empty there, so bucket file grouping
+        # and PLT names are exactly as before). It drives the per-job proof
+        # PDFs and the standalone per-member proof sheets, and it is the
+        # membership test that keeps a merged file's job list - and its name
+        # - honest.
         per_owner: dict[str, str] = {}
         if provenance is not None and len(owners) > 1:
             with stage_timer("assemble_split", _LOG, timings=stage_timings):
@@ -2357,6 +2372,8 @@ def export_per_cutter_plts(
                     for owner in owners
                 }
             result.combined_by_plate_and_job[plate_no] = per_owner
+        elif provenance is not None and len(owners) == 1:
+            result.combined_by_plate_and_job[plate_no] = {owners[0]: combined}
         # Jobset file groups: a plate layer is written as ONE file per
         # (cutter, color, header block), shared by every job whose strokes
         # engrave with that tool - a shared sheet yields one `kw_45_txt_*`
@@ -2745,8 +2762,11 @@ def _write_simple_plots(
     tiled into the composite ``<output_dir>/<job_id>_proof.jpeg`` proof sheet
     (see :mod:`plt_optimizer.generate.proof_composite`), recorded on
     :attr:`PerCutterExport.proof_jpeg`. The per-job jobset proofs are not
-    panels of that sheet: it shows the sheets the machine runs. Composing it
-    is reporting-only, so a raster/encode failure is logged and leaves the
+    panels of that sheet: it shows the sheets the machine runs. Instead each
+    jobset member's per-job proofs tile into its own standalone
+    ``<output_dir>/<member>_proof.jpeg`` sheet beside the whole jobset sheet
+    (see :attr:`PerCutterExport.proof_jpegs_by_job`). Composing a sheet is
+    reporting-only, so a raster/encode failure is logged and leaves the
     export (and its PDFs) intact.
 
     matplotlib is imported lazily through the plotter module so headless
@@ -2798,10 +2818,12 @@ def _write_simple_plots(
             coloured rectangle in its job's colour, drawn inside the label's
             own border, see
             :func:`~plt_optimizer.generate.jobset.job_overlay_boxes`) drawn on
-            its combined ``*_all_*`` proof, so a shared sheet - and a sheet one
-            job occupies alone - says at a glance which job each label belongs
-            to. ``None`` (a single-job run) draws no overlay and leaves the
-            proofs byte-identical to before.
+            the whole-sheet ``*_all_*`` proofs, so a shared sheet - and a
+            sheet one job occupies alone - says at a glance which job each
+            label belongs to. The per-job proofs (shared and solo) carry no
+            boxes: they show one job's labels only. ``None`` (a single-job
+            run) draws no overlay and leaves the proofs byte-identical to
+            before.
         proof_collage_args: Extra PyPhotoCollage argument string for the
             composite proof sheet (``job-config.json``
             ``proof_collage_args``), applied on top of the sheet's own
@@ -3229,22 +3251,23 @@ def _write_simple_plots(
         except Exception as exc:  # noqa: BLE001 - a proof sheet must not fail a job
             _LOG.warning("Could not compose the composite proof sheet: %s", exc)
 
-    # Per-job proofs of the SHARED sheets: every contributing job gets an
-    # all-pens view of its own labels on the plate it shares, so a job can be
-    # approved on its own even though the machine runs one merged toolpath for
-    # all of them. A sheet only one job occupies is skipped - its whole-sheet
-    # proof above already is that job's proof.
+    # Per-job proofs: every contributing job gets an all-pens view of its own
+    # labels on each plate it occupies, so a job can be approved on its own
+    # even though the machine runs one merged toolpath for all of them. Each
+    # per-job proof is titled exactly as the job's own standalone proof would
+    # be ("<job> (plate N[, material])") - nothing names the other jobs that
+    # happen to share the sheet. A solo plate gets a fresh member-titled
+    # render (its content is the whole-sheet assembly, stored proof-only in
+    # ``combined_by_plate_and_job``), so the member tile carries no batch
+    # title or overlay key. Every rendered per-job figure is captured for
+    # that member's standalone proof sheet below.
+    panels_by_job: dict[str, List[Tuple[str, Figure]]] = {}
     for plate_no, per_job in sorted(result.combined_by_plate_and_job.items()):
-        # Only the owners with ink on THIS sheet count as sharing it: the map
-        # carries an entry per job per plate, and a job packed entirely onto
-        # another sheet contributes empty content here.
+        # Only the owners with ink on THIS sheet count: the map carries an
+        # entry per job per plate, and a job packed entirely onto another
+        # sheet contributes empty content here.
         contributors = {owner: content for owner, content in per_job.items() if content.strip()}
-        if len(contributors) < 2:
-            # A solo sheet is already proved by its whole-sheet proof above. A
-            # second identical PDF - titled "sheet shared with" the one job on
-            # it - is noise in the shop's proof folder and false on the sheet a
-            # human signs, so a sheet one job occupies is skipped (as promised
-            # above).
+        if not contributors:
             continue
 
         def _display(owner: str) -> str:
@@ -3252,23 +3275,83 @@ def _write_simple_plots(
             record = provenance.record(owner) if provenance is not None else None
             return record.display_name if record is not None else owner
 
-        shared = ", ".join(_display(owner) for owner in sorted(contributors))
         for owner, content in sorted(contributors.items()):
             record = provenance.record(owner) if provenance is not None else None
             member_id = record.job_id if record is not None else owner
-            _combined_proof(
-                plate_no,
-                content,
-                pdf_dir / f"{_plate_prefix(plate_no)}all_{member_id}.pdf",
-                _combined_title(
-                    _display(owner),
+            try:
+                figure = _combined_proof(
                     plate_no,
-                    result.tool_notes_by_plate.get(plate_no, ""),
-                    shared,
-                    material=result.material_by_plate.get(plate_no),
-                ),
-                (),
+                    content,
+                    pdf_dir / f"{_plate_prefix(plate_no)}all_{member_id}.pdf",
+                    _combined_title(
+                        _display(owner),
+                        plate_no,
+                        result.tool_notes_by_plate.get(plate_no, ""),
+                        material=result.material_by_plate.get(plate_no),
+                    ),
+                    (),
+                )
+            except Exception as exc:  # noqa: BLE001 - a proof must not fail a job
+                # Reporting-only, like the sheets below: a hiccup rendering
+                # one job's proof leaves its PLTs (and every other proof)
+                # intact.
+                _LOG.warning(
+                    "Could not render the per-job proof for job %s on plate %s: %s",
+                    owner,
+                    plate_no,
+                    exc,
+                )
+                continue
+            panels_by_job.setdefault(owner, []).append(
+                (
+                    panel_caption(
+                        plate_no,
+                        plate_size_in(result.packed_plates, plate_no),
+                        result.material_by_plate.get(plate_no),
+                    ),
+                    figure,
+                )
             )
+
+    # Standalone per-member proof sheets: one captioned sheet per jobset
+    # member, tiling only that member's per-job proofs, written beside the
+    # whole jobset sheet through the same composition mechanism (1 panel for
+    # a single-plate member, a collage for a multi-plate one). Reporting-only
+    # like the whole sheet: a member whose sheet cannot be composed is logged
+    # and skipped - its PDFs are already on disk - and never fails the export.
+    if provenance is not None:
+        whole_sheet_path = output_dir / proof_image_name(job_id)
+        for record in provenance.jobs:
+            member_panels = panels_by_job.get(record.key) or []
+            if not member_panels:
+                continue
+            member_path = output_dir / proof_image_name(record.job_id)
+            if member_path.name.casefold() == whole_sheet_path.name.casefold():
+                # The member IS the jobset id: its sheet would overwrite the
+                # whole jobset sheet, which shows the sheets the machine runs
+                # (overlay boxes included). Keep the whole sheet and point
+                # the member at it.
+                _LOG.info(
+                    "Member %s shares the jobset proof name; keeping the whole "
+                    "jobset sheet as its standalone proof",
+                    record.key,
+                )
+                if result.proof_jpeg is not None:
+                    result.proof_jpegs_by_job[record.key] = result.proof_jpeg
+                continue
+            try:
+                sheet = compose_proof_sheet(
+                    member_panels,
+                    member_path,
+                    args=proof_collage_args,
+                    dpi=proof_panel_dpi,
+                    panel_jpeg_dir=output_dir / "proof_panels",
+                )
+            except Exception as exc:  # noqa: BLE001 - a proof sheet must not fail a job
+                _LOG.warning("Could not compose the proof sheet for job %s: %s", record.key, exc)
+                continue
+            if sheet is not None:
+                result.proof_jpegs_by_job[record.key] = sheet
 
     return pdf_paths
 
@@ -3277,7 +3360,6 @@ def _combined_title(
     name: str,
     plate_no: int,
     tool_note: str = "",
-    shared: str = "",
     material: str | None = None,
 ) -> str:
     """Title of one whole-sheet (``all_*``) proof.
@@ -3289,8 +3371,6 @@ def _combined_title(
             :attr:`PerCutterExport.tool_notes_by_plate`), appended as
             ``" -- tool options: ..."`` so the signed proof records that the
             sheet is NOT engraved with the job defaults (optional).
-        shared: The comma-joined names of the jobs sharing the sheet, for a
-            jobset per-job proof on a shared plate (optional).
         material: The plate's stock material name (see
             :attr:`PerCutterExport.material_by_plate`), named inside the same
             parentheses as the plate (``"(plate 1, ACM)"``) so the sheet a
@@ -3307,9 +3387,8 @@ def _combined_title(
     # The material rides INSIDE the plate parentheses: it qualifies the sheet,
     # the same clause the shop reads as "this plate", not the job.
     plate_clause = f"plate {plate_no}, {material}" if material else f"plate {plate_no}"
-    suffix = f", sheet shared with {shared}" if shared else ""
     tool_suffix = f" -- tool options: {tool_note}" if tool_note else ""
-    return f"{base} ({plate_clause}{suffix}){tool_suffix}"
+    return f"{base} ({plate_clause}){tool_suffix}"
 
 
 def write_default_plots(

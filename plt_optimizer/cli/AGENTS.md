@@ -60,7 +60,10 @@ no `material` names none) so the sheet a human signs records the stock it proves
 tiles those whole-sheet proofs into one composite proof sheet
 `<output_dir>/<job_id>_proof.jpeg` (`PerCutterExport.proof_jpeg`, reported as
 `outputs.proof_jpeg` and the summary's `Proof:` line; see
-[`../generate/AGENTS.md`](../generate/AGENTS.md) "Composite Proof Sheet"). The material
+[`../generate/AGENTS.md`](../generate/AGENTS.md) "Composite Proof Sheet"). A jobset run also
+writes each member's standalone `<member>_proof.jpeg` beside it (files-only, on
+`PerCutterExport.proof_jpegs_by_job`; the batch report's PDF list correspondingly gains each
+solo plate's `all_<member>.pdf`). The material
 tag leads (so every sheet of one stock sorts together) and appears only for
 material-declared output; the plate number follows it, marked with a `p` so it
 cannot read as a second number beside the integer-mils cutter, and appears only
