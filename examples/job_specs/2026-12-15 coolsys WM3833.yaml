@@ -5,9 +5,9 @@ job:
   holes:
     - location: top
   layout: columns-simple
-  hole_text_collision_distance: 0.3
-  cutter_buffer_routing: 0.01
-  h_margin: 0.1
+  # hole_text_collision_distance: 0.3
+  balanced_centering: false
+  h_margin: 0.05
   plates:
     - id: a
       width: 7.5
